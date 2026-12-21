@@ -3,9 +3,9 @@ name: oxydeck
 description: Oxydeck, a dashboard for SABnzbd and qBittorrent
 type: application
 # Chart version: bump on every chart change.
-version: 0.2.0
+version: 0.2.1
 # Oxydeck version, the default image tag; keep in step with the Git tag.
-appVersion: "0.2.0"
+appVersion: "0.2.1"
 home: https://github.com/l0rd-be/Oxydeck
 sources:
   - https://github.com/l0rd-be/Oxydeck

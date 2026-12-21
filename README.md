@@ -36,10 +36,10 @@ It is one Rust binary with its pages, styles and scripts built in, and a SQLite 
 ## Quick start
 
 ```sh
-docker run --rm ghcr.io/l0rd-be/oxydeck:0.2.0 gen-key > oxydeck-key && chmod 644 oxydeck-key
+docker run --rm ghcr.io/l0rd-be/oxydeck:0.2.1 gen-key > oxydeck-key && chmod 644 oxydeck-key
 docker run -d --name oxydeck -p 8080:8080 -v oxydeck-data:/data \
   -v ./oxydeck-key:/run/secrets/oxydeck-key:ro -e OXYDECK_SECRET_KEY_FILE=/run/secrets/oxydeck-key \
-  ghcr.io/l0rd-be/oxydeck:0.2.0
+  ghcr.io/l0rd-be/oxydeck:0.2.1
 ```
 
 Open `http://localhost:8080` and create the admin account.
