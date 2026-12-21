@@ -16,7 +16,7 @@ The drawing opens in [draw.io](https://www.drawio.com/) as it is: the diagram is
 ## Container
 
 ```sh
-docker run --rm ghcr.io/l0rd-be/oxydeck:0.2.0 gen-key > oxydeck-key
+docker run --rm ghcr.io/l0rd-be/oxydeck:0.2.1 gen-key > oxydeck-key
 chmod 644 oxydeck-key
 docker run -d --name oxydeck -p 8080:8080 \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
@@ -24,7 +24,7 @@ docker run -d --name oxydeck -p 8080:8080 \
   -v ./oxydeck-key:/run/secrets/oxydeck-key:ro \
   -e OXYDECK_SECRET_KEY_FILE=/run/secrets/oxydeck-key \
   -e OXYDECK_PUBLIC_URL=https://oxydeck.example.org \
-  ghcr.io/l0rd-be/oxydeck:0.2.0
+  ghcr.io/l0rd-be/oxydeck:0.2.1
 ```
 
 - Oxydeck runs as user 65532, not as you: the key file must be readable by others, hence `chmod 644`. Keep it in a
