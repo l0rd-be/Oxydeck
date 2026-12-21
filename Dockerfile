@@ -14,11 +14,14 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 
 
 # ---------------------------------------------------------------- build
-# Same Rust as RUST_TOOLCHAIN in .github/workflows/*.yml: bump them together.
+# The workflows in .github/workflows read their Rust version from the tag of this image.
 FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.100.0-alpine3.24@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS build
 # zig: cross linker with its own musl; cmake, make, perl, clang: aws-lc (rustls' crypto) and the bundled SQLite.
-RUN apk add --no-cache musl-dev cmake make perl clang zig
-RUN cargo install --locked cargo-zigbuild@0.25.1
+# No package versions: Alpine keeps only the latest of each, so a pin breaks the build at its next update.
+# The digest of the image above already fixes the Alpine release.
+# hadolint ignore=DL3018
+RUN apk add --no-cache musl-dev cmake make perl clang zig \
+ && cargo install --locked cargo-zigbuild@0.25.1
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) echo x86_64-unknown-linux-musl ;; \

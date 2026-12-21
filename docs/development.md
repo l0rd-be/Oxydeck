@@ -1,54 +1,8 @@
 # Development
 
-```sh
-dev/run.sh demo        # fake SABnzbd and qBittorrent, then Oxydeck from source
-dev/run.sh compose     # real SABnzbd and qBittorrent in containers, and Oxydeck from the Dockerfile
-cargo fmt && cargo clippy --all-targets && cargo test
-```
-
-In debug builds, the files in `assets/` are read again at each request. Both stacks are described in
-[dev/README.md](../dev/README.md), and the way to send a change in [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-## Demo with fake servers
-
-A fake SABnzbd and a fake qBittorrent, to try Oxydeck without touching real ones. One command starts both:
-
-```sh
-cargo run --example mock
-```
-
-Then start Oxydeck with a separate database, `OXYDECK_DATA_DIR=./data/demo`, and add:
-
-| Software | Address | Username | API key or password |
-|---|---|---|---|
-| SABnzbd | `http://127.0.0.1:8085` | | `demo-sab` |
-| qBittorrent | `http://127.0.0.1:8086` | `demo` | `demo-qbit` |
-
-- Everything is made up and kept in memory: starting the command again starts from scratch
-- Queues move every second and never run dry. A finished download goes to the history, sometimes as a failure
-- Pause, limits, priority, adding, deleting and retrying act on these fake servers
-- A link or file containing `refused` is refused, and one failure in two can't be retried
-- A download whose name contains `stuck` resists deletion
-- The fake qBittorrent starts with limits in force, 40 MB/s down and 5 MB/s up, to show their badges
-- Deleting a torrent with its data frees its space. It keeps 12 to 20 GB free: a disk size of 140 GB puts it under the
-  warning threshold
-- They only listen on 127.0.0.1 and are not part of the production binary
-
-## Layout
-
-| Folder | Contents |
-|---|---|
-| `src/clients/` | SABnzbd and qBittorrent, brought to the same types |
-| `src/hub.rs` | regular readings, chart points and the ends of downloads |
-| `src/authz.rs`, `src/web/access.rs` | who may do what |
-| `src/web/` | pages and actions |
-| `src/options.rs`, `src/units.rs` | shared settings and units |
-| `src/i18n/` | texts: the English in the code is the key, one file per other language |
-| `templates/`, `assets/` | HTML, styles and scripts |
-| `examples/mock.rs` | fake servers |
-
-Tests fail if a route has no access rule, if a text is missing in a language or loses a value there, or if a label breaks
-the writing rules.
+- Running Oxydeck while working on it, with fake or real download clients: [dev/README.md](../dev/README.md)
+- Checks, code style, translations and pull requests: [CONTRIBUTING.md](../CONTRIBUTING.md)
+- What a source file is for: the `//!` comment at its top
 
 ## Texts and languages
 
@@ -57,21 +11,89 @@ phrase with two meanings takes a context, `"[[item]] Pause"`, never shown. A tex
 `tn!(n, "{0} file|{0} files", n)`: two forms, three in Czech, Polish and Ukrainian, following the CLDR rules. Scripts hold
 no text: they read the `data-text-*` attributes of `base.html`.
 
-To add a language: a file in `src/i18n/`, its line in `Lang` and in `TABLES`, and if needed its plural rule and date
-format. The tests then list the texts it lacks.
+Changing a text or adding a language is described in [CONTRIBUTING.md](../CONTRIBUTING.md#texts-and-translations).
+
+## Version shown
+
+The version shown is the Git tag, given at build time by `OXYDECK_VERSION`, with or without "v". Without it, it is a
+development version: "0.1.0-dev (5823d61)", or "0.1.0-dev" when Git or `.git` is missing, as in the image build.
+
+With an empty `repository` in `Cargo.toml`, Oxydeck shows no GitHub logo and does not look for its own new versions.
+
+## Building the image
+
+```sh
+docker build \
+  --build-arg OXYDECK_VERSION=$(git describe --tags --exact-match 2>/dev/null) \
+  --build-arg REVISION=$(git rev-parse --short HEAD) \
+  --build-arg CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+  -t oxydeck:local .
+```
+
+With Podman: `podman build --format docker --ulimit nofile=65536:65536`. Without the first option the `HEALTHCHECK` is
+lost; without the second, zig may run out of open files in rootless mode (`ProcessFdQuotaExceeded`).
+
+For another architecture, add `--platform linux/arm64`: the build stage cross-compiles, without emulation.
+
+| Target | Content |
+|---|---|
+| default | the Oxydeck image |
+| `binary` | the bare binary: `--target binary --output type=local,dest=dist` |
+| `mock` | the fake SABnzbd and qBittorrent of the demo |
+
+### Demo in containers
+
+The fake servers only listen on 127.0.0.1, so they share Oxydeck's network through a pod:
+
+```sh
+podman build --ulimit nofile=65536:65536 --target mock -t oxydeck-mock .
+podman pod create --name oxydeck-demo -p 127.0.0.1:18080:8080
+podman run -d --pod oxydeck-demo oxydeck-mock
+podman run -d --pod oxydeck-demo --read-only --cap-drop ALL \
+  -v oxydeck-demo:/data \
+  -e OXYDECK_SECRET_KEY=$(podman run --rm oxydeck:local gen-key) \
+  -e OXYDECK_PUBLIC_URL=http://localhost:18080 \
+  oxydeck:local
+```
+
+Open http://localhost:18080, create the account, then add the two instances of the
+[demo](../dev/README.md#demo). To remove everything: `podman pod rm -f oxydeck-demo && podman volume rm oxydeck-demo`.
+
+## Security checks
+
+```sh
+trivy image oxydeck:local
+trivy fs --scanners vuln Cargo.lock
+cargo deny check
+helm lint --strict charts/oxydeck --set secret.secretKey=x
+trivy config --helm-set secret.secretKey=x charts/oxydeck
+```
+
+Scan both the image and `Cargo.lock`: the binary does not list its crates, so the image scan only sees the base image.
+Trivy reports KSV-0125 on the chart because ghcr.io is not in its default list of trusted registries.
 
 ## Releasing
 
-The version shown is the Git tag, given at build time by `OXYDECK_VERSION`, with or without "v". Without it, it is a
-development version: "0.1.0-dev (5823d61)", or "0.1.0-dev" when Git or `.git` is missing.
+Each workflow of `.github/workflows/` says what it does in the comment at its top. A release is a tag that
+`release.yml` builds and publishes:
 
-1. Bump `version` in `Cargo.toml`, run `cargo test`, then commit
-2. Tag the same number: `git tag v0.1.0`
-3. Build with that tag: `OXYDECK_VERSION=v0.1.0 cargo build --release`
+1. Write the new version everywhere it appears:
+   - `version` in `Cargo.toml`
+   - `version` and `appVersion` in `charts/oxydeck/Chart.yaml`
+   - the commands of `README.md`, `docs/deployment.md` and `charts/oxydeck/README.md`
+2. Run `cargo test`: it also refreshes `Cargo.lock`, which carries the version. The release builds with `--locked`
+   and fails on a stale one
+3. Commit these files and bring the commit to `main`
+4. Tag that commit and push the tag:
 
-The repository URL lives in one place in the code, `repository` in `Cargo.toml`: the GitHub link of the menu and the
-check for new Oxydeck versions both come from it. Empty, Oxydeck shows no GitHub logo and does not look for its own new
-versions.
+   ```sh
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
 
+The workflow refuses a tag that differs from `Cargo.toml`. A tag such as `vX.Y.Z-rc.1` makes a pre-release.
 
-What could come next is in [docs/ideas.md](ideas.md); nothing there is started or promised.
+New packages on GHCR are private: after the first release, make the image and the chart public in their package
+settings.
+
+What could come next is in [the ideas](https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement); nothing there is promised.

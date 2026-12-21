@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Have a look at the [ideas already noted](https://github.com/l0rd-be/Oxydeck/blob/main/docs/ideas.md) first.
+        Have a look at the [ideas already noted](https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement) first.
   - type: textarea
     id: need
     attributes:

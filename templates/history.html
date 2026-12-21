@@ -4,16 +4,16 @@
 <div class="page-head">
   <h1>{{ t!("History") }}</h1>
 </div>
-{% if instances.is_empty() %}
+{% if nav.instances.is_empty() %}
+{% include "no_instance.html" %}
+{% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% endif %}
+{% else if instances.is_empty() %}
+{# There are instances, all of them disabled. #}
 <section class="empty">
-  {% if nav.me.can(Action::ManageInstances) %}
   <p>{{ t!("No active instance") }}</p>
+  {% if nav.me.can(Action::ManageInstances) %}
   <p><button type="button" class="btn primary" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("plus") }}{{ t!("Add an instance") }}</button></p>
   {% include "instance_add.html" %}
-  {% else if nav.instances.is_empty() %}
-  <p>{{ t!("No instance assigned to this account") }}</p>
-  {% else %}
-  <p>{{ t!("No active instance") }}</p>
   {% endif %}
 </section>
 {% else %}

@@ -28,19 +28,14 @@ Oxydeck works with any OpenID Connect provider, such as Keycloak. On the provide
 3. The account's groups in the ID token, in the `groups` claim by default
 4. A group allowed to sign in, and if needed a group of global admins
 
-The rest is set in Settings, or through environment variables. Settings saved in the page take precedence over the
-environment; a button goes back to it. The section stays folded unless it has just been saved or has an error.
+The rest is set in Settings, or through the [environment variables](configuration.md#environment-variables). Settings
+saved in the page take precedence over the environment; a button goes back to it.
 
 - On first sign-in, an account is a Viewer without instances: give it access in "Users"
 - Members of the global admin group are global admins with nothing more to set. That group does not replace the allowed
   group
 - Local accounts keep working if the provider is down
 
-Under "Advanced options":
-
-- **Requested scopes** is typed, separated by spaces; empty means `openid profile groups`. `openid` is added first if
-  left out, as OpenID Connect requires it. "Test" warns, without failing, of a scope the provider's discovery document
-  does not list in `scopes_supported`: often a typo, though some providers accept scopes they don't publish
-- **Claim that holds the groups** becomes a list once the issuer is typed, read from `claims_supported` on the server,
-  within 4 seconds. A saved value stays offered, and "Other…" allows free text. Without a list, or if the provider does
-  not answer, the field stays free text. Keycloak does not publish its `groups` claim: it stays chosen if it was
+"Advanced options" holds the requested scopes and the claim that holds the groups; their defaults are those of the
+environment variables. `openid` is always requested, as OpenID Connect requires it. "Test" warns, without failing, of a
+scope the provider does not list: often a typo, though some providers accept scopes they don't publish.

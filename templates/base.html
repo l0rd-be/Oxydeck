@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ crate::i18n::lang().code() }}" data-units="{{ crate::units::current().symbols().join(" ") }}" data-base="{{ crate::units::current().base() }}" data-refresh="{{ crate::options::current().refresh.as_secs() }}" data-text-expand="{{ t!("Expand menu") }}" data-text-collapse="{{ t!("Collapse menu") }}" data-text-open="{{ t!("Open menu") }}" data-text-close="{{ t!("Close menu") }}" data-text-shade="{{ t!("saturation {0}%, brightness {1}%") }}" data-text-down="{{ t!("Oxydeck can't be reached") }}" data-text-failed="{{ t!("Internal error") }}" data-text-unsupported="{{ t!("This browser can't show notifications here") }}" data-text-blocked="{{ t!("Notifications are blocked for this site") }}" {{ nav.look.attrs()|safe }}>
+<html lang="{{ crate::i18n::lang().code() }}" data-units="{{ crate::units::current().symbols().join(" ") }}" data-base="{{ crate::units::current().base() }}" data-refresh="{{ crate::options::current().refresh.as_secs() }}" data-text-expand="{{ t!("Expand menu") }}" data-text-collapse="{{ t!("Collapse menu") }}" data-text-open="{{ t!("Open menu") }}" data-text-close="{{ t!("Close menu") }}" data-text-shade="{{ t!("saturation {0}%, brightness {1}%", "{0}", "{1}") }}" data-text-down="{{ t!("Oxydeck can't be reached") }}" data-text-failed="{{ t!("Internal error") }}" data-text-unsupported="{{ t!("This browser can't show notifications here") }}" data-text-blocked="{{ t!("Notifications are blocked for this site") }}" {{ nav.look.attrs()|safe }}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,7 @@
   <script src="/assets/charts.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/notify.js?v={{ crate::web::asset_v() }}" defer></script>
 </head>
-<body class="app">
+<body hx-history="false" class="app">
   <header class="topbar">
     {# Small screens: opens the side menu over the page. A dot says an update is out (its note is in the menu). #}
     <button class="burger" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">{{ crate::web::icon("menu") }}{% if nav.update.is_some() %}<span class="update-dot"><span class="visually-hidden">, {{ t!("Update available") }}</span></span>{% endif %}</button>
@@ -81,7 +81,7 @@
     </nav>
     {% endif %}
     </div>
-    {% let place = "side" %}{% include "about.html" %}
+    {% include "about.html" %}
   </aside>
   <div class="scrim"></div>
   <div id="messages" aria-live="polite"></div>

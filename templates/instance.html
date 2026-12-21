@@ -18,22 +18,24 @@
     </div>
     {% if s.can_control && s.card.state != "off" %}
     {% for (dir, label) in s.card.limit_forms() %}
-    <form class="limit" hx-post="/instances/{{ s.card.id }}/limit" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
-      <input type="hidden" name="dir" value="{{ dir }}">
+    {# Two forms: Enter in the field sends what was typed, not the first preset. #}
+    <div class="limit" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
       <h2 class="limit-label">{{ crate::web::icon_as(dir, format!("dir-{dir}")) }}{{ label }}</h2>
-      <div class="presets">
+      <form class="presets" hx-post="/instances/{{ s.card.id }}/limit">
+        <input type="hidden" name="dir" value="{{ dir }}">
         {% for p in ["1", "5", "10", "20", "50"] %}
         <button class="chip" name="speed" value="{{ p }}">{{ p }} {{ unit }}</button>
         {% endfor %}
         <button class="chip" name="speed" value="">{{ t!("No limit") }}</button>
-      </div>
-      <div class="custom">
+      </form>
+      <form class="custom" hx-post="/instances/{{ s.card.id }}/limit">
+        <input type="hidden" name="dir" value="{{ dir }}">
         <label for="custom-{{ dir }}" class="visually-hidden">{{ label }} ({{ unit }})</label>
         <input id="custom-{{ dir }}" name="custom" inputmode="decimal" placeholder="{{ t!("12.5") }}" autocomplete="off">
         <span class="unit">{{ unit }}</span>
         <button class="btn small">{{ t!("Apply") }}</button>
-      </div>
-    </form>
+      </form>
+    </div>
     {% endfor %}
     {% endif %}
   </section>
@@ -49,7 +51,7 @@
     <div class="legend">
       <dl id="legend">
         <div><dt>{{ crate::web::icon("down") }}{{ t!("Download") }}</dt><dd>{{ s.card.speed }}</dd></div>
-        <div class="sent"><dt>{{ crate::web::icon("up") }}{{ t!("Upload") }}</dt><dd>{{ s.card.up }}</dd></div>
+        {% if s.card.is_qbit %}<div class="sent"><dt>{{ crate::web::icon("up") }}{{ t!("Upload") }}</dt><dd>{{ s.card.up }}</dd></div>{% endif %}
       </dl>
     </div>
     <div class="plot"></div>

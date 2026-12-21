@@ -361,6 +361,7 @@ async fn an_account_without_instances_is_told_so() {
     assert!(body(send(&app, get_req("/"), &viewer).await).await.contains("ouverte"));
     // Rights are re-read on every request: the already open session loses them at once.
     st.store.set_access(account, &Access::default(), false).unwrap();
+    let mut screens = Vec::new();
     for uri in ["/", "/history"] {
         let page = body(send(&app, get_req(uri), &viewer).await).await;
         assert!(
@@ -369,7 +370,10 @@ async fn an_account_without_instances_is_told_so() {
                 && !page.contains("ouverte"),
             "{uri}"
         );
+        let from = page.find(r#"<section class="empty">"#).unwrap();
+        screens.push(page[from..].split_once("</section>").unwrap().0.to_string());
     }
+    assert!(screens[0] == screens[1] && screens[0].contains("#question-mark\""), "{screens:#?}");
     assert_eq!(send(&app, get_req("/instances/1"), &viewer).await.status(), StatusCode::NOT_FOUND);
 }
 

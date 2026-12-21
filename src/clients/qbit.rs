@@ -2,15 +2,13 @@
 use anyhow::{Result, anyhow, bail};
 use reqwest::{StatusCode, header};
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::Mutex;
 
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{
-    HTTP_TIMEOUT, HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT,
-    Status,
-};
+use super::{HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status};
 
 /// qBittorrent's "infinite" ETA (100 days).
 const ETA_INFINITE: u64 = 8_640_000;
@@ -26,7 +24,11 @@ pub struct QbitClient {
     password: String,
     /// Session cookie, as `name=value`.
     session: Mutex<Option<String>>,
-    major: Mutex<Option<u32>>,
+    /// Version and its major number, asked once per session.
+    version: Mutex<Option<(String, u32)>>,
+    /// qBittorrent refused these credentials: asking again at every reading would get this address banned.
+    // ponytail: never retried. The client is rebuilt, hence asked once more, when the instance is saved or tested.
+    refused: AtomicBool,
 }
 
 fn u(v: &Value) -> u64 {
@@ -130,7 +132,7 @@ pub fn parse_completed(list: &Value, start: u64, limit: u64, search: Option<&str
             tags: tags(t),
             size_bytes: u(&t["size"]),
             completed_at: t["completion_on"].as_i64().unwrap_or(0),
-            status: "Completed".into(),
+            status: HistoryItem::COMPLETED.into(),
             duration_secs: None,
             postproc_secs: None,
             fail_message: None,
@@ -157,19 +159,27 @@ fn session_cookie(set_cookie: &str) -> Option<String> {
 }
 
 impl QbitClient {
-    pub fn new(base: &str, username: &str, password: &str) -> Result<Self> {
-        Ok(QbitClient {
-            http: reqwest::Client::builder().timeout(HTTP_TIMEOUT).build()?,
+    pub fn new(http: reqwest::Client, base: &str, username: &str, password: &str) -> Self {
+        QbitClient {
+            http,
             base: base.trim_end_matches('/').to_string(),
             username: username.to_string(),
             password: password.to_string(),
             session: Mutex::new(None),
-            major: Mutex::new(None),
-        })
+            version: Mutex::new(None),
+            refused: AtomicBool::new(false),
+        }
     }
 
     /// Returns the session cookie. 5.2 changed the answers: 204 instead of "Ok.", 401 instead of "Fails.".
     async fn login(&self) -> Result<String> {
+        let refused = || {
+            self.refused.store(true, Ordering::Relaxed);
+            anyhow!(msg!("qBittorrent: wrong username or password"))
+        };
+        if self.refused.load(Ordering::Relaxed) {
+            return Err(refused());
+        }
         let resp = self
             .http
             .post(format!("{}/api/v2/auth/login", self.base))
@@ -179,7 +189,7 @@ impl QbitClient {
             .await
             .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())))?;
         match resp.status() {
-            StatusCode::UNAUTHORIZED => bail!(msg!("qBittorrent: wrong username or password")),
+            StatusCode::UNAUTHORIZED => return Err(refused()),
             StatusCode::FORBIDDEN => bail!(msg!("qBittorrent has blocked this address after too many failed sign-ins")),
             s if !s.is_success() => bail!(msg!("qBittorrent answered HTTP {0} at sign-in", s)),
             _ => {}
@@ -189,7 +199,7 @@ impl QbitClient {
         let body = resp.text().await.unwrap_or_default();
         match session {
             Some(session) => Ok(session),
-            None if body.trim() == "Fails." => bail!(msg!("qBittorrent: wrong username or password")),
+            None if body.trim() == "Fails." => Err(refused()),
             None => bail!(msg!("qBittorrent did not return a session cookie")),
         }
     }
@@ -219,7 +229,9 @@ impl QbitClient {
                 .await
                 .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())))?;
             if matches!(resp.status(), StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED) && attempt == 0 {
+                // A lost session is often a restart: maybe of another version.
                 *self.session.lock().await = None;
+                *self.version.lock().await = None;
                 continue;
             }
             // Only the priority actions answer this way, when queueing is disabled.
@@ -247,16 +259,16 @@ impl QbitClient {
     }
 
     async fn version(&self) -> Result<(String, u32)> {
+        if let Some(known) = self.version.lock().await.clone() {
+            return Ok(known);
+        }
         let v = self.request(false, "/api/v2/app/version", &[]).await?;
-        let major = parse_major(&v).unwrap_or(4);
-        *self.major.lock().await = Some(major);
-        Ok((v.trim().to_string(), major))
+        let known = (v.trim().to_string(), parse_major(&v).unwrap_or(4));
+        *self.version.lock().await = Some(known.clone());
+        Ok(known)
     }
 
     async fn major(&self) -> Result<u32> {
-        if let Some(m) = *self.major.lock().await {
-            return Ok(m);
-        }
         Ok(self.version().await?.1)
     }
 
@@ -389,6 +401,7 @@ impl QbitClient {
 
 #[cfg(test)]
 mod tests {
+    use super::super::http;
     use super::*;
 
     #[test]
@@ -500,7 +513,7 @@ mod tests {
                 expect(route, ok()).await;
             }
             expect("bottomPrio", ResponseTemplate::new(409).set_body_string("Torrent queueing must be enabled")).await;
-            let c = QbitClient::new(&srv.uri(), "admin", "pw").unwrap();
+            let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
             for name in ["pause", "resume", "top", "up", "down"] {
                 c.act_on(hash, ItemAction::parse(name).unwrap()).await.unwrap();
             }
@@ -554,7 +567,7 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(maindata()))
             .mount(&srv)
             .await;
-        let s = QbitClient::new(&srv.uri(), "admin", "pw").unwrap().status().await.unwrap();
+        let s = QbitClient::new(http(), &srv.uri(), "admin", "pw").status().await.unwrap();
         assert_eq!(s.queue_count, 2);
     }
 
@@ -589,10 +602,10 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(maindata()))
             .mount(&srv)
             .await;
-        let c = QbitClient::new(&srv.uri(), "admin", "pw").unwrap();
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
         assert_eq!(c.status().await.unwrap().queue_count, 2);
         c.status().await.unwrap();
-        let err = QbitClient::new(&srv.uri(), "admin", "nope").unwrap().status().await.unwrap_err().to_string();
+        let err = QbitClient::new(http(), &srv.uri(), "admin", "nope").status().await.unwrap_err().to_string();
         assert!(err.contains("mot de passe incorrect"), "{err}");
     }
 
@@ -601,12 +614,12 @@ mod tests {
     #[ignore = "needs a throwaway qBittorrent"]
     async fn a_real_qbittorrent_signs_in_and_answers() {
         let var = |name| std::env::var(name).expect(name);
-        let c = QbitClient::new(&var("QBIT_TRIAL_URL"), "admin", &var("QBIT_TRIAL_PASSWORD")).unwrap();
+        let c = QbitClient::new(http(), &var("QBIT_TRIAL_URL"), "admin", &var("QBIT_TRIAL_PASSWORD"));
         for _ in 0..3 {
             let s = c.status().await.unwrap();
             assert!(!s.version.is_empty());
         }
-        let wrong = QbitClient::new(&var("QBIT_TRIAL_URL"), "admin", "nope").unwrap().status().await.unwrap_err();
+        let wrong = QbitClient::new(http(), &var("QBIT_TRIAL_URL"), "admin", "nope").status().await.unwrap_err();
         assert!(wrong.to_string().contains("wrong username or password"), "{wrong}");
     }
 
@@ -614,8 +627,42 @@ mod tests {
     async fn wrong_password_is_clear_error() {
         let _fr = crate::i18n::french();
         let srv = server("v5.0.4").await;
-        let err = QbitClient::new(&srv.uri(), "admin", "nope").unwrap().status().await.unwrap_err().to_string();
+        let err = QbitClient::new(http(), &srv.uri(), "admin", "nope").status().await.unwrap_err().to_string();
         assert!(err.contains("mot de passe incorrect"), "{err}");
+    }
+
+    /// qBittorrent bans an address after a few refused sign-ins: one refusal must not become one per reading.
+    #[tokio::test]
+    async fn a_refused_sign_in_is_not_tried_again() {
+        let srv = server("v5.0.4").await;
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "nope");
+        for _ in 0..3 {
+            assert!(c.status().await.is_err());
+        }
+        let asked = srv.received_requests().await.unwrap();
+        assert_eq!(asked.iter().filter(|r| r.url.path() == "/api/v2/auth/login").count(), 1);
+    }
+
+    /// One request per reading, not two: the version is asked once per session. A new session asks it again,
+    /// as qBittorrent has restarted, maybe as another version.
+    #[tokio::test]
+    async fn the_version_is_asked_once_per_session() {
+        let srv = server("v5.0.4").await;
+        let maindata = || Mock::given(path("/api/v2/sync/maindata"));
+        maindata().respond_with(ResponseTemplate::new(200).set_body_json(super::tests::maindata())).mount(&srv).await;
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
+        let asked = async || {
+            let all = srv.received_requests().await.unwrap();
+            all.iter().filter(|r| r.url.path() == "/api/v2/app/version").count()
+        };
+        for _ in 0..3 {
+            c.status().await.unwrap();
+        }
+        assert_eq!(asked().await, 1);
+        maindata().respond_with(ResponseTemplate::new(403)).up_to_n_times(1).with_priority(1).mount(&srv).await;
+        c.status().await.unwrap();
+        c.status().await.unwrap();
+        assert_eq!(asked().await, 2, "session lost, then found again");
     }
 
     #[tokio::test]
@@ -629,7 +676,7 @@ mod tests {
                 .expect(1)
                 .mount(&srv)
                 .await;
-            QbitClient::new(&srv.uri(), "admin", "pw").unwrap().pause(None).await.unwrap();
+            QbitClient::new(http(), &srv.uri(), "admin", "pw").pause(None).await.unwrap();
         }
     }
 
@@ -648,7 +695,7 @@ mod tests {
             .expect(1)
             .mount(&srv)
             .await;
-        let c = QbitClient::new(&srv.uri(), "admin", "pw").unwrap();
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
         c.set_limit(Some(5_242_880)).await.unwrap();
         c.set_upload_limit(None).await.unwrap();
         assert!(c.pause(Some(30)).await.is_err());
@@ -671,7 +718,7 @@ mod tests {
         let srv = server("v5.0.4").await;
         let calls = Arc::new(AtomicUsize::new(0));
         Mock::given(path("/api/v2/torrents/start")).respond_with(ExpireOnce(calls.clone())).mount(&srv).await;
-        QbitClient::new(&srv.uri(), "admin", "pw").unwrap().resume().await.unwrap();
+        QbitClient::new(http(), &srv.uri(), "admin", "pw").resume().await.unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 2);
     }
 }

@@ -70,17 +70,30 @@ async fn an_instance_is_added_edited_and_deleted_in_a_dialog() {
     assert!(st.store.list().unwrap().is_empty());
 }
 
-/// The dashboard and the history, without instances, offer the same dialog to add one; only to whoever may.
+/// The block shown in place of the instances, when there are none.
+fn empty_screen(page: &str) -> &str {
+    let from = page.find(r#"<section class="empty">"#).expect("an empty screen");
+    &page[from..from + page[from..].find("</section>").unwrap()]
+}
+
+/// Without instances, the dashboard, the history and the instances show the same screen: a question mark,
+/// and one button, the same everywhere, that opens the dialog to add one.
 #[tokio::test]
-async fn the_empty_pages_open_the_same_dialog() {
+async fn the_empty_pages_show_the_same_screen() {
     let (app, _) = app(true);
-    for uri in ["/", "/history"] {
+    let mut screens = Vec::new();
+    for uri in ["/", "/history", "/instances"] {
         let page = body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
-        assert!(page.contains(r#"data-dialog="instance-dialog" data-template="instance-new""#), "{uri}");
+        let screen = empty_screen(&page);
+        assert!(screen.contains("#question-mark\"") && !page.contains("#tap\""), "{uri} : {screen}");
+        assert!(screen.contains(r#"data-dialog="instance-dialog" data-template="instance-new""#), "{uri}");
+        assert_eq!(page.matches(r#"id="add-instance""#).count(), 1, "{uri}");
+        screens.push(screen.to_string());
         let form = page.split(r#"<template id="instance-new">"#).nth(1).unwrap_or_default().trim_start();
         assert!(form.starts_with(r#"<form class="form" id="instance-form""#), "{uri}");
         assert!(!page.contains("/instances/new"), "{uri}");
     }
+    assert!(screens[0] == screens[1] && screens[1] == screens[2], "{screens:#?}");
 }
 
 /// Accounts use the same dialogs: opened by `data-dialog`, ended by the shared Cancel and action.

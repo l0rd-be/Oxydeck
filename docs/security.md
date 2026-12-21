@@ -8,8 +8,8 @@
 - A session lasts 12 hours, or 30 days with "Remember me", which is ticked by default. An OpenID Connect session always
   lasts 12 hours
 - Signing out removes the cookie from the browser. Sessions are not kept on the server, so a copy of the cookie taken
-  before stays valid until it expires. Changing `OXYDECK_SECRET_KEY` ends every session, and makes the saved API keys and
-  passwords unreadable
+  before stays valid until it expires. Changing `OXYDECK_SECRET_KEY` ends every session; what else a new key costs is
+  in [Configuration](configuration.md#data-and-backup)
 - Passwords have 10 characters at least and are stored as Argon2 hashes. A wrong one is answered after a second, and only
   three are checked at once: this slows guessing down, but locks nobody out. For more, limit `/login` on the proxy
 - Until the first account exists, whoever opens Oxydeck first becomes its global admin. Create it before making the
@@ -26,5 +26,18 @@ Serve Oxydeck over `https://`, behind a reverse proxy that handles TLS; browser 
 the browser, otherwise every change is refused. `Strict-Transport-Security` is left to the proxy.
 
 Never expose an Oxydeck started with `OXYDECK_AUTH=none`.
+
+## Checking a release
+
+The image and the Helm chart are signed by the release workflow with [cosign](https://docs.sigstore.dev/cosign/),
+without a key to keep. Signing starts with the first release made from the public repository.
+
+```sh
+cosign verify ghcr.io/l0rd-be/oxydeck:0.1.0 \
+  --certificate-identity-regexp '^https://github.com/l0rd-be/Oxydeck/\.github/workflows/release\.yml@refs/tags/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The chart is checked the same way, at `ghcr.io/l0rd-be/charts/oxydeck:0.1.0`.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).

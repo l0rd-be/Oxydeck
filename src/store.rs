@@ -37,13 +37,15 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Debug)]
+// No `Debug`: the secret would end up in the logs.
+#[derive(Clone)]
 pub struct Instance {
     pub id: i64,
     pub kind: Kind,
     pub name: String,
     pub base_url: String,
     pub username: Option<String>,
+    /// Empty if it can't be decrypted (another `OXYDECK_SECRET_KEY`): one is never saved empty.
     pub secret: String,
     pub enabled: bool,
     /// Disk size, typed by hand for qBittorrent, which does not report it. Always empty for SABnzbd.
@@ -57,12 +59,16 @@ impl Instance {
         if (self.kind, self.base_url.as_str()) != (kind, base_url) {
             bail!(msg!("the address or the type has changed: enter the API key / password again"));
         }
+        if self.secret.is_empty() {
+            bail!(msg!("can't decrypt the secret (did OXYDECK_SECRET_KEY change?)"));
+        }
         Ok(&self.secret)
     }
 }
 
 /// Data from an add/edit form. `secret: None` = keep the old one (edit).
-#[derive(Clone, Debug)]
+// No `Debug`: the secret would end up in the logs.
+#[derive(Clone)]
 pub struct NewInstance {
     pub kind: Kind,
     pub name: String,
@@ -248,9 +254,10 @@ impl Store {
         ))
     }
 
-    fn decrypt(&self, (mut inst, enc): (Instance, Vec<u8>)) -> Result<Instance> {
-        inst.secret = self.cipher.open(&enc)?;
-        Ok(inst)
+    /// With another key the instance stays listed, without its secret: it can then be typed again, or the instance deleted.
+    fn decrypt(&self, (mut inst, enc): (Instance, Vec<u8>)) -> Instance {
+        inst.secret = self.cipher.open(&enc).unwrap_or_default();
+        inst
     }
 
     const COLS: &str = "id, kind, name, base_url, username, secret_enc, enabled, disk_bytes";
@@ -259,7 +266,7 @@ impl Store {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(&format!("SELECT {} FROM instances ORDER BY name", Self::COLS))?;
         let rows = stmt.query_map([], |r| self.row(r))?.collect::<rusqlite::Result<Vec<_>>>()?;
-        rows.into_iter().map(|r| self.decrypt(r)).collect()
+        Ok(rows.into_iter().map(|r| self.decrypt(r)).collect())
     }
 
     pub fn get(&self, id: i64) -> Result<Option<Instance>> {
@@ -267,7 +274,7 @@ impl Store {
         let row = conn
             .query_row(&format!("SELECT {} FROM instances WHERE id = ?1", Self::COLS), [id], |r| self.row(r))
             .optional()?;
-        row.map(|r| self.decrypt(r)).transpose()
+        Ok(row.map(|r| self.decrypt(r)))
     }
 
     fn check(new: &NewInstance) -> Result<String> {
@@ -640,6 +647,22 @@ mod tests {
             s.conn.lock().unwrap().query_row(&format!("PRAGMA {name}"), [], |r| r.get(0)).unwrap()
         };
         assert_eq!((pragma("application_id"), pragma("user_version")), (APPLICATION_ID, MIGRATIONS.len() as i64));
+        drop(s);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn another_key_leaves_the_instances_listed_without_their_secret() {
+        let path = std::env::temp_dir().join(format!("oxydeck-key-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let id = Store::open(&path, &[7; 32]).unwrap().create(sab("nas", Some("k1"))).unwrap();
+        let s = Store::open(&path, &[8; 32]).unwrap();
+        let listed = s.list().unwrap();
+        assert_eq!((listed.len(), listed[0].name.as_str(), listed[0].secret.as_str()), (1, "nas", ""));
+        // Nothing left to keep: the secret has to be typed again.
+        assert!(s.update(id, sab("nas", None)).is_err());
+        s.update(id, sab("nas", Some("k2"))).unwrap();
+        assert_eq!(s.get(id).unwrap().unwrap().secret, "k2");
         drop(s);
         std::fs::remove_file(path).unwrap();
     }

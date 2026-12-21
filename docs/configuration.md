@@ -36,8 +36,12 @@ Oxydeck refuses to start, and says why, rather than run with less protection tha
 Everything is in `oxydeck.db`: instances, accounts, preferences and settings. Charts live in memory and start empty at
 each start. The history is asked from the software at each display.
 
-- Back up the database together with `OXYDECK_SECRET_KEY`: without that key, the saved API keys and passwords can't be
-  read
+- Back up the database together with `OXYDECK_SECRET_KEY`. With another key, Oxydeck still starts, but:
+  - every session ends
+  - each instance whose saved API key or password can't be decrypted shows as offline, with the error "can't decrypt
+    the secret (did OXYDECK_SECRET_KEY change?)", until its API key or password is entered again in its form
+  - the saved OpenID Connect settings and the preferences of each account can't be read either, and must be entered
+    again
 - A new version may upgrade the database on first start, with no way back: copy `oxydeck.db` first, Oxydeck stopped
 
 ## Health and shutdown
@@ -45,5 +49,6 @@ each start. The history is asked from the software at each display.
 - `GET /healthz` answers 200 `ok` when the database answers, 503 otherwise, with no sign-in and no setup redirect: for
   Kubernetes probes
 - `oxydeck healthcheck` asks it on the port of `OXYDECK_LISTEN` and exits with 0 on a 200, 1 otherwise, within
-  5 seconds: for the `HEALTHCHECK` of an image with no shell or curl
+  5 seconds: for the `HEALTHCHECK` of an image with no shell or curl. It reads the variable itself, not
+  `OXYDECK_LISTEN_FILE`
 - Oxydeck stops cleanly on Ctrl-C and on SIGTERM, the signal Docker and Kubernetes send

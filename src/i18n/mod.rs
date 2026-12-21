@@ -293,7 +293,7 @@ mod tests {
     fn sources() -> Vec<(String, String)> {
         files("src", "rs")
             .into_iter()
-            .filter(|(f, _)| !f.starts_with("src/i18n"))
+            .filter(|(f, _)| !f.starts_with("src/i18n") && !f.contains("/tests/"))
             .map(|(f, s)| (f, s.split("#[cfg(test)]\nmod tests").next().unwrap().to_string()))
             .collect()
     }

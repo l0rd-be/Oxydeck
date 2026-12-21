@@ -1,0 +1,19 @@
+# cargo deny check, run by the CI: known vulnerabilities, yanked crates, licences, and where crates come from.
+
+[licenses]
+# All compatible with GPL-3.0-or-later, the licence of Oxydeck. A new one fails the CI until it is looked at.
+allow = [
+    "GPL-3.0-or-later",
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    # The list of certificate authorities, in webpki-roots.
+    "CDLA-Permissive-2.0",
+]
+
+[bans]
+# Two versions of a crate are the business of the dependencies that ask for them.
+multiple-versions = "allow"

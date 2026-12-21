@@ -1,3 +1,4 @@
+//! The pages about instances (dashboard, instance, history, list) and the actions on an instance.
 use axum::{
     Form, Json,
     extract::{Query, State},
@@ -319,7 +320,8 @@ pub async fn history(
     }
     let pages = total.div_ceil(per).max(1);
     let list = HistoryList { selected, q: hq.q, per, rows, total, page, pages, errors };
-    if headers.contains_key("hx-request") {
+    // Back and Forward ask htmx for the page again, with both headers: the whole page then, not the list alone.
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return render(list);
     }
     render(HistoryPageView {
@@ -613,7 +615,7 @@ pub async fn test_instance(_: ManagesInstances, State(st): State<AppState>, Form
             disk_bytes: None,
         };
         let kind = inst.kind.label();
-        Client::new(&inst)?.status().await.map(|s| (kind, s))
+        Client::new(&inst, st.http.clone()).status().await.map(|s| (kind, s))
     }
     .await;
     render(match outcome {

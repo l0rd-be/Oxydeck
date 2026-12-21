@@ -13,7 +13,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Instances", "Instanties"),
     ("Users", "Gebruikers"),
     // Roles and rights
-    ("Viewer", "Viewer"),
+    ("Viewer", "Kijker"),
     ("Instance admin", "Instantie-admin"),
     ("Global admin", "Globale admin"),
     ("Role", "Rol"),
@@ -53,6 +53,9 @@ pub const TEXTS: &[(&str, &str)] = &[
     // Units and durations
     ("{0}%", "{0}%"),
     ("{0} d {1} h", "{0} d {1} u"),
+    ("{0} h {1}", "{0} u {1}"),
+    ("{0} min {1}", "{0} min {1}"),
+    ("{0} s", "{0} s"),
     ("12.5", "12,5"),
     ("15 min", "15 min"),
     ("2 h", "2 u"),

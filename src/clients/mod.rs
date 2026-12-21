@@ -13,6 +13,11 @@ use crate::i18n::msg;
 use crate::store::{Instance, Kind};
 
 pub const HTTP_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Built once and handed to everything that calls out: one connection pool, certificates read once.
+pub fn http() -> reqwest::Client {
+    reqwest::Client::builder().timeout(HTTP_TIMEOUT).build().expect("HTTP client")
+}
 /// For what is done before the answer comes: a large NZB to parse, or many files to delete.
 pub const SLOW_TIMEOUT: Duration = Duration::from_secs(60);
 /// Most queued downloads fetched: enough to reorder them, without weighing down the page.
@@ -138,6 +143,20 @@ pub struct HistoryItem {
     pub fail_message: Option<String>,
 }
 
+impl HistoryItem {
+    /// SABnzbd's word for a download that succeeded: qBittorrent's finished torrents borrow it.
+    pub const COMPLETED: &str = "Completed";
+
+    /// How it ended: true if it succeeded, false if it failed, nothing while SABnzbd is still working on it.
+    pub fn outcome(&self) -> Option<bool> {
+        match self.status.as_str() {
+            Self::COMPLETED => Some(true),
+            "Failed" => Some(false),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct HistoryPage {
     pub total: u64,
@@ -191,14 +210,15 @@ macro_rules! each {
 }
 
 impl Client {
-    pub fn new(inst: &Instance) -> Result<Self> {
+    pub fn new(inst: &Instance, http: reqwest::Client) -> Self {
         match inst.kind {
-            Kind::Sabnzbd => Ok(Client::Sab(sab::SabClient::new(&inst.base_url, &inst.secret)?)),
-            Kind::Qbittorrent => Ok(Client::Qbit(qbit::QbitClient::new(
+            Kind::Sabnzbd => Client::Sab(sab::SabClient::new(http, &inst.base_url, &inst.secret)),
+            Kind::Qbittorrent => Client::Qbit(qbit::QbitClient::new(
+                http,
                 &inst.base_url,
                 inst.username.as_deref().unwrap_or_default(),
                 &inst.secret,
-            )?)),
+            )),
         }
     }
 

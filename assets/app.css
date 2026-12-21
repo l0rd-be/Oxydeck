@@ -610,7 +610,6 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .disk .used::before { background: var(--used); }
 .disk dt { color: var(--muted); font-size: calc(0.8125 * var(--size)); }
 .disk dd { margin: 0; font-weight: 600; white-space: nowrap; }
-.disk dd .muted { margin-left: 0.25rem; font-weight: 400; }
 /* Without the pie chart, the figure alone. */
 .disk dl:only-child div { display: flex; gap: 0.75rem; }
 .disk dl:only-child div::before { display: none; }
@@ -669,15 +668,6 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .table :is(th, td):last-child { padding-right: var(--edge); }
 .url { overflow-wrap: anywhere; }
 .menu-cell { text-align: right; }
-.row-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
-.row-actions form { margin: 0; }
-/* In a table, a real cell: its border stays aligned with those of a taller row. */
-@container (min-width: 48.01rem) {
-  .table td.row-actions { display: table-cell; text-align: right; white-space: nowrap; }
-  .row-actions > form { display: inline-block; }
-  .row-actions > * { vertical-align: middle; }
-  .row-actions > :not(:last-child) { margin-right: 0.25rem; }
-}
 .tag { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 0.3rem; background: var(--raised); color: var(--muted); font-size: calc(0.75 * var(--size)); }
 /* Category with a solid background, tags outlined: their name comes from elsewhere, it picks neither a color nor a class. */
 .labels > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
@@ -734,7 +724,6 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
   .stack td.menu-cell > .btn { height: 2.75rem; }
   .stack tr:has(td.menu-cell) :is(.account-name, .instance-name) { min-height: 2rem; padding-right: 7rem; }
   .stack .instance-name .name { display: block; width: auto; max-width: none; white-space: normal; overflow-wrap: anywhere; }
-  .stack td.row-actions { flex: 0 0 100%; flex-wrap: wrap; justify-content: flex-start; }
 }
 
 /* ---- Forms ---- */
@@ -757,7 +746,6 @@ input[role="switch"]::before { content: ""; display: block; width: 0.875rem; hei
 .form label.check input[role="switch"]:checked { background: var(--fill); border-color: var(--fill); }
 input[role="switch"]:checked::before { translate: 1rem; background: var(--on-fill); }
 input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-form:has(> .choices) + form { margin-top: 1rem; }
 .pair-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
 .form .sized :is(label, input) { min-width: 0; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -841,7 +829,7 @@ form:has(> .choices) + form { margin-top: 1rem; }
 .btn .i { width: 1rem; height: 1rem; }
 h2 { display: flex; align-items: center; gap: 0.4rem; }
 h2 .i { color: var(--muted); }
-.empty .i.tap { width: 3rem; height: 3rem; color: var(--accent); stroke-width: 1.5; margin-bottom: 0.75rem; }
+.empty .i.hint { width: 3rem; height: 3rem; color: var(--accent); stroke-width: 1.5; margin-bottom: 0.75rem; }
 
 /* ---- Thick borders ---- */
 .btn, input, select, .chip, .pills, .badge { border-width: var(--bw); }
@@ -879,7 +867,6 @@ input:is([readonly], :disabled) { color: var(--muted); background: var(--raised)
 .choice:hover { background: var(--raised); }
 .choice:is(:has(:checked), [aria-pressed="true"]) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
 .choice:is(:has(:focus-visible), :focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.choice:has(:disabled), .choice :disabled { cursor: default; }
 /* OpenID Connect lists: the free field shows once "Other…" is chosen. */
 /* The claim fields are a fragment of their own, laid out as if they were in the form itself. */
 #oidc-lists { display: contents; }

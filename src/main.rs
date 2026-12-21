@@ -60,6 +60,9 @@ async fn main() -> Result<()> {
         tracing::warn!("no local account: the first visitor to {} can create the admin account", cfg.public_url);
     }
     for inst in app_state.store.list()? {
+        if inst.secret.is_empty() {
+            tracing::warn!("{}: the saved API key or password can't be decrypted, enter it again", inst.name);
+        }
         app_state.hub.upsert(inst);
     }
     tokio::spawn(app_state.releases.clone().watch(app_state.store.clone(), app_state.repository.clone()));

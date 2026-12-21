@@ -38,20 +38,26 @@ docker run -d --name oxydeck -p 8080:8080 -v oxydeck-data:/data \
   ghcr.io/l0rd-be/oxydeck:0.1.0
 ```
 
-Open `http://localhost:8080` and create the admin account. Keep `oxydeck-key`: the saved passwords can't be read without
-it. For another address, HTTPS or Kubernetes, see [Deploying Oxydeck](docs/deployment.md).
+Open `http://localhost:8080` and create the admin account.
+
+- The image is published with each release, from 0.1.0 on
+- The container runs as another user than you, so the key file has to be readable by others: keep it in a folder only
+  you can open, and [back it up with the database](docs/configuration.md#data-and-backup)
+- For another address, HTTPS, the hardened command or Kubernetes, see [Deploying Oxydeck](docs/deployment.md)
 
 ## Documentation
 
 | Page | Contents |
 |---|---|
-| [Deploying](docs/deployment.md) | container, Helm chart, build from source |
+| [Deploying](docs/deployment.md) | container, build from source |
+| [Helm chart](charts/oxydeck/README.md) | Kubernetes |
 | [Configuration](docs/configuration.md) | environment variables, backup, health check |
-| [Using Oxydeck](docs/usage.md) | first run, pages, notifications, known limitations |
+| [Using Oxydeck](docs/usage.md) | first run, limits, notifications, known limitations |
 | [Accounts and sign-in](docs/accounts.md) | roles, OpenID Connect |
 | [Security](docs/security.md) | what is protected, and what is left to you |
-| [Development](docs/development.md) | demo with fake servers, code layout, translations, releases |
-| [Ideas](docs/ideas.md) | what could come next |
+| [Development](docs/development.md) | texts, image build, releases |
+| [Development stack](dev/README.md) | demo with fake servers, compose with real ones |
+| [Ideas](https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement) | what could come next |
 
 ## Contributing
 

@@ -13,14 +13,17 @@ spec:
   policyTypes:
     - Ingress
     - Egress
+  {{- /* A rule without `from` would let every source in: an empty list lets none in. */}}
+  {{- with .Values.networkPolicy.ingressFrom }}
   ingress:
     - ports:
         - port: http
           protocol: TCP
-      {{- with .Values.networkPolicy.ingressFrom }}
       from:
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+  {{- else }}
+  ingress: []
+  {{- end }}
   egress:
     - to:
         - namespaceSelector:

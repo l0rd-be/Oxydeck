@@ -6,10 +6,7 @@ use serde_json::Value;
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{
-    HTTP_TIMEOUT, HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT,
-    Status,
-};
+use super::{HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status};
 
 pub struct SabClient {
     http: reqwest::Client,
@@ -169,12 +166,8 @@ pub fn limit_value(bps: Option<u64>) -> String {
 }
 
 impl SabClient {
-    pub fn new(base: &str, apikey: &str) -> Result<Self> {
-        Ok(SabClient {
-            http: reqwest::Client::builder().timeout(HTTP_TIMEOUT).build()?,
-            base: base.trim_end_matches('/').to_string(),
-            apikey: apikey.to_string(),
-        })
+    pub fn new(http: reqwest::Client, base: &str, apikey: &str) -> Self {
+        SabClient { http, base: base.trim_end_matches('/').to_string(), apikey: apikey.to_string() }
     }
 
     /// Response to an already filled-in request, whether or not it reports success.
@@ -382,6 +375,7 @@ impl SabClient {
 
 #[cfg(test)]
 mod tests {
+    use super::super::http;
     use super::*;
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -450,7 +444,7 @@ mod tests {
         for (level, place) in [("2", 0), ("1", 1), ("0", 4), ("-1", -1)] {
             expect("priority", Some(level), serde_json::json!({"position": place})).await;
         }
-        let c = SabClient::new(&srv.uri(), "k").unwrap();
+        let c = SabClient::new(http(), &srv.uri(), "k");
         for name in ["pause", "resume", "force", "high", "normal"] {
             c.act_on(id, ItemAction::parse(name).unwrap()).await.unwrap();
         }
@@ -511,7 +505,7 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(queue_fixture()))
             .mount(&srv)
             .await;
-        let s = SabClient::new(&srv.uri(), "k").unwrap().status().await.unwrap();
+        let s = SabClient::new(http(), &srv.uri(), "k").status().await.unwrap();
         assert_eq!((s.eta_secs, s.total_down), (Some(760), None), "without the totals, the reading is still good");
 
         let totals = serde_json::json!({"day": 1, "total": 5000000000u64});
@@ -519,7 +513,7 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(totals))
             .mount(&srv)
             .await;
-        assert_eq!(SabClient::new(&srv.uri(), "k").unwrap().status().await.unwrap().total_down, Some(5_000_000_000));
+        assert_eq!(SabClient::new(http(), &srv.uri(), "k").status().await.unwrap().total_down, Some(5_000_000_000));
     }
 
     #[tokio::test]
@@ -532,14 +526,14 @@ mod tests {
             )
             .mount(&srv)
             .await;
-        let err = SabClient::new(&srv.uri(), "secretkey").unwrap().status().await.unwrap_err().to_string();
+        let err = SabClient::new(http(), &srv.uri(), "secretkey").status().await.unwrap_err().to_string();
         assert!(err.contains("API Key Incorrect"), "{err}");
         assert!(!err.contains("secretkey"));
     }
 
     #[tokio::test]
     async fn unreachable_error_hides_key() {
-        let err = SabClient::new("http://127.0.0.1:1", "secretkey").unwrap().status().await.unwrap_err().to_string();
+        let err = SabClient::new(http(), "http://127.0.0.1:1", "secretkey").status().await.unwrap_err().to_string();
         assert!(!err.contains("secretkey"), "{err}");
     }
 
@@ -562,7 +556,7 @@ mod tests {
             .expect(1)
             .mount(&srv)
             .await;
-        let c = SabClient::new(&srv.uri(), "k").unwrap();
+        let c = SabClient::new(http(), &srv.uri(), "k");
         c.set_limit(Some(10_485_760)).await.unwrap();
         c.pause(Some(30)).await.unwrap();
         c.resume().await.unwrap();

@@ -4,11 +4,12 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ t!("Instances") }}</h1>
-  <div class="head-actions"><button type="button" class="btn primary add-btn round" id="add-instance" data-dialog="instance-dialog" data-template="instance-new" title="{{ t!("Add an instance") }}">{{ crate::web::icon("plus") }}<span>{{ t!("Add an instance") }}</span></button></div>
+  {# Without instances, the empty screen has that button. #}
+  {% if !rows.is_empty() %}<div class="head-actions"><button type="button" class="btn primary add-btn round" id="add-instance" data-dialog="instance-dialog" data-template="instance-new" title="{{ t!("Add an instance") }}">{{ crate::web::icon("plus") }}<span>{{ t!("Add an instance") }}</span></button></div>{% endif %}
 </div>
 <div id="instances">
 {% if rows.is_empty() %}
-<section class="empty"><p>{{ t!("No instance") }}</p></section>
+{% include "no_instance.html" %}
 {% else %}
 <section class="panel flush">
   <table class="table stack">

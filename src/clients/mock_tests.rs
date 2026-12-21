@@ -22,7 +22,7 @@ fn left(s: &super::Status) -> u64 {
 
 fn client(kind: Kind, base_url: &str, username: &str, secret: &str) -> Client {
     let (username, secret) = (Some(username.to_string()), secret.to_string());
-    Client::new(&Instance {
+    let inst = Instance {
         id: 1,
         kind,
         name: "demo".into(),
@@ -31,8 +31,8 @@ fn client(kind: Kind, base_url: &str, username: &str, secret: &str) -> Client {
         secret,
         enabled: true,
         disk_bytes: None,
-    })
-    .unwrap()
+    };
+    Client::new(&inst, super::http())
 }
 
 async fn act(c: &Client, item: &QueueItem, action: &str) -> Vec<QueueItem> {

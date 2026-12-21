@@ -24,9 +24,9 @@ pub fn fmt_duration(secs: u64) -> String {
     let (d, h, m, s) = (secs / 86400, secs % 86400 / 3600, secs % 3600 / 60, secs % 60);
     match () {
         _ if d > 0 => t!("{0} d {1} h", d, h),
-        _ if h > 0 => format!("{h} h {m:02}"),
-        _ if m > 0 => format!("{m} min {s:02}"),
-        _ => format!("{s} s"),
+        _ if h > 0 => t!("{0} h {1}", h, format!("{m:02}")),
+        _ if m > 0 => t!("{0} min {1}", m, format!("{s:02}")),
+        _ => t!("{0} s", s),
     }
 }
 
@@ -364,17 +364,12 @@ impl HistoryRow {
         let action = match inst.kind {
             _ if !control || h.id.is_empty() => None,
             Kind::Qbittorrent => Some("delete"),
-            Kind::Sabnzbd => (h.status == "Failed").then_some("retry"),
+            Kind::Sabnzbd => (h.outcome() == Some(false)).then_some("retry"),
         };
-        let status_class = match h.status.as_str() {
-            "Completed" => "ok",
-            "Failed" => "bad",
-            _ => "neutral",
-        };
-        let status = match h.status.as_str() {
-            "Completed" => t!("finished"),
-            "Failed" => t!("failed"),
-            other => other.to_lowercase(),
+        let (status_class, status) = match h.outcome() {
+            Some(true) => ("ok", t!("finished")),
+            Some(false) => ("bad", t!("failed")),
+            None => ("neutral", h.status.to_lowercase()),
         };
         HistoryRow {
             instance_id: inst.id,
@@ -807,199 +802,6 @@ impl TestResult {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::i18n;
-
-    #[test]
-    fn durations() {
-        let _fr = crate::i18n::french();
-        assert_eq!(fmt_duration(760), "12 min 40");
-        assert_eq!(fmt_duration(3900), "1 h 05");
-        assert_eq!(fmt_duration(93784), "1 j 2 h");
-    }
-
-    #[tokio::test]
-    async fn nothing_is_shown_as_a_dash() {
-        let _fr = crate::i18n::french();
-        let dash = r#"<span role="img" aria-label="aucune valeur">—</span>"#;
-        for format in [fmt_bytes, fmt_speed, fmt_duration, count] {
-            assert_eq!([Value::new(0, format), Value::new(None, format)].map(|v| v.to_string()), [dash, dash]);
-            assert!(!Value::new(1, format).is_none());
-        }
-        assert_eq!(Value::with_zero(Some(0), fmt_bytes).to_string(), "0 o", "full disk");
-        assert_eq!(Value::with_zero(None, fmt_bytes).to_string(), dash);
-        i18n::scope(Lang::En, true, async { assert!(Value::NONE.to_string().contains(r#"aria-label="no value""#)) })
-            .await;
-
-        // An idle instance: neither "0 o/s" nor "0 s", but the full disk and the limit stay written.
-        let idle = Status {
-            up_bps: Some(0),
-            eta_secs: Some(0),
-            free_bytes: Some(0),
-            total_up: Some(0),
-            total_down: Some(0),
-            ..Default::default()
-        };
-        let all = [fleet(Kind::Qbittorrent, true, Some(idle))];
-        let c = CardView::new(&all[0].0, Some(all[0].1.clone()), None);
-        assert!([&c.speed, &c.up, &c.eta, &c.queue].into_iter().all(Value::is_none));
-        assert_eq!((c.free.to_string(), c.limit.to_string()), ("0 o".into(), "aucune".into()));
-        // Offline, the last figures disappear.
-        let last = Status {
-            speed_bps: 9,
-            up_bps: Some(9),
-            eta_secs: Some(9),
-            free_bytes: Some(9),
-            queue_count: 9,
-            ..Default::default()
-        };
-        let gone = Snapshot { at: 1, status: Some(last), ..Default::default() };
-        let c = CardView::new(&all[0].0, Some(gone), None);
-        assert!([&c.speed, &c.up, &c.eta, &c.free, &c.queue].into_iter().all(Value::is_none));
-        let t = Totals::new(&all);
-        assert!([&t.down, &t.received, &t.sent].into_iter().all(Value::is_none));
-        assert_eq!((t.up, t.queue, t.ratio), (Some(Value::NONE), 0, None));
-    }
-
-    #[test]
-    fn the_pie_needs_a_total_and_never_lies() {
-        let _fr = crate::i18n::french();
-        const GIB: u64 = 1 << 30;
-        let d = DiskView::new(Some(5 * GIB), None);
-        assert_eq!(
-            (d.free.to_string(), d.alert, d.pie.is_none()),
-            ("5,00 Go".into(), None, true),
-            "without the disk size, neither pie nor alert"
-        );
-        assert!(
-            DiskView::new(None, Some(GIB)).pie.is_none()
-                && DiskView::new(Some(2), Some(1)).pie.is_none()
-                && DiskView::new(Some(0), Some(0)).pie.is_none()
-        );
-
-        let d = DiskView::new(Some(250 * GIB), Some(1000 * GIB));
-        let pie = d.pie.unwrap();
-        assert_eq!(
-            (d.alert, pie.free_percent, pie.used_percent, pie.used.to_string()),
-            (None, 25, 75, "750 Go".into())
-        );
-        assert_eq!(pie.slice, "M16 16V1A15 15 0 0 1 31.000 16.000z", "a quarter, from twelve to three o'clock");
-        // Each percentage on its slice: the free quarter to the upper right, the used rest to the lower left.
-        let spots: Vec<_> = pie.labels.iter().map(|l| (l.on, l.text.as_str(), l.x.as_str(), l.y.as_str())).collect();
-        assert_eq!(spots, [("free", "25\u{202f}%", "22.72", "9.28"), ("used", "75\u{202f}%", "9.28", "22.72")]);
-        // A slice too thin for its label has it outside, clear of the circle; a whole disk free or full has one label.
-        let labels = |free| DiskView::new(Some(free * GIB), Some(100 * GIB)).pie.unwrap().labels;
-        for (free, on) in [(3, ["out", "used"]), (14, ["out", "used"]), (97, ["free", "out"]), (50, ["free", "used"])] {
-            let l = labels(free);
-            assert_eq!(l.iter().map(|l| l.on).collect::<Vec<_>>(), on, "{free}");
-            for out in l.iter().filter(|l| l.on == "out") {
-                let (x, y) = (out.x.parse().unwrap(), out.y.parse().unwrap());
-                assert!(corners(&out.text, x, y).iter().all(|(a, b)| (a - 16.0).hypot(b - 16.0) >= 15.6), "{free}");
-            }
-        }
-        for free in [0, 100] {
-            assert!(matches!(&labels(free)[..], [l] if (l.x.as_str(), l.y.as_str()) == ("16.00", "16.00")), "{free}");
-        }
-        // (free out of 18,000 Go, announced free share, alert); default thresholds: 15 and 5 %.
-        for (free, percent, level) in [
-            (0, 0, "critical"),
-            (1, 1, "critical"),
-            (900, 5, "critical"),
-            (1080, 6, "warning"),
-            (2700, 15, "warning"),
-            (2880, 16, ""),
-            (9000, 50, ""),
-            (17_999, 99, ""),
-            (18_000, 100, ""),
-        ] {
-            let d = DiskView::new(Some(free * GIB), Some(18_000 * GIB));
-            assert_eq!((d.pie.unwrap().free_percent, d.alert.map_or("", |a| a.level)), (percent, level), "{free}");
-        }
-    }
-
-    #[test]
-    fn two_tags_are_written_and_the_others_counted() {
-        for (n, shown, more) in [(0, 0, 0), (1, 1, 0), (2, 2, 0), (5, 2, 3)] {
-            let tags: Vec<String> = (0..n).map(|i| format!("t{i}")).collect();
-            let l = Labels::new("x".into(), &None, &tags);
-            assert_eq!((l.shown.len(), l.more, l.list()), (shown, more, tags.join(", ")));
-        }
-    }
-
-    #[test]
-    fn a_typed_size_is_asked_for_or_questioned() {
-        let _fr = crate::i18n::french();
-        let of = |free, size| {
-            let d = DiskView::typed(free, size);
-            (d.free.to_string(), d.pie.is_some(), d.size_link)
-        };
-        assert_eq!(of(Some(1 << 30), Some(4 << 30)), ("1,00 Go".into(), true, None));
-        assert_eq!(of(Some(1 << 30), None), ("1,00 Go".into(), false, Some("Indiquer la taille du disque".into())));
-        assert_eq!(
-            of(Some(4 << 30), Some(1 << 30)),
-            ("4,00 Go".into(), false, Some("Corriger la taille du disque".into())),
-            "never a wrong pie"
-        );
-        assert_eq!(of(None, Some(1 << 30)).2, None, "without free space, nothing to correct");
-    }
-
-    fn fleet(kind: Kind, enabled: bool, status: Option<Status>) -> (Instance, Snapshot) {
-        let inst = Instance {
-            id: 1,
-            kind,
-            name: "nas".into(),
-            base_url: String::new(),
-            username: None,
-            secret: String::new(),
-            enabled,
-            disk_bytes: None,
-        };
-        (inst, Snapshot { at: 1, online: status.is_some(), last_error: None, status })
-    }
-
-    #[test]
-    fn totals_add_up_only_what_can_be_added() {
-        let _fr = crate::i18n::french();
-        const GIB: u64 = 1 << 30;
-        let sab = Status {
-            speed_bps: 1 << 20,
-            free_bytes: Some(50 * GIB),
-            queue_count: 2,
-            total_down: Some(8 * GIB),
-            ..Default::default()
-        };
-        let qbit = Status {
-            speed_bps: 1 << 20,
-            up_bps: Some(1 << 20),
-            free_bytes: Some(5 * GIB),
-            queue_count: 1,
-            total_down: Some(2 * GIB),
-            total_up: Some(3 * GIB),
-            ..Default::default()
-        };
-        let mut all = vec![
-            fleet(Kind::Sabnzbd, true, Some(sab)),
-            fleet(Kind::Sabnzbd, true, None),
-            fleet(Kind::Sabnzbd, false, None),
-        ];
-        let t = Totals::new(&all);
-        assert_eq!(
-            (t.online, t.enabled, t.up, t.sent, t.ratio),
-            (1, 2, None, Value::NONE, None),
-            "SABnzbd alone: nothing sent"
-        );
-
-        all.push(fleet(Kind::Qbittorrent, true, Some(qbit)));
-        let t = Totals::new(&all);
-        assert_eq!((t.online, t.enabled, t.queue), (2, 3, 3));
-        let shown = [&t.down, &t.received, &t.sent].map(ToString::to_string);
-        assert_eq!(shown, ["2,00 Mo/s", "10,0 Go", "3,00 Go"]);
-        assert_eq!(t.ratio.as_deref(), Some("1,50"), "ratio without SABnzbd's bytes");
-    }
-}
-
 /// Role and instances to tick, when adding an account and in its rights (`access_fields.html`).
 pub struct AccessFields {
     pub role: Role,
@@ -1182,4 +984,206 @@ pub struct SettingsPage {
     /// Block that was just saved.
     pub saved: String,
     pub error: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n;
+
+    #[test]
+    fn durations() {
+        let _fr = crate::i18n::french();
+        assert_eq!(fmt_duration(760), "12 min 40");
+        assert_eq!(fmt_duration(3900), "1 h 05");
+        assert_eq!(fmt_duration(93784), "1 j 2 h");
+    }
+
+    /// The units of a duration are those of the language, for the hours as for the days.
+    #[tokio::test]
+    async fn durations_use_the_units_of_the_language() {
+        let shown = |lang| i18n::scope(lang, false, async { [45, 760, 3900, 93784].map(fmt_duration) });
+        assert_eq!(shown(i18n::Lang::Uk).await, ["45 с", "12 хв 40", "1 год 05", "1 д 2 год"]);
+        assert_eq!(shown(i18n::Lang::Nl).await, ["45 s", "12 min 40", "1 u 05", "1 d 2 u"]);
+        assert_eq!(shown(i18n::Lang::En).await, ["45 s", "12 min 40", "1 h 05", "1 d 2 h"]);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_shown_as_a_dash() {
+        let _fr = crate::i18n::french();
+        let dash = r#"<span role="img" aria-label="aucune valeur">—</span>"#;
+        for format in [fmt_bytes, fmt_speed, fmt_duration, count] {
+            assert_eq!([Value::new(0, format), Value::new(None, format)].map(|v| v.to_string()), [dash, dash]);
+            assert!(!Value::new(1, format).is_none());
+        }
+        assert_eq!(Value::with_zero(Some(0), fmt_bytes).to_string(), "0 o", "full disk");
+        assert_eq!(Value::with_zero(None, fmt_bytes).to_string(), dash);
+        i18n::scope(Lang::En, true, async { assert!(Value::NONE.to_string().contains(r#"aria-label="no value""#)) })
+            .await;
+
+        // An idle instance: neither "0 o/s" nor "0 s", but the full disk and the limit stay written.
+        let idle = Status {
+            up_bps: Some(0),
+            eta_secs: Some(0),
+            free_bytes: Some(0),
+            total_up: Some(0),
+            total_down: Some(0),
+            ..Default::default()
+        };
+        let all = [fleet(Kind::Qbittorrent, true, Some(idle))];
+        let c = CardView::new(&all[0].0, Some(all[0].1.clone()), None);
+        assert!([&c.speed, &c.up, &c.eta, &c.queue].into_iter().all(Value::is_none));
+        assert_eq!((c.free.to_string(), c.limit.to_string()), ("0 o".into(), "aucune".into()));
+        // Offline, the last figures disappear.
+        let last = Status {
+            speed_bps: 9,
+            up_bps: Some(9),
+            eta_secs: Some(9),
+            free_bytes: Some(9),
+            queue_count: 9,
+            ..Default::default()
+        };
+        let gone = Snapshot { at: 1, status: Some(last), ..Default::default() };
+        let c = CardView::new(&all[0].0, Some(gone), None);
+        assert!([&c.speed, &c.up, &c.eta, &c.free, &c.queue].into_iter().all(Value::is_none));
+        let t = Totals::new(&all);
+        assert!([&t.down, &t.received, &t.sent].into_iter().all(Value::is_none));
+        assert_eq!((t.up, t.queue, t.ratio), (Some(Value::NONE), 0, None));
+    }
+
+    #[test]
+    fn the_pie_needs_a_total_and_never_lies() {
+        let _fr = crate::i18n::french();
+        const GIB: u64 = 1 << 30;
+        let d = DiskView::new(Some(5 * GIB), None);
+        assert_eq!(
+            (d.free.to_string(), d.alert, d.pie.is_none()),
+            ("5,00 Go".into(), None, true),
+            "without the disk size, neither pie nor alert"
+        );
+        assert!(
+            DiskView::new(None, Some(GIB)).pie.is_none()
+                && DiskView::new(Some(2), Some(1)).pie.is_none()
+                && DiskView::new(Some(0), Some(0)).pie.is_none()
+        );
+
+        let d = DiskView::new(Some(250 * GIB), Some(1000 * GIB));
+        let pie = d.pie.unwrap();
+        assert_eq!(
+            (d.alert, pie.free_percent, pie.used_percent, pie.used.to_string()),
+            (None, 25, 75, "750 Go".into())
+        );
+        assert_eq!(pie.slice, "M16 16V1A15 15 0 0 1 31.000 16.000z", "a quarter, from twelve to three o'clock");
+        // Each percentage on its slice: the free quarter to the upper right, the used rest to the lower left.
+        let spots: Vec<_> = pie.labels.iter().map(|l| (l.on, l.text.as_str(), l.x.as_str(), l.y.as_str())).collect();
+        assert_eq!(spots, [("free", "25\u{202f}%", "22.72", "9.28"), ("used", "75\u{202f}%", "9.28", "22.72")]);
+        // A slice too thin for its label has it outside, clear of the circle; a whole disk free or full has one label.
+        let labels = |free| DiskView::new(Some(free * GIB), Some(100 * GIB)).pie.unwrap().labels;
+        for (free, on) in [(3, ["out", "used"]), (14, ["out", "used"]), (97, ["free", "out"]), (50, ["free", "used"])] {
+            let l = labels(free);
+            assert_eq!(l.iter().map(|l| l.on).collect::<Vec<_>>(), on, "{free}");
+            for out in l.iter().filter(|l| l.on == "out") {
+                let (x, y) = (out.x.parse().unwrap(), out.y.parse().unwrap());
+                assert!(corners(&out.text, x, y).iter().all(|(a, b)| (a - 16.0).hypot(b - 16.0) >= 15.6), "{free}");
+            }
+        }
+        for free in [0, 100] {
+            assert!(matches!(&labels(free)[..], [l] if (l.x.as_str(), l.y.as_str()) == ("16.00", "16.00")), "{free}");
+        }
+        // (free out of 18,000 Go, announced free share, alert); default thresholds: 15 and 5 %.
+        for (free, percent, level) in [
+            (0, 0, "critical"),
+            (1, 1, "critical"),
+            (900, 5, "critical"),
+            (1080, 6, "warning"),
+            (2700, 15, "warning"),
+            (2880, 16, ""),
+            (9000, 50, ""),
+            (17_999, 99, ""),
+            (18_000, 100, ""),
+        ] {
+            let d = DiskView::new(Some(free * GIB), Some(18_000 * GIB));
+            assert_eq!((d.pie.unwrap().free_percent, d.alert.map_or("", |a| a.level)), (percent, level), "{free}");
+        }
+    }
+
+    #[test]
+    fn two_tags_are_written_and_the_others_counted() {
+        for (n, shown, more) in [(0, 0, 0), (1, 1, 0), (2, 2, 0), (5, 2, 3)] {
+            let tags: Vec<String> = (0..n).map(|i| format!("t{i}")).collect();
+            let l = Labels::new("x".into(), &None, &tags);
+            assert_eq!((l.shown.len(), l.more, l.list()), (shown, more, tags.join(", ")));
+        }
+    }
+
+    #[test]
+    fn a_typed_size_is_asked_for_or_questioned() {
+        let _fr = crate::i18n::french();
+        let of = |free, size| {
+            let d = DiskView::typed(free, size);
+            (d.free.to_string(), d.pie.is_some(), d.size_link)
+        };
+        assert_eq!(of(Some(1 << 30), Some(4 << 30)), ("1,00 Go".into(), true, None));
+        assert_eq!(of(Some(1 << 30), None), ("1,00 Go".into(), false, Some("Indiquer la taille du disque".into())));
+        assert_eq!(
+            of(Some(4 << 30), Some(1 << 30)),
+            ("4,00 Go".into(), false, Some("Corriger la taille du disque".into())),
+            "never a wrong pie"
+        );
+        assert_eq!(of(None, Some(1 << 30)).2, None, "without free space, nothing to correct");
+    }
+
+    fn fleet(kind: Kind, enabled: bool, status: Option<Status>) -> (Instance, Snapshot) {
+        let inst = Instance {
+            id: 1,
+            kind,
+            name: "nas".into(),
+            base_url: String::new(),
+            username: None,
+            secret: String::new(),
+            enabled,
+            disk_bytes: None,
+        };
+        (inst, Snapshot { at: 1, online: status.is_some(), last_error: None, status })
+    }
+
+    #[test]
+    fn totals_add_up_only_what_can_be_added() {
+        let _fr = crate::i18n::french();
+        const GIB: u64 = 1 << 30;
+        let sab = Status {
+            speed_bps: 1 << 20,
+            free_bytes: Some(50 * GIB),
+            queue_count: 2,
+            total_down: Some(8 * GIB),
+            ..Default::default()
+        };
+        let qbit = Status {
+            speed_bps: 1 << 20,
+            up_bps: Some(1 << 20),
+            free_bytes: Some(5 * GIB),
+            queue_count: 1,
+            total_down: Some(2 * GIB),
+            total_up: Some(3 * GIB),
+            ..Default::default()
+        };
+        let mut all = vec![
+            fleet(Kind::Sabnzbd, true, Some(sab)),
+            fleet(Kind::Sabnzbd, true, None),
+            fleet(Kind::Sabnzbd, false, None),
+        ];
+        let t = Totals::new(&all);
+        assert_eq!(
+            (t.online, t.enabled, t.up, t.sent, t.ratio),
+            (1, 2, None, Value::NONE, None),
+            "SABnzbd alone: nothing sent"
+        );
+
+        all.push(fleet(Kind::Qbittorrent, true, Some(qbit)));
+        let t = Totals::new(&all);
+        assert_eq!((t.online, t.enabled, t.queue), (2, 3, 3));
+        let shown = [&t.down, &t.received, &t.sent].map(ToString::to_string);
+        assert_eq!(shown, ["2,00 Mo/s", "10,0 Go", "3,00 Go"]);
+        assert_eq!(t.ratio.as_deref(), Some("1,50"), "ratio without SABnzbd's bytes");
+    }
 }

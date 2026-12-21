@@ -1,3 +1,4 @@
+//! What the environment sets at start-up: the `OXYDECK_*` variables, each also read from a file (`_FILE`).
 use anyhow::{Context, Result, bail};
 use base64::Engine;
 use serde::{Deserialize, Serialize};

@@ -3,15 +3,7 @@
 {% block content %}
 {% if cards.is_empty() %}
 <div class="page-head"><h1>{{ t!("Dashboard") }}</h1></div>
-<section class="empty">
-  {% if nav.me.can(Action::ManageInstances) %}
-  {{ crate::web::icon_as("tap", "tap") }}
-  <p>{{ t!("No instance") }}</p>
-  <button type="button" class="btn primary" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("plus") }}{{ t!("Add an instance") }}</button>
-  {% else %}
-  <p>{{ t!("No instance assigned to this account") }}</p>
-  {% endif %}
-</section>
+{% include "no_instance.html" %}
 {% else %}
 <div class="dash">
   <div class="page-head">

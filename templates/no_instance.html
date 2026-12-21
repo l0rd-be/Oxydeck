@@ -1,0 +1,10 @@
+{# Nothing to show for lack of an instance: the same screen on the dashboard, the history and the instances. #}
+<section class="empty">
+  {{ crate::web::icon_as("question-mark", "hint") }}
+  {% if nav.me.can(Action::ManageInstances) %}
+  <p>{{ t!("No instance") }}</p>
+  <button type="button" class="btn primary" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("plus") }}{{ t!("Add an instance") }}</button>
+  {% else %}
+  <p>{{ t!("No instance assigned to this account") }}</p>
+  {% endif %}
+</section>

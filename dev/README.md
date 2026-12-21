@@ -26,8 +26,14 @@ the admin account, then add:
 | SABnzbd | `http://127.0.0.1:8085` | | `demo-sab` |
 | qBittorrent | `http://127.0.0.1:8086` | `demo` | `demo-qbit` |
 
-What the fake servers do is described in [docs/development.md](../docs/development.md#demo-with-fake-servers). `OXYDECK_AUTH=none dev/run.sh demo`
-skips signing in; any other `OXYDECK_…` variable passes through as well. Ctrl-C stops both.
+`OXYDECK_AUTH=none dev/run.sh demo` skips signing in; any other `OXYDECK_…` variable passes through as well. Ctrl-C
+stops both. A debug build reads `assets/` again at each request: a reload is enough after a CSS or script change.
+
+The fake servers are `examples/mock.rs`, whose top comment says what they do. To try the error paths:
+
+- A link or file containing `refused` is refused, and one failure in two can't be retried
+- A SABnzbd download whose name contains `stuck` resists deletion
+- The fake qBittorrent keeps 12 to 20 GB free: a disk size of 140 GB puts it under the warning threshold
 
 ## Compose
 
@@ -43,8 +49,8 @@ docker compose -f dev/docker-compose.yml down -v    # stop and delete every volu
 | Service | From the host | From Oxydeck | Volumes |
 |---|---|---|---|
 | Oxydeck | http://127.0.0.1:8090 | | `oxydeck-data` |
-| SABnzbd 5.2.0 | http://127.0.0.1:8095 | `http://sabnzbd:8080` | `sabnzbd-config`, `sabnzbd-downloads`, `sabnzbd-incomplete` |
-| qBittorrent 5.3.1 | http://127.0.0.1:8096 | `http://qbittorrent:8080` | `qbittorrent-config`, `qbittorrent-downloads` |
+| SABnzbd | http://127.0.0.1:8095 | `http://sabnzbd:8080` | `sabnzbd-config`, `sabnzbd-downloads`, `sabnzbd-incomplete` |
+| qBittorrent | http://127.0.0.1:8096 | `http://qbittorrent:8080` | `qbittorrent-config`, `qbittorrent-downloads` |
 
 The image tags are pinned; change them in `dev/docker-compose.yml`. Volumes survive `down`, so the settings below are
 needed once.
@@ -70,4 +76,4 @@ Open http://127.0.0.1:8090, create the admin account, then add the instances wit
 column, and the API key or the username and password above.
 
 Oxydeck here runs the image from the `Dockerfile`, so a code change needs `dev/run.sh compose` again to rebuild. For
-quick changes, the demo is faster: a debug build reads `assets/` again at each request.
+quick changes, the demo is faster.

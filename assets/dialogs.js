@@ -46,12 +46,8 @@
 
   // The history URL carries the page, the filters and the search.
   const refresh = () => {
-    for (const list of ["users", "instances"]) {
-      if ($(list)) return htmx.ajax("GET", `/${list}`, { source: `#${list}`, target: `#${list}`, select: `#${list}`, swap: "outerHTML" });
-    }
+    if ($("users")) return htmx.ajax("GET", "/users", { source: "#users", target: "#users", select: "#users", swap: "outerHTML" });
     if ($("history")) return htmx.ajax("GET", location.pathname + location.search, "#history");
-    // Nothing on the page to refresh in place, as when the first instance is added.
-    if (!$("queue") && !$("fleet")) return location.reload();
     const [target, select, swap] = $("queue") ? ["#queue", "#queue > *", "innerHTML settle:0ms"] : ["#fleet", "#fleet", "outerHTML"];
     return htmx.ajax("GET", location.pathname, { source: target, target, select, swap });
   };
@@ -103,6 +99,8 @@
       }
       dialog.close();
       form.reset();
+      // An instance added, changed or deleted also shows in the menu, the totals and the buttons: the whole page again.
+      if (dialog.id.startsWith("instance-")) return location.reload();
       say(text);
       await refresh();
       back();

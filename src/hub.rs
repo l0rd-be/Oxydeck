@@ -11,6 +11,7 @@ use std::{
 use tokio::{sync::watch, task::JoinHandle};
 
 use crate::clients::{Client, HistoryItem, Status};
+use crate::i18n::msg;
 use crate::store::Instance;
 
 /// Duration kept, that of the longest graph.
@@ -54,12 +55,13 @@ struct Ends {
 /// Downloads that reached their end since the previous list, as (name, succeeded).
 /// The first list only sets the starting point: what had already ended is never announced.
 fn newly_ended(known: &mut Option<HashSet<String>>, items: &[HistoryItem]) -> Vec<(String, bool)> {
-    let ended: Vec<&HistoryItem> =
-        items.iter().filter(|i| !i.id.is_empty() && matches!(i.status.as_str(), "Completed" | "Failed")).collect();
+    let ended: Vec<&HistoryItem> = items.iter().filter(|i| !i.id.is_empty() && i.outcome().is_some()).collect();
     let new = match known {
-        Some(seen) => {
-            ended.iter().filter(|i| !seen.contains(&i.id)).map(|i| (i.name.clone(), i.status == "Completed")).collect()
-        }
+        Some(seen) => ended
+            .iter()
+            .filter(|i| !seen.contains(&i.id))
+            .map(|i| (i.name.clone(), i.outcome() == Some(true)))
+            .collect(),
         None => Vec::new(),
     };
     *known = Some(ended.iter().map(|i| i.id.clone()).collect());
@@ -100,10 +102,20 @@ pub struct Hub {
     ends: Arc<Mutex<Ends>>,
     /// Last request for notifications, in ms.
     watched: Arc<AtomicI64>,
+    http: reqwest::Client,
 }
 
 pub fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64
+}
+
+/// Client of an instance. A secret that can't be decrypted is never sent as an empty one:
+/// qBittorrent would count each reading as a failed sign-in.
+fn connect(inst: &Instance, http: reqwest::Client) -> anyhow::Result<Arc<Client>> {
+    if inst.secret.is_empty() {
+        anyhow::bail!(msg!("can't decrypt the secret (did OXYDECK_SECRET_KEY change?)"));
+    }
+    Ok(Arc::new(Client::new(inst, http)))
 }
 
 /// Adds a reading and forgets those no longer used by any graph.
@@ -122,10 +134,16 @@ impl Hub {
             epoch: now_ms(),
             ends: Default::default(),
             watched: Default::default(),
+            http: crate::clients::http(),
         }
     }
 
     /// Changes the period of all instances, without waiting for the current period to end.
+    /// The HTTP client of every instance, and of the rest of Oxydeck.
+    pub fn http(&self) -> reqwest::Client {
+        self.http.clone()
+    }
+
     pub fn set_poll(&self, poll: Duration) {
         self.poll.send_replace(poll);
     }
@@ -148,13 +166,16 @@ impl Hub {
             }
             _ => VecDeque::new(),
         };
-        let client = Client::new(&instance).map(Arc::new);
-        if let Err(e) = &client {
-            tracing::error!(instance = instance.id, "no HTTP client: {e:#}");
-        }
-        let client = client.ok();
+        // Without a client nothing is read: the reason stays on screen, instead of "connecting…" for ever.
+        let (client, snapshot) = match connect(&instance, self.http()) {
+            Ok(client) => (Some(client), Snapshot::default()),
+            Err(e) => {
+                tracing::error!(instance = instance.id, "no reading: {e:#}");
+                (None, Snapshot { at: now_ms(), last_error: Some(Arc::new(e)), ..Snapshot::default() })
+            }
+        };
         let task = client.clone().filter(|_| instance.enabled).map(|c| self.spawn(instance.id, c));
-        map.insert(instance.id, Entry { instance, client, snapshot: Snapshot::default(), samples, task });
+        map.insert(instance.id, Entry { instance, client, snapshot, samples, task });
     }
 
     /// Client of an instance, shared with its readings as long as it says the same thing as `inst`.
@@ -164,7 +185,7 @@ impl Hub {
         };
         let known =
             self.inner.read().unwrap().get(&inst.id).filter(|e| same(&e.instance)).and_then(|e| e.client.clone());
-        known.map_or_else(|| Client::new(inst).map(Arc::new), Ok)
+        known.map_or_else(|| connect(inst, self.http()), Ok)
     }
 
     pub fn remove(&self, id: i64) {
@@ -361,6 +382,18 @@ mod tests {
         assert!(!s.online);
         assert_eq!(s.last_error.unwrap().to_string(), "boom");
         assert_eq!(hub.samples_since(1, None).unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_secret_is_an_error_on_screen_and_is_never_sent() {
+        let hub = Hub::new(Duration::from_secs(3600));
+        let unreadable = Instance { secret: String::new(), ..inst(1, true) };
+        hub.upsert(unreadable.clone());
+        let s = hub.snapshot(1).unwrap();
+        assert!(!s.online && s.at > 0, "offline, not still connecting");
+        assert!(s.last_error.unwrap().to_string().contains("can't decrypt the secret"));
+        assert!(!hub.is_running(1));
+        assert!(hub.client(&unreadable).is_err(), "no action either");
     }
 
     #[tokio::test]

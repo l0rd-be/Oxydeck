@@ -12,4 +12,10 @@ then open http://localhost:8080 (publicUrl must be http://localhost:8080 for the
 No admin set by the environment: the first visitor creates the admin account. Do it before exposing the app.
 {{- end }}
 
+{{- if .Values.persistence.enabled }}
+
 Back up the PVC and the secret key together: without the key, the stored instance credentials are unreadable.
+{{- else }}
+
+persistence.enabled is false: the database is lost with the Pod. For a try-out only.
+{{- end }}
