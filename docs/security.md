@@ -33,12 +33,12 @@ The image and the Helm chart are signed by the release workflow with [cosign](ht
 without a key to keep. Signing starts with the first release made from the public repository.
 
 ```sh
-cosign verify ghcr.io/l0rd-be/oxydeck:0.1.1 \
+cosign verify ghcr.io/l0rd-be/oxydeck:0.2.0 \
   --certificate-identity-regexp '^https://github.com/l0rd-be/Oxydeck/\.github/workflows/release\.yml@refs/tags/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The chart is checked the same way, at `ghcr.io/l0rd-be/charts/oxydeck:0.1.1`.
+The chart is checked the same way, at `ghcr.io/l0rd-be/charts/oxydeck:0.2.0`.
 
 Each release also carries `oxydeck-<version>.cdx.json`, the list of every crate built into the binaries, in the
 [CycloneDX](https://cyclonedx.org/) format. To read it without installing anything, open it in

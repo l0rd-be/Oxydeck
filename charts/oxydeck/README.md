@@ -8,10 +8,10 @@ Every setting is described in [`values.yaml`](values.yaml).
 ## Install
 
 ```sh
-docker run --rm ghcr.io/l0rd-be/oxydeck:0.1.1 gen-key > oxydeck-key
+docker run --rm ghcr.io/l0rd-be/oxydeck:0.2.0 gen-key > oxydeck-key
 kubectl create namespace oxydeck
 kubectl -n oxydeck create secret generic oxydeck --from-file=secret-key=./oxydeck-key
-helm install oxydeck oci://ghcr.io/l0rd-be/charts/oxydeck --version 0.1.1 -n oxydeck -f my-values.yaml
+helm install oxydeck oci://ghcr.io/l0rd-be/charts/oxydeck --version 0.2.0 -n oxydeck -f my-values.yaml
 ```
 
 `my-values.yaml`:
