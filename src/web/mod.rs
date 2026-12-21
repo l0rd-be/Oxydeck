@@ -46,7 +46,7 @@ use askama::Template;
 use axum::{
     Router,
     extract::{DefaultBodyLimit, FromRef, Path, RawQuery, Request},
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderName, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
@@ -54,6 +54,7 @@ use axum::{
 use axum_extra::extract::cookie::Key;
 use rust_embed::Embed;
 use std::sync::Arc;
+use tower_http::compression::{CompressionLayer, DefaultPredicate, Predicate, predicate::NotForContentType};
 
 use crate::{config::Config, hub::Hub, releases::Releases, store::Store};
 
@@ -118,7 +119,12 @@ fn cache_policy(path: &str, versioned: bool, reread: bool) -> &'static str {
 async fn asset(Path(path): Path<String>, RawQuery(query): RawQuery) -> Response {
     match Assets::get(&path) {
         Some(file) => {
-            let mime = mime_guess::from_path(&path).first_or_octet_stream();
+            // The browser only reads its fetch-ahead rules under their own type.
+            let mime = if path == "prefetch.json" {
+                "application/speculationrules+json".parse().unwrap()
+            } else {
+                mime_guess::from_path(&path).first_or_octet_stream()
+            };
             let versioned = query.is_some_and(|q| q.strip_prefix("v=") == Some(asset_v()));
             let cache = cache_policy(&path, versioned, cfg!(debug_assertions));
             ([(header::CONTENT_TYPE, mime.as_ref().to_string()), (header::CACHE_CONTROL, cache.into())], file.data)
@@ -140,6 +146,8 @@ async fn security_headers(req: Request, next: Next) -> Response {
         (header::CONTENT_SECURITY_POLICY, CSP),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "same-origin"),
+        // On a pointer resting on an entry of the menu, Chromium fetches its page before the click.
+        (HeaderName::from_static("speculation-rules"), "\"/assets/prefetch.json\""),
     ] {
         resp.headers_mut().insert(name, HeaderValue::from_static(value));
     }
@@ -209,6 +217,8 @@ pub fn router(st: AppState) -> Router {
         // Last, hence around the others: they thus know the account, and their refusals are translated.
         .layer(middleware::from_fn_with_state(st.clone(), account::identify))
         .layer(middleware::from_fn(security_headers))
+        // Pages and scripts travel at a quarter of their size; fonts are compressed already.
+        .layer(CompressionLayer::new().compress_when(DefaultPredicate::new().and(NotForContentType::new("font/woff2"))))
         .with_state(st)
 }
 

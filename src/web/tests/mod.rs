@@ -397,6 +397,38 @@ async fn every_answer_carries_the_security_headers() {
     }
 }
 
+/// The browser fetches the pages of the menu ahead of the click, from rules it only accepts under their own type.
+#[tokio::test]
+async fn the_menu_pages_are_fetched_ahead() {
+    let (app, _) = app(false);
+    let page = app.clone().oneshot(get_req("/login")).await.unwrap();
+    assert_eq!(page.headers()["speculation-rules"], "\"/assets/prefetch.json\"");
+    let rules = app.oneshot(get_req("/assets/prefetch.json")).await.unwrap();
+    assert_eq!(rules.headers()["content-type"], "application/speculationrules+json");
+    let rules: serde_json::Value = serde_json::from_str(&body(rules).await).unwrap();
+    assert_eq!(rules["prefetch"][0]["where"]["selector_matches"], ".side-nav a");
+}
+
+/// Pages and scripts shrink to a quarter on the way; a client that does not ask gets them as they are.
+#[tokio::test]
+async fn answers_are_compressed_on_request() {
+    let (app, _) = app(false);
+    let ask = |uri: &str, gzip: bool| {
+        let mut req = get_req(uri);
+        if gzip {
+            req.headers_mut().insert("accept-encoding", "gzip".parse().unwrap());
+        }
+        app.clone().oneshot(req)
+    };
+    let encoding = |r: &Response| r.headers().get("content-encoding").map(|v| v.to_str().unwrap().to_string());
+    for uri in ["/login", "/assets/app.css"] {
+        assert_eq!(encoding(&ask(uri, true).await.unwrap()).as_deref(), Some("gzip"), "{uri}");
+        assert_eq!(encoding(&ask(uri, false).await.unwrap()), None, "{uri}");
+    }
+    // Fonts are compressed already.
+    assert_eq!(encoding(&ask("/assets/fonts/inter-1.woff2", true).await.unwrap()), None);
+}
+
 /// The Content-Security-Policy would silently refuse them.
 #[test]
 fn no_script_is_written_in_the_pages() {
