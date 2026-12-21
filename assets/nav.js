@@ -17,18 +17,10 @@
   root.classList.toggle("nav-collapsed", load() === "collapsed");
 
   // Page transitions (app.css). Loading the page already open, a form sent or the logo on the dashboard, is not a
-  // change of page: nothing moves. `pageSettled` tells the charts that the transition is over: drawing them while
-  // it runs makes it stutter. Without transitions, or if one never ends, they do not wait.
-  let settled;
-  window.pageSettled = new Promise((done) => { settled = done; });
-  if (!("onpagereveal" in window)) settled();
-  addEventListener("pageswap", () => { try { sessionStorage.setItem("oxydeck-from", location.pathname); } catch { /* animated */ } });
+  // change of page: nothing moves.
   addEventListener("pagereveal", (e) => {
-    let from = null;
-    try { from = sessionStorage.getItem("oxydeck-from"); } catch { /* animated */ }
-    if (e.viewTransition && from === location.pathname) e.viewTransition.skipTransition();
-    (e.viewTransition ? e.viewTransition.finished : Promise.resolve()).then(settled, settled);
-    setTimeout(settled, 600);
+    const from = window.navigation?.activation?.from?.url;
+    if (e.viewTransition && from && new URL(from).pathname === location.pathname) e.viewTransition.skipTransition();
   });
 
   const hexOf = ([h, s, v]) => "#" + [5, 3, 1].map((n) => {

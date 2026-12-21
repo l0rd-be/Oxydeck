@@ -119,8 +119,14 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 }
 .side-nav .i { width: 1.5rem; height: 1.5rem; }
 .side-nav .label { overflow: hidden; text-overflow: ellipsis; }
-.side-nav a:hover { background: var(--raised); }
-.side-nav a[aria-current="page"] { color: light-dark(#fff, oklch(0.205 0 0)); background: light-dark(oklch(0.27 0 0), oklch(0.922 0 0)); }
+/* Not on the open entry: its own background would lie over the highlight while it travels. */
+.side-nav a:not([aria-current="page"]):hover { background: var(--raised); }
+.side-nav a[aria-current="page"] { color: light-dark(#fff, oklch(0.205 0 0)); isolation: isolate; }
+/* The highlight is a shape of its own behind the name: it can travel alone from page to page (end of file). */
+.side-nav a[aria-current="page"]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: light-dark(oklch(0.27 0 0), oklch(0.922 0 0));
+}
 .side-instances { padding-top: 1rem; border-top: var(--bw) solid var(--border); }
 .side-instances h2 { padding: 0 0.75rem 0.375rem; color: var(--muted); font-size: 0.875rem; }
 /* New Oxydeck version: discreet note, or icon and dot in the collapsed menu. */
@@ -744,16 +750,20 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
     box-shadow: 0 10px 30px light-dark(rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.45));
   }
   option { display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.625rem; border-radius: 0.375rem; cursor: pointer; }
-  /* One highlight for the list, tied to the row under the pointer or the keyboard: it slides from row to row
-     and settles like the one of the menu. */
-  option:is(:hover, :focus-visible) { anchor-name: --row; outline: none; }
-  /* The keyboard wins over a pointer left on another row. */
-  select:has(option:focus-visible) option:hover:not(:focus-visible) { anchor-name: none; }
-  option:first-of-type::before {
-    content: ""; position: absolute; z-index: -1; position-anchor: --row;
-    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-    background: var(--raised); border-radius: 0.375rem;
-    transition: inset .25s linear(0, 0.129, 0.383, 0.636, 0.83, 0.954, 1.019, 1.043, 1.044, 1.035, 1.023, 1.012, 1.005, 1, 0.998, 0.998, 1);
+  option:is(:hover, :focus-visible) { background: var(--raised); outline: none; }
+  /* Where rows can be tied to: one highlight for the list, under the pointer or the keyboard. It slides from row
+     to row and settles like the one of the menu. Carried by the first row: a list in groups would need one each. */
+  @supports (anchor-name: --row) {
+    ::picker(select) { anchor-scope: --row; }
+    option:is(:hover, :focus-visible) { background: none; anchor-name: --row; }
+    /* The keyboard wins over a pointer left on another row. */
+    select:has(option:focus-visible) option:hover:not(:focus-visible) { anchor-name: none; }
+    option:first-of-type::before {
+      content: ""; position: absolute; z-index: -1; position-anchor: --row;
+      inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+      background: var(--raised); border-radius: 0.375rem;
+      transition: inset .25s var(--spring);
+    }
   }
   option:checked { font-weight: 600; }
   /* The mark after the name, in the accent color: the names stay aligned. */
@@ -926,25 +936,32 @@ input:is([readonly], :disabled) { color: var(--muted); background: var(--raised)
 .form > :empty { margin-top: -1rem; }
 
 /* From one page to the next, the highlight of the open page slides along the menu. */
+/* A spring: a little past the place and back. Shared with the dropdown lists. */
+:root { --spring: linear(0, 0.129, 0.383, 0.636, 0.83, 0.954, 1.019, 1.043, 1.044, 1.035, 1.023, 1.012, 1.005, 1, 0.998, 0.998, 1); }
 @view-transition { navigation: auto; }
-.side-nav a[aria-current="page"] { view-transition-name: open-page; }
-/* The highlight travels as a plain shape and settles like a spring, a little past its place and back. On its way
-   it is thinner, taller, fainter and slightly blurred. The name it leaves is not carried along; the one it reaches
-   comes in at the end. */
+.side-nav a[aria-current="page"]::before { view-transition-name: open-page; }
+/* The highlight settles like a spring, a little past its place and back. On its way it is thinner, taller, fainter
+   and slightly blurred. The name it reaches stays in place and takes its color when the highlight arrives. */
 ::view-transition-group(open-page) {
   animation-duration: .25s;
-  animation-timing-function: linear(0, 0.129, 0.383, 0.636, 0.83, 0.954, 1.019, 1.043, 1.044, 1.035, 1.023, 1.012, 1.005, 1, 0.998, 0.998, 1);
+  animation-timing-function: var(--spring);
 }
-::view-transition-image-pair(open-page) {
-  background: light-dark(oklch(0.27 0 0), oklch(0.922 0 0)); border-radius: 0.5rem;
-  animation: open-page-travel .2s ease-in-out;
-}
-::view-transition-old(open-page) { display: none; }
-::view-transition-new(open-page) { animation: open-page-name .25s both; }
-@keyframes open-page-travel { 40% { scale: 0.94 1.12; opacity: 0.7; filter: blur(2px); } }
-@keyframes open-page-name { 0%, 65% { opacity: 0; } }
+::view-transition-image-pair(open-page) { animation: open-page-travel .2s ease-in-out; }
+/* Faint from the start: it passes over the names of the menu, which stay readable through it. */
+@keyframes open-page-travel { from { opacity: 0.55; } 40% { scale: 0.94 1.12; opacity: 0.55; filter: blur(2px); } }
+/* The name it reaches is shown as it is on the new page, above the highlight, and does not travel. Only this one:
+   an element that takes part no longer receives clicks, so the menu as a whole must stay out. */
+.side-nav a[aria-current="page"] { view-transition-name: open-name; }
+::view-transition-group(open-name) { z-index: 1; }
+::view-transition-group(open-name), ::view-transition-new(open-name) { animation: none; }
+::view-transition-old(open-name) { display: none; }
+/* It keeps the color of a plain entry until the highlight is under it, then takes its own at once: fading from
+   one to the other passes through the color of the highlight, and the name vanished for a frame. */
+:root:active-view-transition .side-nav a[aria-current="page"] { animation: open-page-name 150ms step-end; }
+@keyframes open-page-name { from { color: var(--text); } }
 /* Only the highlight takes part. With the whole page in it, its picture lies over the page while the transition
    runs and takes the clicks: a second click made at once was lost. Both lines are needed. */
 :root { view-transition-name: none; }
 ::view-transition { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+/* Not on a phone either: the menu is a drawer, closed on the new page, with nowhere to slide to. */
+@media (prefers-reduced-motion: reduce), (max-width: 860px) { @view-transition { navigation: none; } }
