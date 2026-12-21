@@ -895,3 +895,11 @@ input:is([readonly], :disabled) { color: var(--muted); background: var(--raised)
 #history > .alert { margin: 0 0 1rem; }
 /* Response area still empty: it stays announced to screen readers, without leaving a gap. */
 .form > :empty { margin-top: -1rem; }
+
+/* From one page to the next, the browser fades the old page into the new one, where it used to cut to an empty
+   screen, and the highlight of the open page slides along the menu. A browser without cross-document view
+   transitions ignores all of it. */
+@view-transition { navigation: auto; }
+.side-nav a[aria-current="page"] { view-transition-name: open-page; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .2s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
