@@ -1,0 +1,166 @@
+{{- $secretDir := "/run/secrets/oxydeck" -}}
+{{- $oidc := .Values.oxydeck.oidc -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "oxydeck.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "oxydeck.labels" . | nindent 4 }}
+spec:
+  # SQLite: one writer only.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "oxydeck.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if not .Values.secret.existingSecret }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "oxydeck.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "oxydeck.serviceAccountName" . }}
+      # Oxydeck never talks to the Kubernetes API.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: oxydeck
+          image: {{ include "oxydeck.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: OXYDECK_LISTEN
+              value: "0.0.0.0:8080"
+            - name: OXYDECK_DATA_DIR
+              value: /data
+            - name: OXYDECK_PUBLIC_URL
+              value: {{ .Values.oxydeck.publicUrl | quote }}
+            - name: OXYDECK_POLL_SECS
+              value: {{ .Values.oxydeck.pollSecs | quote }}
+            - name: RUST_LOG
+              value: {{ .Values.oxydeck.logLevel | quote }}
+            - name: OXYDECK_SECRET_KEY_FILE
+              value: {{ $secretDir }}/{{ .Values.secret.keys.secretKey }}
+            {{- with .Values.oxydeck.adminUser }}
+            - name: OXYDECK_ADMIN_USER
+              value: {{ . | quote }}
+            - name: OXYDECK_ADMIN_PASSWORD_HASH_FILE
+              value: {{ $secretDir }}/{{ $.Values.secret.keys.adminPasswordHash }}
+            {{- end }}
+            {{- if $oidc.issuer }}
+            - name: OXYDECK_OIDC_ISSUER
+              value: {{ $oidc.issuer | quote }}
+            - name: OXYDECK_OIDC_CLIENT_ID
+              value: {{ $oidc.clientId | quote }}
+            - name: OXYDECK_OIDC_CLIENT_SECRET_FILE
+              value: {{ $secretDir }}/{{ .Values.secret.keys.oidcClientSecret }}
+            - name: OXYDECK_OIDC_ALLOWED_GROUP
+              value: {{ $oidc.allowedGroup | quote }}
+            {{- range $name, $value := dict "OXYDECK_OIDC_ADMIN_GROUP" $oidc.adminGroup "OXYDECK_OIDC_NAME" $oidc.name "OXYDECK_OIDC_SCOPES" $oidc.scopes "OXYDECK_OIDC_GROUPS_CLAIM" $oidc.groupsClaim }}
+            {{- if $value }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.oxydeck.demoRelease }}
+            - name: OXYDECK_DEMO_RELEASE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: secret
+              mountPath: {{ $secretDir }}
+              readOnly: true
+        {{- with .Values.extraContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (include "oxydeck.fullname" .) .Values.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.tmp.sizeLimit }}
+        - name: secret
+          secret:
+            secretName: {{ include "oxydeck.secretName" . }}
+            defaultMode: 0440
+            # Only the needed keys; if one is missing, the Pod does not start and its events name the key.
+            items:
+              {{- range $key := splitList "\n" (include "oxydeck.secretKeys" .) }}
+              - key: {{ $key }}
+                path: {{ $key }}
+              {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

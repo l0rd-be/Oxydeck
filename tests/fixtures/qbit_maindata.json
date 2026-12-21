@@ -1,0 +1,49 @@
+{
+  "rid": 1,
+  "full_update": true,
+  "server_state": {
+    "dl_info_speed": 5242880,
+    "up_info_speed": 1048576,
+    "dl_rate_limit": 10485760,
+    "up_rate_limit": 0,
+    "free_space_on_disk": 2000000000000,
+    "use_alt_speed_limits": false,
+    "queueing": true,
+    "connection_status": "connected"
+  },
+  "torrents": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "priority": 1,
+      "name": "Some.Linux.Distro.iso",
+      "category": "software",
+      "progress": 0.756,
+      "size": 4000000000,
+      "amount_left": 976000000,
+      "eta": 1200,
+      "state": "downloading",
+      "completion_on": -1
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "priority": 2,
+      "name": "Stalled.Thing",
+      "category": "",
+      "progress": 0.1,
+      "size": 1000000000,
+      "amount_left": 900000000,
+      "eta": 8640000,
+      "state": "stalledDL",
+      "completion_on": -1
+    },
+    "cccccccccccccccccccccccccccccccccccccccc": {
+      "priority": 0,
+      "name": "Seeding.Done",
+      "category": "music",
+      "progress": 1,
+      "size": 500000000,
+      "amount_left": 0,
+      "eta": 8640000,
+      "state": "uploading",
+      "completion_on": 1766170000
+    }
+  }
+}

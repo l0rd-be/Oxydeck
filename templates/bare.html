@@ -1,0 +1,17 @@
+{# Sign-in and first setup: no menu around the page. #}
+<!doctype html>
+<html lang="{{ crate::i18n::lang().code() }}" {{ look.attrs()|safe }}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="{{ look.scheme() }}">
+  <title>{% block title %}{{ crate::APP_NAME }}{% endblock %}</title>
+  <link rel="icon" href="/assets/favicon.svg?v={{ crate::web::asset_v() }}" type="image/svg+xml">
+  {% include "font.html" %}
+  <link rel="stylesheet" href="/assets/app.css?v={{ crate::web::asset_v() }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body class="login-body">
+  {% block content %}{% endblock %}
+</body>
+</html>

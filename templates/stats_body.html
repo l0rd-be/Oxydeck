@@ -1,0 +1,39 @@
+{% import "macros.html" as m %}
+{% let c = s.card %}
+<div class="state-row">
+  <div class="pair">{% include "kind.html" %}</div>
+  <div><span class="visually-hidden">{{ t!("Version") }}</span>{% include "version.html" %}</div>
+</div>
+
+<div class="speed-row">
+  <span class="speed"><span class="visually-hidden">{{ t!("Current speed") }}</span>
+    {{ crate::web::icon_as("down", "arrow") }}
+    {{ s.card.speed }}
+  </span>
+  {% if s.card.is_qbit %}<span class="up"><span class="visually-hidden">{{ t!("Upload") }}</span>{{ crate::web::icon("up") }}{{ s.card.up }}</span>{% endif %}
+</div>
+
+<dl class="facts">
+  <div><dt>{{ crate::web::icon("disk") }}{{ t!("Free") }}</dt><dd>{{ s.card.free }}</dd></div>
+  <div><dt>{{ crate::web::icon("stack") }}{{ t!("Queued") }}</dt><dd>{{ s.card.queue }}</dd></div>
+  <div><dt>{{ crate::web::icon_as("down", "dir-down") }}{{ t!("DL limit") }}</dt><dd id="limit-{{ s.card.id }}-down" tabindex="-1" {% if s.card.limited %}class="limited"{% endif %}>{% if s.card.limited %}{% call m::limit_badge(s.card.id, "down", s.card.limit, s.can_control && s.card.state != "off", t!("Remove DL limit")) %}{% endcall %}{% else %}{{ s.card.limit }}{% endif %}</dd></div>
+  {% if s.card.is_qbit %}<div><dt>{{ crate::web::icon_as("up", "dir-up") }}{{ t!("UP limit") }}</dt><dd id="limit-{{ s.card.id }}-up" tabindex="-1" {% if s.card.up_limited %}class="limited"{% endif %}>{% if s.card.up_limited %}{% call m::limit_badge(s.card.id, "up", s.card.up_limit, s.can_control && s.card.state != "off", t!("Remove UP limit")) %}{% endcall %}{% else %}{{ s.card.up_limit }}{% endif %}</dd></div>{% endif %}
+</dl>
+
+{% if let Some(err) = s.card.error %}<p class="alert">{{ err }}</p>{% endif %}
+{% if let Some(msg) = s.flash %}<p class="alert">{{ msg }}</p>{% endif %}
+
+{% if s.can_control && s.card.state != "off" %}
+<div class="actions" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
+  {% if s.card.paused %}
+  <button class="btn primary small" hx-post="/instances/{{ s.card.id }}/resume">{{ crate::web::icon("play") }}{{ t!("Resume") }}</button>
+  {% else %}
+  <button class="btn small" hx-post="/instances/{{ s.card.id }}/pause">{{ crate::web::icon("pause") }}{{ t!("Pause") }}</button>
+  {% endif %}
+  {% if !s.card.is_qbit && !s.card.paused %}
+  <button class="btn ghost small" hx-post="/instances/{{ s.card.id }}/pause" hx-vals='{"minutes":"30"}'>{{ crate::web::icon("timer") }}{{ t!("Pause 30 min") }}</button>
+  <button class="btn ghost small" hx-post="/instances/{{ s.card.id }}/pause" hx-vals='{"minutes":"60"}'>{{ crate::web::icon("timer") }}{{ t!("Pause 1 h") }}</button>
+  {% endif %}
+</div>
+
+{% endif %}

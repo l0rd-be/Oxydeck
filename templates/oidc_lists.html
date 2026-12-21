@@ -1,0 +1,16 @@
+{% match claims %}{% when Some(list) %}
+<label>{{ t!("Claim that holds the groups") }}
+  <select name="groups_claim" id="oidc-claim">
+    {% for c in list %}<option{% if *c == claim %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    <option value="">{{ t!("Other…") }}</option>
+  </select>
+</label>
+<label class="claim-other">{{ t!("Other claim") }}
+  <input name="groups_claim_other" id="oidc-claim-other" autocomplete="off">
+</label>
+{% when None %}
+<label>{{ t!("Claim that holds the groups") }}
+  <input name="groups_claim" id="oidc-claim" value="{{ claim_text }}" autocomplete="off" placeholder="{{ crate::config::OidcConfig::GROUPS_CLAIM }}">
+  {% if asked %}<span class="note">{{ t!("List unavailable from the provider") }}</span>{% endif %}
+</label>
+{% endmatch %}

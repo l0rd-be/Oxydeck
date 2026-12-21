@@ -1,0 +1,53 @@
+# git-cliff: release notes from the commits between two tags (https://git-cliff.org).
+#   git cliff --latest --strip header          notes of the last tag
+#   git cliff --unreleased --tag v0.2.0        preview before tagging
+#
+# Commits follow Conventional Commits (CONTRIBUTING.md). The first matching parser wins; anything else goes to "Changes".
+
+[changelog]
+header = ""
+body = """
+{%- macro line(commit) -%}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }} ([`{{ commit.id | truncate(length=7, end="") }}`]({{ self::repo() }}/commit/{{ commit.id }}))
+{%- endmacro -%}
+{%- macro repo() -%}https://github.com/l0rd-be/Oxydeck{%- endmacro -%}
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}]({{ self::repo() }}/releases/tag/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## Unreleased
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+{{ self::line(commit=commit) }}\
+{% endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+# Keep a commit that does not follow the convention, rather than lose it.
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+sort_commits = "oldest"
+# The group names start with an HTML comment to fix their order; striptags removes it in the notes.
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^[a-z]+(\\([^)]+\\))?!:", group = "<!-- 00 -->Breaking changes" },
+  { footer = "^BREAKING[ -]CHANGE", group = "<!-- 00 -->Breaking changes" },
+  { message = "^[a-z]+\\(deps(-dev)?\\):", group = "<!-- 09 -->Dependencies" },
+  { message = "^feat[(:]", group = "<!-- 01 -->Features" },
+  { message = "^fix[(:]", group = "<!-- 02 -->Fixes" },
+  { message = "^perf[(:]", group = "<!-- 03 -->Performance" },
+  { message = "^docs[(:]", group = "<!-- 04 -->Documentation" },
+  { message = "^(build|ci)[(:]", group = "<!-- 05 -->Packaging" },
+  { message = "^(refactor|style)[(:]", group = "<!-- 06 -->Refactoring" },
+  { message = "^test[(:]", group = "<!-- 07 -->Tests" },
+  { message = ".*", group = "<!-- 10 -->Changes" },
+]

@@ -1,0 +1,18 @@
+{# A limit in force, as a badge. Whoever may set limits gets a cross that removes it. #}
+{% macro limit_badge(id, dir, value, can, name) -%}
+<span class="limit-badge">{{ value }}{% if can %}<button type="button" class="badge-x" id="unlimit-{{ id }}-{{ dir }}" data-unlimit="/instances/{{ id }}/limit" data-id="{{ id }}" data-dir="{{ dir }}" title="{{ name }}" aria-label="{{ name }}">{{ crate::web::icon("x") }}</button>{% endif %}</span>
+{%- endmacro %}
+
+{# End of every dialog of dialogs.js: the error it shows without closing, Cancel, and the action. A deletion starts on Cancel. #}
+{% macro dialog_end(submit, danger) -%}
+<p class="alert" role="alert" data-error hidden></p>
+<div class="form-actions">
+  <button type="button" class="btn ghost" data-close{% if danger %} autofocus{% endif %}>{{ t!("Cancel") }}</button>
+  <button class="btn {% if danger %}danger{% else %}primary{% endif %}">{{ submit }}</button>
+</div>
+{%- endmacro %}
+
+{# Actions button of a row, and its menu: `key` names them, `label` is read for both. #}
+{% macro row_menu_button(key, label) -%}
+<button type="button" class="btn ghost small" id="act-{{ key }}" popovertarget="menu-{{ key }}" aria-label="{{ label }}">{{ t!("Actions") }}{{ crate::web::icon("chevron-down") }}</button>
+{%- endmacro %}

@@ -1,0 +1,39 @@
+# Weekly update pull requests. Actions are pinned by commit SHA: Dependabot bumps the SHA and its version comment.
+# The commit prefixes follow CONTRIBUTING.md: "ci(deps): bump …", "build(deps): bump …".
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+      include: scope
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      # Patch and minor updates in one pull request; majors one by one, as they may need code changes.
+      cargo-minor:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "build"
+      include: scope
+
+  # Base images of the Dockerfile, pinned by digest: Dependabot updates tag and digest together.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "build"
+      include: scope

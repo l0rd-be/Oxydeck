@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}{{ stats.card.name }}{% endblock %}
+{% block content %}
+{% let s = stats %}
+{% let unit = crate::units::current().speed_unit() %}
+<div class="page-head">
+  <h1>{{ s.card.name }}</h1>
+  <div class="head-actions">
+  {% include "add_button.html" %}
+  {% if nav.me.can(Action::ManageInstances) %}<a class="btn ghost" href="/instances/{{ s.card.id }}/edit">{{ crate::web::icon("pencil") }}{{ t!("Edit") }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="instance-layout{% if !s.can_control %} view-only{% endif %}">
+  <section class="panel control-panel">
+    <div class="stats" id="stats-{{ s.card.id }}" hx-get="/fragments/stats/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-swap="innerHTML">
+      {% include "stats_body.html" %}
+    </div>
+    {% if s.can_control && s.card.state != "off" %}
+    {% for (dir, label) in s.card.limit_forms() %}
+    <form class="limit" hx-post="/instances/{{ s.card.id }}/limit" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
+      <input type="hidden" name="dir" value="{{ dir }}">
+      <h2 class="limit-label">{{ crate::web::icon_as(dir, format!("dir-{dir}")) }}{{ label }}</h2>
+      <div class="presets">
+        {% for p in ["1", "5", "10", "20", "50"] %}
+        <button class="chip" name="speed" value="{{ p }}">{{ p }} {{ unit }}</button>
+        {% endfor %}
+        <button class="chip" name="speed" value="">{{ t!("No limit") }}</button>
+      </div>
+      <div class="custom">
+        <label for="custom-{{ dir }}" class="visually-hidden">{{ label }} ({{ unit }})</label>
+        <input id="custom-{{ dir }}" name="custom" inputmode="decimal" placeholder="{{ t!("12.5") }}" autocomplete="off">
+        <span class="unit">{{ unit }}</span>
+        <button class="btn small">{{ t!("Apply") }}</button>
+      </div>
+    </form>
+    {% endfor %}
+    {% endif %}
+  </section>
+
+  <section class="panel charts" data-chart="{{ s.card.id }}" data-keys="speed{% if s.card.is_qbit %} up{% endif %}">
+    <div class="charts-head">
+      <h2>{{ t!("Speed") }}</h2>
+      <div class="pills" role="tablist" aria-label="{{ t!("Time range") }}">
+        <button role="tab" aria-selected="true" data-range="900000" data-ago="{{ t!("15 min ago") }}">{{ t!("15 min") }}</button>
+        <button role="tab" aria-selected="false" data-range="7200000" data-ago="{{ t!("2 h ago") }}">{{ t!("2 h") }}</button>
+      </div>
+    </div>
+    <div class="legend">
+      <dl id="legend">
+        <div><dt>{{ crate::web::icon("down") }}{{ t!("Download") }}</dt><dd>{{ s.card.speed }}</dd></div>
+        <div class="sent"><dt>{{ crate::web::icon("up") }}{{ t!("Upload") }}</dt><dd>{{ s.card.up }}</dd></div>
+      </dl>
+    </div>
+    <div class="plot"></div>
+    <div class="axis-foot"><span data-start>{{ t!("15 min ago") }}</span><span>{{ t!("now") }}</span></div>
+  </section>
+
+  <section class="panel disk{% if let Some(a) = disk.alert %} {{ a.level }}{% endif %}" id="disk">
+    <h2>{{ t!("Disk space") }}</h2>
+    {% if let Some(a) = disk.alert %}<p class="disk-alert {{ a.level }}">{{ crate::web::icon(a.icon) }}{{ a.label }}</p>{% endif %}
+    <div class="disk-body">
+      {% if let Some(p) = disk.pie %}
+      <svg class="pie" viewBox="0 0 32 32" role="img" aria-label="{{ t!("{0}% used, {1}% free", p.used_percent, p.free_percent) }}"><title>{{ t!("{0}% used, {1}% free", p.used_percent, p.free_percent) }}</title><circle cx="16" cy="16" r="15"/><path d="{{ p.slice }}"/>{% for l in p.labels %}<text class="on-{{ l.on }}" x="{{ l.x }}" y="{{ l.y }}">{{ l.text }}</text>{% endfor %}</svg>
+      {% endif %}
+      <dl>
+        <div class="free"><dt>{{ t!("Free") }}</dt><dd>{{ disk.free }}</dd></div>
+        {% if let Some(p) = disk.pie %}
+        <div class="used"><dt>{{ t!("Used") }}</dt><dd>{{ p.used }}</dd></div>
+        <div><dt>{{ t!("Total") }}</dt><dd>{{ p.total }}</dd></div>
+        {% endif %}
+      </dl>
+    </div>
+    {% if let Some(label) = disk.size_link %}{% if nav.me.can(Action::ManageInstances) %}<a class="disk-size" href="/instances/{{ s.card.id }}/edit#disk-size">{{ label }}</a>{% endif %}{% endif %}
+  </section>
+</div>
+
+{# An open menu stays open: only a failure shows on top, the rest waits for the next refresh. #}
+<section class="panel" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk"{% endif %}>
+  <div class="queue-head">
+    <h2>{{ crate::web::icon("stack") }}{{ t!("Queue") }}</h2>
+    {% if s.can_control && !s.card.is_qbit && !queue.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
+  </div>
+  {% if let Some(msg) = flash %}<p class="alert" role="alert" data-flash>{{ msg }}</p>{% endif %}
+  {% if queue.is_empty() %}
+  <p class="muted">{{ t!("Nothing queued") }}</p>
+  {% else %}
+  <table class="table">
+    <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Left") }}</th><th class="num">{{ t!("Time") }}</th></tr></thead>
+    <tbody>
+      {% for q in queue %}
+      <tr>
+        {% if s.can_control %}
+        <td class="acts" hx-vals='{"item":"{{ q.id }}"}'>
+          {% if !q.id.is_empty() %}
+          {% if q.paused %}
+          <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"resume"}' title="{{ t!("Resume") }}" aria-label="{{ t!("Resume {0}", q.name) }}">{{ crate::web::icon("play") }}</button>
+          {% else %}
+          <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"pause"}' title="{{ t!("[[item]] Pause") }}" aria-label="{{ t!("Pause {0}", q.name) }}">{{ crate::web::icon("pause") }}</button>
+          {% endif %}
+          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ q.rank.title }}" aria-label="{{ q.rank.label }}" {% if q.rank.choices.is_empty() %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{{ crate::web::icon(q.rank.icon) }}</button>
+          {% if !q.rank.choices.is_empty() %}
+          <div class="rank-menu" id="menu-{{ q.id }}" popover role="group" aria-label="{{ q.rank.label }}">
+            {% for c in q.rank.choices %}
+            <button type="button" class="account-item" popovertarget="menu-{{ q.id }}" popovertargetaction="hide" hx-post="/instances/{{ s.card.id }}/queue"{% if c.current %} aria-current="true"{% endif %} hx-vals='{"action":"{{ c.action }}"}'{% if c.disabled %} disabled{% endif %}>{{ crate::web::icon(c.icon) }}{{ c.label }}{% if c.current %}{{ crate::web::icon("check") }}{% endif %}</button>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <button type="button" class="icon-btn" id="del-{{ q.id }}" data-delete="{{ q.id }}" data-url="/instances/{{ s.card.id }}/downloads/delete" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", q.name) }}">{{ crate::web::icon("trash") }}</button>
+          {% endif %}
+        </td>
+        {% endif %}
+        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span></td>
+        <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
+        <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
+        <td class="num wide">{{ q.left }}{% if !q.size.is_none() %} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
+        <td class="num">{{ q.eta }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% include "add_dialog.html" %}
+{% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% if !s.card.is_qbit %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ t!("Settings") }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ t!("Settings") }}</h1></div>
+
+<section class="panel form-panel">
+  <h2>{{ crate::web::icon("ruler") }}{{ t!("Display") }}</h2>
+  <form method="post" action="/settings/refresh">
+    <fieldset class="choices">
+      <legend>{{ t!("Refresh interval") }}</legend>
+      {% for secs in refresh %}
+      <button class="choice" name="refresh" value="{{ secs }}" aria-pressed="{{ *secs == crate::options::current().refresh.as_secs() }}">{{ crate::web::views::fmt_duration(secs.clone()) }}</button>
+      {% endfor %}
+    </fieldset>
+  </form>
+</section>
+
+<section class="panel form-panel">
+  <h2>{{ crate::web::icon("circle-arrow-up") }}{{ t!("Updates") }}</h2>
+  <form method="post" action="/settings/updates" class="form">
+    <label class="check"><input type="checkbox" role="switch" name="updates" data-change="submit" {% if crate::options::current().updates %}checked{% endif %}> {{ t!("Check GitHub for new versions") }}</label>
+  </form>
+</section>
+
+<section class="panel form-panel" id="disk">
+  <h2>{{ crate::web::icon("disk") }}{{ t!("Disk space") }}</h2>
+  {% if let Some(err) = disk_error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if saved == "disk" %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
+  <form method="post" action="/settings/disk" class="form">
+    <div class="pair-fields">
+      <label>{{ t!("Warning (% free)") }}
+        <input name="warning" type="number" value="{{ disk.0 }}" min="1" max="99" step="1" required{% if disk_error.is_some() %} aria-invalid="true" autofocus{% endif %}>
+      </label>
+      <label>{{ t!("Critical (% free)") }}
+        <input name="critical" type="number" value="{{ disk.1 }}" min="1" max="99" step="1" required{% if disk_error.is_some() %} aria-invalid="true"{% endif %}>
+      </label>
+    </div>
+    <div class="form-actions"><button class="btn primary">{{ t!("Save") }}</button></div>
+  </form>
+</section>
+
+<section class="panel form-panel" id="oidc">
+  {# Folded unless there is something to read in it: an error or the confirmation of a save. #}
+  <details class="fold" {% if error.is_some() || saved == "oidc" %}open{% endif %}>
+  <summary><h2>{{ crate::web::icon("fingerprint") }}{{ t!("OpenID Connect sign-in") }}</h2>{{ crate::web::icon_as("chevron-down", "chev") }}</summary>
+  {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if saved == "oidc" %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
+  <form method="post" action="/settings/oidc" class="form" id="oidc-form">
+    <label class="check"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}> {{ t!("Offer OpenID Connect sign-in") }}</label>
+    <label>{{ t!("Name shown on the sign-in button") }}
+      <input name="name" value="{{ form.name }}" maxlength="40" autocomplete="off" placeholder="{{ crate::config::OidcConfig::NAME }}">
+    </label>
+    <label>{{ t!("Issuer address") }}
+      <input name="issuer" id="oidc-issuer" type="url" value="{{ form.issuer }}" placeholder="https://sso.example.org">
+    </label>
+    <label>{{ t!("Client ID") }}
+      <input name="client_id" value="{{ form.client_id }}" autocomplete="off" placeholder="oxydeck">
+    </label>
+    <label>{{ t!("Secret") }}
+      <input name="client_secret" type="password" autocomplete="new-password" {% if has_secret %}placeholder="{{ t!("Unchanged if empty") }}"{% endif %}>
+    </label>
+    <label>{{ t!("Allowed group") }}
+      <input name="allowed_group" value="{{ form.allowed_group }}" autocomplete="off" placeholder="Oxydeck">
+    </label>
+    <label>{{ t!("Global admin group (optional)") }}
+      <input name="admin_group" value="{{ form.admin_group }}" autocomplete="off">
+    </label>
+    <label>{{ t!("Redirect URL") }}
+      <input value="{{ redirect_uri }}" readonly data-copy>
+    </label>
+    <details class="more" {% if !form.scopes.is_empty() || !form.groups_claim.is_empty() %}open{% endif %}>
+      <summary>{{ t!("Advanced options") }}</summary>
+      <div class="form">
+        <label>{{ t!("Requested scopes") }}
+          <input name="scopes" id="oidc-scopes" value="{{ form.scopes }}" autocomplete="off" spellcheck="false" placeholder="{{ crate::config::OidcConfig::SCOPES }}">
+        </label>
+        <div id="oidc-lists" hx-post="/settings/oidc/lists" hx-trigger="load, change from:#oidc-issuer, htmx:afterRequest from:#oidc-test" hx-sync="this:replace">{{ lists|safe }}</div>
+      </div>
+    </details>
+    <div class="form-actions">
+      <button class="btn primary">{{ t!("Save") }}</button>
+      <button class="btn ghost" type="button" id="oidc-test" hx-post="/settings/oidc/test" hx-include="#oidc-form" hx-target="#oidc-result">{{ crate::web::icon("plug") }}{{ t!("Test") }}</button>
+      {% if in_db && in_env %}<button class="btn ghost" formaction="/settings/oidc/reset" formnovalidate>{{ t!("Go back to the environment variables") }}</button>{% endif %}
+    </div>
+    <div id="oidc-result" aria-live="polite"></div>
+  </form>
+  </details>
+</section>
+{% endblock %}

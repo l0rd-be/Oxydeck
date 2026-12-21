@@ -1,0 +1,171 @@
+# Oxydeck Helm values. Every OXYDECK_* variable is described in docs/configuration.md.
+
+image:
+  repository: ghcr.io/l0rd-be/oxydeck
+  # Empty: the chart's appVersion.
+  tag: ""
+  # Optional, wins over the tag: "sha256:...".
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Oxydeck keeps everything in one SQLite file: never more than one replica.
+# The Deployment uses the Recreate strategy for the same reason.
+
+oxydeck:
+  # OXYDECK_PUBLIC_URL: the address seen by the browser. With https://, cookies are marked Secure, and the
+  # Origin check compares against it: it must match the Ingress host exactly.
+  publicUrl: "http://localhost:8080"
+  # OXYDECK_POLL_SECS: polling period, until one is chosen in Settings.
+  pollSecs: 5
+  # RUST_LOG: log detail (error, warn, info, debug, trace, or per-module filters).
+  logLevel: info
+  # OXYDECK_ADMIN_USER: global admin fixed by the environment; its password hash goes in the secret
+  # (adminPasswordHash). Without it, the first visitor creates the admin account: do it before exposing the app.
+  adminUser: ""
+  # OXYDECK_DEMO_RELEASE: made-up Oxydeck version, to show the update banner. Demo only.
+  demoRelease: ""
+
+  # OpenID Connect sign-in (OXYDECK_OIDC_*). Enabled when issuer is set; the client secret goes in the secret.
+  # Settings saved in the app's Settings page win over these values.
+  oidc:
+    issuer: ""          # e.g. https://sso.example.org/realms/master
+    clientId: ""
+    allowedGroup: ""    # required with issuer: group allowed to sign in
+    adminGroup: ""      # optional: group of global admins
+    name: ""            # button label; empty: "OpenID Connect"
+    scopes: ""          # empty: "openid profile groups"
+    groupsClaim: ""     # empty: "groups"
+
+# Sensitive values, mounted as files and read through OXYDECK_*_FILE: they never appear in the Pod spec.
+secret:
+  # Name of an existing Secret (recommended: SOPS, External Secrets, Sealed Secrets...). It must hold secretKey,
+  # plus oidcClientSecret with oidc.issuer and adminPasswordHash with adminUser: the Pod does not start without them.
+  existingSecret: ""
+  # Key names inside that Secret.
+  keys:
+    secretKey: secret-key                  # OXYDECK_SECRET_KEY: `oxydeck gen-key`
+    oidcClientSecret: oidc-client-secret   # OXYDECK_OIDC_CLIENT_SECRET, when oidc.issuer is set
+    adminPasswordHash: admin-password-hash # OXYDECK_ADMIN_PASSWORD_HASH, when oxydeck.adminUser is set
+  # Without existingSecret, the chart creates a Secret from these. Pass them with --set or a values file kept
+  # out of Git. Losing secretKey makes the stored instance credentials unreadable: back it up with the database.
+  secretKey: ""
+  oidcClientSecret: ""
+  adminPasswordHash: ""
+
+# Extra environment variables, e.g. [{name: TZ, value: Europe/Brussels}].
+extraEnv: []
+
+# Sidecar containers, added as is to the Pod. Give each one a securityContext that meets Pod Security
+# "restricted" (copy `securityContext` below), or the Pod is refused in such a namespace.
+extraContainers: []
+
+persistence:
+  # false: an emptyDir, the database is lost with the Pod. For a try-out only.
+  enabled: true
+  # Use an existing PVC instead of creating one.
+  existingClaim: ""
+  # Empty: the cluster's default StorageClass.
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: oxydeck.example.org
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: oxydeck-tls
+  #    hosts:
+  #      - oxydeck.example.org
+
+# Probes on an HTTP path that needs no sign-in.
+probes:
+  path: /healthz
+  startup:
+    periodSeconds: 2
+    failureThreshold: 30   # 60 s for a database upgrade on first start
+  liveness:
+    periodSeconds: 20
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
+
+# Memory-backed /tmp; the root filesystem is read-only.
+tmp:
+  sizeLimit: 16Mi
+
+# Optional NetworkPolicy.
+networkPolicy:
+  enabled: false
+  # Who may reach port 8080. Default: any Pod of any namespace; tighten to your ingress controller, e.g.
+  #   - namespaceSelector:
+  #       matchLabels:
+  #         kubernetes.io/metadata.name: traefik
+  ingressFrom:
+    - namespaceSelector: {}
+  # DNS is always allowed (kube-system, port 53). Oxydeck also calls your SABnzbd/qBittorrent instances, the
+  # OIDC provider and api.github.com (update check, at most every 6 h). Default: any destination on any port.
+  # Tighten by listing NetworkPolicy egress rules here.
+  egress:
+    - {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""
+terminationGracePeriodSeconds: 30
+
+# Pod Security "restricted" compliant. 65532 is distroless' nonroot user, the image's owner of /data.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  privileged: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault

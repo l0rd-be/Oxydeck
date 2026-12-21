@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block content %}
+{% if cards.is_empty() %}
+<div class="page-head"><h1>{{ t!("Dashboard") }}</h1></div>
+<section class="empty">
+  {% if nav.me.can(Action::ManageInstances) %}
+  {{ crate::web::icon_as("tap", "tap") }}
+  <p>{{ t!("No instance") }}</p>
+  <button type="button" class="btn primary" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("plus") }}{{ t!("Add an instance") }}</button>
+  {% else %}
+  <p>{{ t!("No instance assigned to this account") }}</p>
+  {% endif %}
+</section>
+{% else %}
+<div class="dash">
+  <div class="page-head">
+    <h1>{{ t!("Dashboard") }}</h1>
+    <div class="head-actions">
+      {% include "add_button.html" %}
+      {% if nav.me.can(Action::ManageInstances) %}<button type="button" class="btn ghost" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("server-2") }}{{ t!("Add an instance") }}</button>{% endif %}
+    </div>
+  </div>
+
+  <section class="panel total" data-total="{{ charted }}">
+    <div class="total-head">
+      <div class="totals" id="totals">
+        <p class="big"><span class="visually-hidden">{{ t!("Download") }}</span>{{ crate::web::icon("down") }}{{ totals.down }}</p>
+        {% if let Some(up) = totals.up %}
+        <p class="big up-speed"><span class="visually-hidden">{{ t!("Upload") }}</span>{{ crate::web::icon("up") }}{{ up }}</p>
+        {% endif %}
+      </div>
+      <div class="pills" role="tablist" aria-label="{{ t!("Time range") }}">
+        <button role="tab" aria-selected="false" data-range="7200000" data-ago="{{ t!("2 h ago") }}">{{ t!("2 h") }}</button>
+        <button role="tab" aria-selected="true" data-range="900000" data-ago="{{ t!("15 min ago") }}">{{ t!("15 min") }}</button>
+      </div>
+    </div>
+    <div class="plot"></div>
+    <div class="axis-foot"><span data-start>{{ t!("15 min ago") }}</span><span>{{ t!("now") }}</span></div>
+  </section>
+
+  <section class="panel flush fleet" id="fleet" hx-get="/" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="outerHTML" hx-select="#fleet" hx-select-oob="#totals,#overview,#side-instances">
+    <table class="table">
+      <thead><tr><th>{{ t!("Instances") }}</th><th class="num">{{ t!("Download") }}</th><th class="num wide">{{ t!("Upload") }}</th><th class="num short">{{ t!("Queued") }}</th><th class="num wide">{{ t!("Time left") }}</th><th class="num wide">{{ t!("Free space") }}</th><th class="release">{{ t!("Version") }}</th></tr></thead>
+      <tbody>
+        {% for c in cards %}
+        <tr data-state="{{ c.state }}">
+          <td><div class="who">
+            {{ crate::web::icon("server-2") }}
+            <span><a id="name-{{ c.id }}" href="/instances/{{ c.id }}">{{ c.name }}</a><span class="sub pair">{% include "kind.html" %}</span>{% if let Some(a) = c.disk_alert %}<span class="sub disk-alert {{ a.level }}">{{ crate::web::icon(a.icon) }}{{ a.label }}</span>{% endif %}{% if let Some(err) = c.error %}<span class="sub bad">{{ err }}</span>{% endif %}</span>
+          </div></td>
+          <td class="num">{{ c.speed }}{% if c.limited %}<span class="sub limited">{{ t!("DL limit") }} {% call m::limit_badge(c.id, "down", c.limit, c.can_control && c.state != "off", t!("Remove DL limit")) %}{% endcall %}</span>{% endif %}</td>
+          <td class="num wide">{{ c.up }}{% if c.up_limited %}<span class="sub limited">{{ t!("UP limit") }} {% call m::limit_badge(c.id, "up", c.up_limit, c.can_control && c.state != "off", t!("Remove UP limit")) %}{% endcall %}</span>{% endif %}</td>
+          <td class="num">{{ c.queue }}</td>
+          <td class="num wide">{{ c.eta }}</td>
+          <td class="num wide">{{ c.free }}</td>
+          <td class="release">{% include "version.html" %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel overview" id="overview">
+    <h2>{{ t!("Overview") }}</h2>
+    <dl class="figures">
+      <div><dd>{{ totals.queue }}</dd><dt>{{ t!("Queued") }}</dt></div>
+      <div><dd>{{ totals.online }}/{{ totals.enabled }}</dd><dt>{{ t!("Instances connected") }}</dt></div>
+      <div><dd>{{ totals.received }}</dd><dt>{{ t!("Total downloaded") }}</dt></div>
+      <div><dd>{{ totals.sent }}</dd><dt>{{ t!("Total uploaded") }}</dt></div>
+      {% if let Some(ratio) = totals.ratio %}<div><dd>{{ ratio }}</dd><dt>{{ t!("Ratio") }}</dt></div>{% endif %}
+    </dl>
+  </section>
+</div>
+{% include "add_dialog.html" %}
+{% endif %}
+{% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% endif %}
+{% endblock %}

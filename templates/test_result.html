@@ -1,0 +1,1 @@
+<p class="result {% if ok %}notice{% else %}alert{% endif %}" role="{% if ok %}status{% else %}alert{% endif %}">{% if ok %}{{ crate::web::icon("circle-check") }}{% else %}{{ crate::web::icon("circle-x") }}{% endif %}<span>{{ message }}{% if let Some(detail) = detail %}<span class="sub">{{ detail }}</span>{% endif %}</span></p>

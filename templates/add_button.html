@@ -1,0 +1,12 @@
+{% if add.choices.len() == 1 %}
+{% for (kind, label) in add.choices %}
+<button type="button" class="btn primary add-btn" id="add-btn" data-add="{{ kind }}" title="{{ label }}">{{ crate::web::icon("plus") }}<span>{{ label }}</span></button>
+{% endfor %}
+{% else if !add.choices.is_empty() %}
+<button type="button" class="btn primary add-btn" id="add-btn" popovertarget="add-menu" title="{{ t!("Add a download") }}">{{ crate::web::icon("plus") }}<span>{{ t!("Add a download") }}</span></button>
+<div class="rank-menu add-menu" id="add-menu" popover role="group" aria-label="{{ t!("Add a download") }}">
+  {% for (kind, label) in add.choices %}
+  <button type="button" class="account-item" popovertarget="add-menu" popovertargetaction="hide" data-add="{{ kind }}">{{ label }}</button>
+  {% endfor %}
+</div>
+{% endif %}

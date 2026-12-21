@@ -1,0 +1,36 @@
+[package]
+name = "oxydeck"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Lightweight self-hosted dashboard for SABnzbd and qBittorrent, written in Rust"
+license = "GPL-3.0-or-later"
+# The one place of the repository URL: the GitHub link of the menu and the check for Oxydeck updates read it here.
+repository = "https://github.com/l0rd-be/Oxydeck"
+
+[dependencies]
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+askama = "0.16.1"
+axum = { version = "0.8.9", features = ["multipart"] }
+axum-extra = { version = "0.12.6", features = ["cookie-private", "form"] }
+base64 = "0.23.1"
+chacha20poly1305 = "0.11.0"
+cookie = { version = "0.18", features = ["key-expansion"] }
+getrandom = "0.4.4"
+mime_guess = "2.0.5"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "form", "query", "multipart"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+rust-embed = "8.14.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tokio = { version = "1.54.2", features = ["full"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+regex = "1.13.2"
+tower = "0.5.3"
+wiremock = "0.6.5"

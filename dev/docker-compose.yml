@@ -1,0 +1,68 @@
+# Development stack: real SABnzbd and qBittorrent next to an Oxydeck built from this checkout.
+# For development only: every port listens on 127.0.0.1, and nothing here is a real credential.
+# Start it with `dev/run.sh compose`, which creates the secret key below on first use. See dev/README.md.
+
+name: oxydeck-dev
+
+services:
+  oxydeck:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      # The build runs cargo-zigbuild, which opens many files: rootless Podman needs a higher limit than its default.
+      ulimits:
+        nofile: 65536
+    image: localhost/oxydeck:dev
+    environment:
+      OXYDECK_PUBLIC_URL: http://127.0.0.1:8090
+      OXYDECK_SECRET_KEY_FILE: /run/secrets/oxydeck-key
+      OXYDECK_POLL_SECS: "5"
+      RUST_LOG: info,oxydeck=debug
+    secrets:
+      - oxydeck-key
+    volumes:
+      - oxydeck-data:/data
+    ports:
+      - "127.0.0.1:8090:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    depends_on: [sabnzbd, qbittorrent]
+
+  sabnzbd:
+    image: docker.io/linuxserver/sabnzbd:5.2.0-ls288
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Etc/UTC
+    volumes:
+      - sabnzbd-config:/config
+      - sabnzbd-downloads:/downloads
+      - sabnzbd-incomplete:/incomplete-downloads
+    ports:
+      - "127.0.0.1:8095:8080"
+
+  qbittorrent:
+    image: docker.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Etc/UTC
+      WEBUI_PORT: "8080"
+    volumes:
+      - qbittorrent-config:/config
+      - qbittorrent-downloads:/downloads
+    ports:
+      - "127.0.0.1:8096:8080"
+
+secrets:
+  oxydeck-key:
+    file: ./.secret-key
+
+volumes:
+  oxydeck-data:
+  sabnzbd-config:
+  sabnzbd-downloads:
+  sabnzbd-incomplete:
+  qbittorrent-config:
+  qbittorrent-downloads:

@@ -1,0 +1,289 @@
+//! Clients for the download software, with normalized types.
+pub mod files;
+#[cfg(test)]
+pub(crate) mod mock_tests;
+pub mod qbit;
+pub mod sab;
+
+use anyhow::{Result, bail};
+use serde::Serialize;
+use std::time::Duration;
+
+use crate::i18n::msg;
+use crate::store::{Instance, Kind};
+
+pub const HTTP_TIMEOUT: Duration = Duration::from_secs(5);
+/// For what is done before the answer comes: a large NZB to parse, or many files to delete.
+pub const SLOW_TIMEOUT: Duration = Duration::from_secs(60);
+/// Most queued downloads fetched: enough to reorder them, without weighing down the page.
+pub const QUEUE_MAX: usize = 50;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub enum Limit {
+    #[default]
+    None,
+    Bps(u64),
+    Percent(u8),
+}
+
+/// Priority level, in SABnzbd.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub enum Level {
+    Force,
+    High,
+    Normal,
+    Low,
+}
+
+/// Move within the queue, in qBittorrent.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub enum Move {
+    Top,
+    Up,
+    Down,
+    Bottom,
+}
+
+/// What decides the order of the queue.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub enum Priority {
+    Level(Level),
+    /// Position, starting at 1.
+    Place(u64),
+    /// qBittorrent with queueing disabled: everything downloads at once, there is no order.
+    Off,
+}
+
+/// Action on a single download in the queue.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ItemAction {
+    Pause,
+    Resume,
+    Level(Level),
+    Move(Move),
+}
+
+impl ItemAction {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "pause" => ItemAction::Pause,
+            "resume" => ItemAction::Resume,
+            "force" => ItemAction::Level(Level::Force),
+            "high" => ItemAction::Level(Level::High),
+            "normal" => ItemAction::Level(Level::Normal),
+            "low" => ItemAction::Level(Level::Low),
+            "top" => ItemAction::Move(Move::Top),
+            "up" => ItemAction::Move(Move::Up),
+            "down" => ItemAction::Move(Move::Down),
+            "bottom" => ItemAction::Move(Move::Bottom),
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct QueueItem {
+    /// Identifier in the software; empty if it does not have the expected form, in which case no action is offered.
+    pub id: String,
+    /// Paused on its own.
+    pub paused: bool,
+    pub priority: Priority,
+    pub name: String,
+    pub category: Option<String>,
+    /// qBittorrent only: SABnzbd has none.
+    pub tags: Vec<String>,
+    pub percent: u8,
+    pub size_bytes: u64,
+    pub left_bytes: u64,
+    pub eta_secs: Option<u64>,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(Default))]
+pub struct Status {
+    pub speed_bps: u64,
+    /// Upload speed (qBittorrent only).
+    pub up_bps: Option<u64>,
+    pub free_bytes: Option<u64>,
+    /// Size of the disk behind `free_bytes` (SABnzbd only: qBittorrent does not give it).
+    pub disk_bytes: Option<u64>,
+    pub eta_secs: Option<u64>,
+    pub paused: bool,
+    /// Minutes left on a timed pause, if SAB gives them.
+    pub pause_left: Option<String>,
+    pub limit: Limit,
+    /// Upload limit (qBittorrent only).
+    pub up_limit: Option<Limit>,
+    pub queue_count: u32,
+    /// Bytes received and sent since the start, if the software gives them.
+    pub total_down: Option<u64>,
+    pub total_up: Option<u64>,
+    pub queue: Vec<QueueItem>,
+    pub version: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HistoryItem {
+    /// Identifier in the software; empty if it does not have the expected form, as in the queue.
+    pub id: String,
+    pub name: String,
+    pub category: Option<String>,
+    pub tags: Vec<String>,
+    pub size_bytes: u64,
+    pub completed_at: i64,
+    pub status: String,
+    pub duration_secs: Option<u64>,
+    pub postproc_secs: Option<u64>,
+    pub fail_message: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HistoryPage {
+    pub total: u64,
+    pub items: Vec<HistoryItem>,
+}
+
+/// Beyond this it is no longer a link: a magnet with all its trackers rarely takes half of it.
+const LINK_MAX: usize = 8192;
+
+/// Link to add, without its surrounding whitespace. It often contains a personal key: no message repeats it.
+pub fn check_link(kind: Kind, raw: &str) -> Result<&str> {
+    let link = raw.trim();
+    if link.is_empty() {
+        bail!(msg!("Missing link"));
+    }
+    // A line break would turn it into several, on the qBittorrent side.
+    let plain = link.len() <= LINK_MAX && !link.chars().any(char::is_control);
+    let lower = link.to_lowercase();
+    if lower.starts_with("magnet:") {
+        if kind != Kind::Qbittorrent {
+            bail!(msg!("A magnet link goes to qBittorrent, not SABnzbd"));
+        }
+        if plain
+            && lower.starts_with("magnet:?")
+            && ["xt=urn:btih:", "xt=urn:btmh:"].iter().any(|xt| lower.contains(xt))
+        {
+            return Ok(link);
+        }
+    } else if plain && reqwest::Url::parse(link).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.has_host()) {
+        return Ok(link);
+    }
+    match kind {
+        Kind::Sabnzbd => bail!(msg!("Invalid link: an http or https address is expected")),
+        Kind::Qbittorrent => bail!(msg!("Invalid link: a magnet or an http or https address is expected")),
+    }
+}
+
+pub enum Client {
+    Sab(sab::SabClient),
+    Qbit(qbit::QbitClient),
+}
+
+/// Same call on either software.
+macro_rules! each {
+    ($client:expr, $c:ident => $call:expr) => {
+        match $client {
+            Client::Sab($c) => $call,
+            Client::Qbit($c) => $call,
+        }
+    };
+}
+
+impl Client {
+    pub fn new(inst: &Instance) -> Result<Self> {
+        match inst.kind {
+            Kind::Sabnzbd => Ok(Client::Sab(sab::SabClient::new(&inst.base_url, &inst.secret)?)),
+            Kind::Qbittorrent => Ok(Client::Qbit(qbit::QbitClient::new(
+                &inst.base_url,
+                inst.username.as_deref().unwrap_or_default(),
+                &inst.secret,
+            )?)),
+        }
+    }
+
+    pub async fn status(&self) -> Result<Status> {
+        each!(self, c => c.status().await)
+    }
+
+    pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
+        each!(self, c => c.history(start, limit, search).await)
+    }
+
+    /// The `limit` downloads that ended last, most recent first: what browser notifications watch.
+    pub async fn recent(&self, limit: u64) -> Result<Vec<HistoryItem>> {
+        Ok(match self {
+            Client::Sab(c) => c.history(0, limit, None).await?.items,
+            Client::Qbit(c) => c.recent(limit).await?,
+        })
+    }
+
+    /// Bytes per second; `None` = unlimited.
+    pub async fn set_limit(&self, bps: Option<u64>) -> Result<()> {
+        each!(self, c => c.set_limit(bps).await)
+    }
+
+    pub async fn pause(&self, minutes: Option<u32>) -> Result<()> {
+        each!(self, c => c.pause(minutes).await)
+    }
+
+    pub async fn resume(&self) -> Result<()> {
+        each!(self, c => c.resume().await)
+    }
+
+    /// Acts on a single download. An identifier of unexpected form is refused before anything is sent.
+    pub async fn act_on(&self, id: &str, action: ItemAction) -> Result<()> {
+        each!(self, c => c.act_on(id, action).await)
+    }
+
+    /// Deletes a torrent, or a download from the queue of SABnzbd, along with its files if `with_data`.
+    pub async fn delete(&self, id: &str, with_data: bool) -> Result<()> {
+        each!(self, c => c.delete(id, with_data).await)
+    }
+
+    /// Identifiers of the whole queue (SABnzbd only).
+    pub async fn queue_ids(&self) -> Result<Vec<String>> {
+        match self {
+            Client::Sab(c) => c.queue_ids().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Deletes these downloads from the queue (SABnzbd only): how many are gone, and how many are still there.
+    pub async fn clear(&self, ids: &[String], with_data: bool) -> Result<(usize, usize)> {
+        match self {
+            Client::Sab(c) => c.clear(ids, with_data).await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Retries a failed download from the history (SABnzbd only).
+    pub async fn retry(&self, id: &str) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.retry(id).await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    pub async fn categories(&self) -> Result<Vec<String>> {
+        each!(self, c => c.categories().await)
+    }
+
+    /// Hands over a link already checked by `check_link`. Oxydeck never opens it.
+    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
+        each!(self, c => c.add(link, category).await)
+    }
+
+    /// Hands over a file already seen by `check_file`.
+    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>) -> Result<()> {
+        each!(self, c => c.add_file(file, category).await)
+    }
+
+    /// Upload limit (qBittorrent only).
+    pub async fn set_upload_limit(&self, bps: Option<u64>) -> Result<()> {
+        match self {
+            Client::Sab(_) => bail!(msg!("SABnzbd uploads nothing: no upload limit")),
+            Client::Qbit(c) => c.set_upload_limit(bps).await,
+        }
+    }
+}

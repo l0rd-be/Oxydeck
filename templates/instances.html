@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t!("Instances") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t!("Instances") }}</h1>
+  <div class="head-actions"><button type="button" class="btn primary add-btn round" id="add-instance" data-dialog="instance-dialog" data-template="instance-new" title="{{ t!("Add an instance") }}">{{ crate::web::icon("plus") }}<span>{{ t!("Add an instance") }}</span></button></div>
+</div>
+<div id="instances">
+{% if rows.is_empty() %}
+<section class="empty"><p>{{ t!("No instance") }}</p></section>
+{% else %}
+<section class="panel flush">
+  <table class="table stack">
+    <thead><tr><th>{{ t!("Name") }}</th><th>{{ t!("Type") }}</th><th>{{ t!("Address") }}</th><th>{{ t!("[[instance]] Status") }}</th><th><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="instance-name"><a class="name" href="/instances/{{ r.id }}">{{ r.name }}</a></td>
+        <td>{{ r.kind }}</td>
+        <td class="muted url">{{ r.url }}</td>
+        <td><span class="who" data-state="{{ r.state }}">{{ crate::web::icon("server-2") }}{{ r.state_label }}</span></td>
+        <td class="menu-cell">
+          {% call m::row_menu_button(format!("i{}", r.id), t!("Actions for {0}", r.name)) %}{% endcall %}
+          <div class="rank-menu row-menu" id="menu-i{{ r.id }}" popover role="group" aria-label="{{ t!("Actions for {0}", r.name) }}" data-name="{{ r.name }}">
+            <a class="account-item" href="/instances/{{ r.id }}/edit" data-dialog="instance-dialog" data-src="/instances/{{ r.id }}/edit">{{ crate::web::icon("pencil") }}{{ t!("Edit") }}</a>
+            <div class="apart"><button type="button" class="account-item danger" popovertarget="menu-i{{ r.id }}" popovertargetaction="hide" data-dialog="instance-remove-dialog" data-url="/instances/{{ r.id }}/delete">{{ crate::web::icon("trash") }}{{ t!("Delete") }}</button></div>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+</div>
+
+{# Filled in by dialogs.js. #}
+{% include "instance_add.html" %}
+<dialog class="modal" id="instance-remove-dialog" aria-labelledby="instance-remove-title" aria-describedby="instance-remove-target">
+  <form class="form">
+    <h2 id="instance-remove-title">{{ t!("Delete an instance") }}</h2>
+    <p class="target" id="instance-remove-target"><b data-name></b>{{ t!("Its graph history will be lost") }}</p>
+    {% call m::dialog_end(t!("Delete"), true) %}{% endcall %}
+  </form>
+</dialog>
+{% endblock %}

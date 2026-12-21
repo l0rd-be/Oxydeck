@@ -1,0 +1,17 @@
+# Allow-list: the build only needs these. Everything else (data/, databases, secrets, .env, target/, .git) stays out.
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src/
+!templates/
+!assets/
+!examples/
+# Never, even inside an allowed folder.
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/.env*
+**/*secret*
+**/*.key
+**/*.pem

@@ -1,0 +1,1185 @@
+//! View models (askama templates), and values formatted in the language of the request.
+use askama::Template;
+
+use super::account::{Accent, Me};
+use crate::authz::{Access, Action, Role};
+use crate::clients::files;
+use crate::clients::{HistoryItem, Level, Limit, Priority, QueueItem, Status};
+use crate::hub::Snapshot;
+use crate::i18n::{Lang, lang, t, tn, told};
+use crate::options::{self, Thresholds};
+use crate::releases::{self, Release};
+use crate::store::{Instance, Kind};
+use crate::units::{self, decimal};
+
+pub fn fmt_bytes(b: u64) -> String {
+    units::current().bytes(b)
+}
+
+pub fn fmt_speed(bps: u64) -> String {
+    units::current().speed(bps)
+}
+
+pub fn fmt_duration(secs: u64) -> String {
+    let (d, h, m, s) = (secs / 86400, secs % 86400 / 3600, secs % 3600 / 60, secs % 60);
+    match () {
+        _ if d > 0 => t!("{0} d {1} h", d, h),
+        _ if h > 0 => format!("{h} h {m:02}"),
+        _ if m > 0 => format!("{m} min {s:02}"),
+        _ => format!("{s} s"),
+    }
+}
+
+/// Value ready to display. Missing or zero, it is a dash, read as "no value" by screen readers.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Value(Option<String>);
+
+/// Its content always comes from our formatting functions, never from typed text.
+impl askama::filters::HtmlSafe for Value {}
+
+impl Value {
+    pub const NONE: Value = Value(None);
+
+    fn new(v: impl Into<Option<u64>>, format: fn(u64) -> String) -> Self {
+        Value(v.into().filter(|v| *v > 0).map(format))
+    }
+
+    /// Zero included: a full disk is information.
+    fn with_zero(v: Option<u64>, format: fn(u64) -> String) -> Self {
+        Value(v.map(format))
+    }
+
+    pub fn is_none(&self) -> bool {
+        self.0.is_none()
+    }
+}
+
+impl std::fmt::Display for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match &self.0 {
+            Some(text) => f.write_str(text),
+            None => write!(f, r#"<span role="img" aria-label="{}">—</span>"#, t!("no value")),
+        }
+    }
+}
+
+fn count(n: u64) -> String {
+    n.to_string()
+}
+
+pub fn fmt_limit(l: &Limit) -> String {
+    match l {
+        Limit::None => t!("none"),
+        Limit::Bps(b) => fmt_speed(*b),
+        Limit::Percent(p) => t!("{0}%", p),
+    }
+}
+
+/// Appearance chosen in the settings, set on `<html>` by the server: no flash on load.
+pub struct Look {
+    pub theme: &'static str,
+    pub accent: Accent,
+}
+
+impl Look {
+    /// Attributes of `<html>`. Nothing comes from typed text: a known theme and name, and a `#rrggbb` colour.
+    pub fn attrs(&self) -> String {
+        format!(
+            r#"data-theme="{}" data-accent="{}" style="--pick: {}""#,
+            self.theme, self.accent.name, self.accent.pick
+        )
+    }
+
+    /// For `<meta name="color-scheme">`, read before the stylesheet.
+    pub fn scheme(&self) -> &'static str {
+        if self.theme == "system" { "light dark" } else { self.theme }
+    }
+}
+
+/// Instance in the side menu.
+pub struct NavInstance {
+    pub id: i64,
+    pub name: String,
+    pub state: &'static str,
+    pub state_label: String,
+}
+
+pub struct Nav {
+    pub active: &'static str,
+    /// Instance whose page is open, 0 otherwise.
+    pub instance: i64,
+    pub instances: Vec<NavInstance>,
+    pub me: Me,
+    pub look: Look,
+    pub repository: String,
+    pub update: Option<OwnUpdate>,
+}
+
+/// New Oxydeck version.
+pub struct OwnUpdate {
+    pub version: String,
+    /// As displayed: a made-up version says so.
+    pub label: String,
+    /// Release notes, on GitHub.
+    pub url: String,
+}
+
+/// State of an instance: key for the colours, and label. "online" is the normal state, which screens do not spell out.
+pub fn state_of(inst: &Instance, snap: &Snapshot) -> (&'static str, String) {
+    let Some(st) = snap.status.as_ref().filter(|_| snap.online && inst.enabled) else {
+        return match () {
+            _ if !inst.enabled => ("off", t!("disabled")),
+            _ if snap.at == 0 => ("pending", t!("connecting…")),
+            _ => ("error", t!("offline")),
+        };
+    };
+    match &st.pause_left {
+        Some(left) if st.paused => ("paused", t!("paused ({0})", left)),
+        _ if st.paused => ("paused", t!("paused")),
+        _ => ("online", t!("online")),
+    }
+}
+
+pub struct CardView {
+    pub id: i64,
+    pub name: String,
+    pub kind: &'static str,
+    pub is_qbit: bool,
+    pub up: Value,
+    pub up_limit: Value,
+    pub up_limited: bool,
+    pub state: &'static str,
+    pub state_label: String,
+    pub speed: Value,
+    pub eta: Value,
+    pub free: Value,
+    pub disk_alert: Option<DiskAlert>,
+    pub queue: Value,
+    pub limit: Value,
+    pub limited: bool,
+    pub paused: bool,
+    pub error: Option<String>,
+    /// Installed version, as the software reports it; empty if unknown.
+    pub version: String,
+    /// Published version, if newer.
+    pub update: Option<Release>,
+    pub up_to_date: bool,
+    /// The account may pause and set limits here.
+    pub can_control: bool,
+}
+
+impl CardView {
+    /// Limit forms: (direction, title). The direction is also the icon name. SABnzbd sends nothing.
+    pub fn limit_forms(&self) -> Vec<(&'static str, String)> {
+        let mut forms = vec![("down", t!("DL limit"))];
+        if self.is_qbit {
+            forms.push(("up", t!("UP limit")));
+        }
+        forms
+    }
+
+    pub fn new(inst: &Instance, snap: Option<Snapshot>, latest: Option<Release>) -> Self {
+        let snap = snap.unwrap_or_default();
+        let st = snap.status.as_ref();
+        // Offline, the last polled figures no longer mean anything.
+        let live = st.filter(|_| snap.online);
+        let version = st.map(|s| s.version.clone()).unwrap_or_default();
+        let newer = latest.as_ref().and_then(|r| releases::is_newer(&r.version, &version));
+        let paused = st.is_some_and(|s| s.paused);
+        let (state, state_label) = state_of(inst, &snap);
+        CardView {
+            id: inst.id,
+            name: inst.name.clone(),
+            kind: inst.kind.label(),
+            is_qbit: inst.kind == Kind::Qbittorrent,
+            up: Value::new(live.and_then(|s| s.up_bps), fmt_speed),
+            up_limit: Value(st.and_then(|s| s.up_limit.as_ref()).map(fmt_limit)),
+            up_limited: st.and_then(|s| s.up_limit.as_ref()).is_some_and(|l| *l != Limit::None),
+            state,
+            state_label,
+            speed: Value::new(live.map(|s| s.speed_bps), fmt_speed),
+            eta: Value::new(live.and_then(|s| s.eta_secs), fmt_duration),
+            free: Value::with_zero(live.and_then(|s| s.free_bytes), fmt_bytes),
+            disk_alert: live.and_then(|s| DiskView::of(inst, s).alert),
+            queue: Value::new(live.map(|s| s.queue_count.into()), count),
+            limit: Value(st.map(|s| fmt_limit(&s.limit))),
+            limited: st.is_some_and(|s| s.limit != Limit::None),
+            paused,
+            error: snap.last_error.filter(|_| !snap.online).map(|e| told(&e)),
+            version,
+            update: latest.filter(|_| newer == Some(true)),
+            up_to_date: newer == Some(false),
+            can_control: false,
+        }
+    }
+}
+
+/// Entry of the priority menu.
+pub struct Choice {
+    pub action: &'static str,
+    pub icon: &'static str,
+    pub label: String,
+    pub current: bool,
+    pub disabled: bool,
+}
+
+/// Priority button and its menu, empty if there is no order to change.
+pub struct Rank {
+    pub icon: &'static str,
+    pub title: String,
+    pub label: String,
+    pub choices: Vec<Choice>,
+}
+
+impl Rank {
+    fn new(q: &QueueItem, count: u32) -> Self {
+        let choice = |action, icon, label| Choice { action, icon, label, current: false, disabled: false };
+        let named = |value: &str| (t!("Priority: {0}", value), t!("Priority of {0}: {1}", q.name, value));
+        match q.priority {
+            Priority::Level(level) => {
+                let choices = [
+                    (Level::Force, choice("force", "chevrons-up", t!("Force"))),
+                    (Level::High, choice("high", "chevron-up", t!("High"))),
+                    (Level::Normal, choice("normal", "equal", t!("Normal"))),
+                    (Level::Low, choice("low", "chevron-down", t!("Low"))),
+                ];
+                let (_, now) = choices.iter().find(|(l, _)| *l == level).expect("every level is offered");
+                let (icon, (title, label)) = (now.icon, named(&now.label));
+                Rank {
+                    icon,
+                    title,
+                    label,
+                    choices: choices.into_iter().map(|(l, c)| Choice { current: l == level, ..c }).collect(),
+                }
+            }
+            Priority::Place(place) => {
+                let (first, last) = (place == 1, place == u64::from(count));
+                let (title, label) = named(&place.to_string());
+                let choices = vec![
+                    Choice { disabled: first, ..choice("top", "chevrons-up", t!("Move to top")) },
+                    Choice { disabled: first, ..choice("up", "chevron-up", t!("Move up")) },
+                    Choice { disabled: last, ..choice("down", "chevron-down", t!("Move down")) },
+                    Choice { disabled: last, ..choice("bottom", "chevrons-down", t!("Move to bottom")) },
+                ];
+                Rank { icon: "arrows-sort", title, label, choices }
+            }
+            Priority::Off => {
+                let off = t!("Queueing is off in qBittorrent");
+                Rank { icon: "arrows-sort", title: off.clone(), label: off, choices: vec![] }
+            }
+        }
+    }
+}
+
+/// Category and tags of a download (`labels.html`).
+pub struct Labels {
+    /// To tell apart the lists open in the page.
+    pub id: String,
+    pub category: String,
+    /// The first tags, written on the line.
+    pub shown: Vec<String>,
+    /// The following ones, behind "+N".
+    pub more: usize,
+    /// All of them, for the full list.
+    pub tags: Vec<String>,
+}
+
+impl Labels {
+    const SHOWN: usize = 2;
+
+    fn new(id: String, category: &Option<String>, tags: &[String]) -> Self {
+        let shown: Vec<_> = tags.iter().take(Self::SHOWN).cloned().collect();
+        Labels {
+            id,
+            category: category.clone().unwrap_or_default(),
+            more: tags.len() - shown.len(),
+            shown,
+            tags: tags.to_vec(),
+        }
+    }
+
+    pub fn list(&self) -> String {
+        self.tags.join(", ")
+    }
+}
+
+pub struct QueueRow {
+    /// Empty: no action possible.
+    pub id: String,
+    pub paused: bool,
+    pub rank: Rank,
+    pub name: String,
+    pub labels: Labels,
+    pub percent: u8,
+    pub size: Value,
+    pub left: Value,
+    pub eta: Value,
+    pub status: String,
+}
+
+impl QueueRow {
+    pub fn new(q: &QueueItem, count: u32) -> Self {
+        QueueRow {
+            id: q.id.clone(),
+            paused: q.paused,
+            rank: Rank::new(q, count),
+            name: q.name.clone(),
+            labels: Labels::new(q.id.clone(), &q.category, &q.tags),
+            percent: q.percent,
+            size: Value::new(q.size_bytes, fmt_bytes),
+            left: Value::new(q.left_bytes, fmt_bytes),
+            eta: Value::new(q.eta_secs, fmt_duration),
+            status: q.status.clone(),
+        }
+    }
+}
+
+pub struct HistoryRow {
+    pub instance_id: i64,
+    pub instance: String,
+    pub kind: &'static str,
+    pub name: String,
+    pub labels: Labels,
+    pub size: Value,
+    pub completed_ms: i64,
+    pub status: String,
+    pub status_class: &'static str,
+    pub duration: Value,
+    pub postproc: String,
+    pub fail: String,
+    /// Identifier within the software.
+    pub id: String,
+    /// "delete" for a torrent, "retry" for a SABnzbd failure; nothing else, nor without the right to control the instance.
+    pub action: Option<&'static str>,
+}
+
+/// Is an actions column needed?
+pub fn any_action(rows: &[HistoryRow]) -> bool {
+    rows.iter().any(|r| r.action.is_some())
+}
+
+impl HistoryRow {
+    /// `n`: position in the list, to tell the page's rows apart.
+    pub fn new(inst: &Instance, h: &HistoryItem, n: usize, control: bool) -> Self {
+        let action = match inst.kind {
+            _ if !control || h.id.is_empty() => None,
+            Kind::Qbittorrent => Some("delete"),
+            Kind::Sabnzbd => (h.status == "Failed").then_some("retry"),
+        };
+        let status_class = match h.status.as_str() {
+            "Completed" => "ok",
+            "Failed" => "bad",
+            _ => "neutral",
+        };
+        let status = match h.status.as_str() {
+            "Completed" => t!("finished"),
+            "Failed" => t!("failed"),
+            other => other.to_lowercase(),
+        };
+        HistoryRow {
+            instance_id: inst.id,
+            instance: inst.name.clone(),
+            kind: inst.kind.label(),
+            name: h.name.clone(),
+            labels: Labels::new(format!("{}-{n}", inst.id), &h.category, &h.tags),
+            size: Value::new(h.size_bytes, fmt_bytes),
+            completed_ms: h.completed_at * 1000,
+            status,
+            status_class,
+            duration: Value::new(h.duration_secs, fmt_duration),
+            postproc: h.postproc_secs.map_or_else(String::new, |s| t!("post-processing {0}", fmt_duration(s))),
+            fail: h.fail_message.clone().unwrap_or_default(),
+            id: h.id.clone(),
+            action,
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "login.html")]
+pub struct LoginPage {
+    pub error: Option<String>,
+    pub username: String,
+    pub remember: bool,
+    /// Name of the OpenID Connect provider, if this login is offered.
+    pub sso: Option<String>,
+    pub look: Look,
+    /// SSO failure, shown under its button: the local form stays usable.
+    pub sso_error: Option<String>,
+}
+
+/// Disk nearly full, according to the settings' thresholds. The text and icon say so as much as the colour.
+#[derive(Debug, PartialEq)]
+pub struct DiskAlert {
+    pub level: &'static str,
+    pub icon: &'static str,
+    pub label: String,
+}
+
+impl DiskAlert {
+    /// On the displayed, rounded share: the screen never shows "15 %" without an alert at a threshold of 15.
+    fn new(free_percent: u64) -> Option<Self> {
+        let Thresholds { warning, critical } = options::current().disk;
+        match free_percent {
+            p if p <= critical.into() => {
+                Some(DiskAlert { level: "critical", icon: "alert-octagon", label: t!("Disk almost full") })
+            }
+            p if p <= warning.into() => {
+                Some(DiskAlert { level: "warning", icon: "alert-triangle", label: t!("Low disk space") })
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Disk space of an instance. Without the disk size, only the free space is given.
+#[derive(Default)]
+pub struct DiskView {
+    pub free: Value,
+    /// Never without the disk size.
+    pub alert: Option<DiskAlert>,
+    pub pie: Option<Pie>,
+    /// No pie for lack of a typed size, or because it is wrong: what the link to the setting offers.
+    pub size_link: Option<String>,
+}
+
+pub struct Pie {
+    pub used: Value,
+    pub total: Value,
+    pub used_percent: u64,
+    pub free_percent: u64,
+    /// Free share, in a 32 box: SVG path starting at the top, clockwise.
+    pub slice: String,
+    /// Percentages, on their slices or, too thin for it, just outside next to them.
+    pub labels: Vec<PieLabel>,
+}
+
+/// A percentage written on its slice, centred on (x, y) in the 32 box.
+pub struct PieLabel {
+    pub x: String,
+    pub y: String,
+    pub text: String,
+    /// `free` or `used`: the slice it sits on, which sets its colour; `out` beside the pie.
+    pub on: &'static str,
+}
+
+/// Size of the percentages, in units of the 32 box: about 13 px on the 8 rem pie.
+const LABEL_SIZE: f64 = 3.4;
+
+/// Half width and half height of a label's box, its width estimated from its characters.
+fn label_box(text: &str) -> (f64, f64) {
+    let em: f64 = text
+        .chars()
+        .map(|c| match c {
+            '0'..='9' => 0.62,
+            '%' => 0.86,
+            _ => 0.3,
+        })
+        .sum();
+    (em * LABEL_SIZE / 2.0 + 0.4, LABEL_SIZE * 0.72 / 2.0 + 0.3)
+}
+
+/// The four corners of a label's box centred on (x, y).
+fn corners(text: &str, x: f64, y: f64) -> [(f64, f64); 4] {
+    let (w, h) = label_box(text);
+    [(x - w, y - h), (x + w, y - h), (x - w, y + h), (x + w, y + h)]
+}
+
+/// Where a label fits inside the slice from `start` to `end` (radians, clockwise from twelve o'clock), if anywhere:
+/// every corner of its box must lie inside the slice.
+fn label_spot(text: &str, start: f64, end: f64) -> Option<(f64, f64)> {
+    let span = end - start;
+    if span >= std::f64::consts::TAU - 1e-9 {
+        return Some((16.0, 16.0));
+    }
+    let inside = |(x, y): (f64, f64)| {
+        let (dx, dy) = (x - 16.0, 16.0 - y);
+        let angle = (dx.atan2(dy) - start).rem_euclid(std::f64::consts::TAU);
+        // 0.06 rad keeps the label off the white line between the slices.
+        dx.hypot(dy) <= 14.0 && angle >= 0.06 && angle <= span - 0.06
+    };
+    let mid = start + span / 2.0;
+    [9.5, 8.0, 11.0, 6.5].into_iter().find_map(|r| {
+        let (x, y) = (16.0 + r * mid.sin(), 16.0 - r * mid.cos());
+        corners(text, x, y).into_iter().all(inside).then_some((x, y))
+    })
+}
+
+/// Just outside the pie, facing the middle of the slice: the box clear of the circle, so of the other slice too.
+fn label_outside(text: &str, start: f64, end: f64) -> (f64, f64) {
+    let (w, h) = label_box(text);
+    let (sin, cos) = ((start + end) / 2.0).sin_cos();
+    let clear = |&(x, y): &(f64, f64)| corners(text, x, y).iter().all(|(a, b)| (a - 16.0).hypot(b - 16.0) >= 15.6);
+    (0..40)
+        .map(|step| 15.8 + f64::from(step) * 0.25)
+        .map(|r| (16.0 + (r + w) * sin, 16.0 - (r + h) * cos))
+        .find(clear)
+        .unwrap_or((16.0 + 26.0 * sin, 16.0 - 26.0 * cos))
+}
+
+impl DiskView {
+    pub fn new(free: Option<u64>, total: Option<u64>) -> Self {
+        let pie = free
+            .zip(total)
+            .filter(|(free, total)| *total > 0 && free <= total)
+            .map(|(free, total)| Pie::new(free, total));
+        let alert = pie.as_ref().and_then(|p| DiskAlert::new(p.free_percent));
+        DiskView { free: Value::with_zero(free, fmt_bytes), alert, pie, size_link: None }
+    }
+
+    /// Disk of an instance, from its last poll.
+    pub fn of(inst: &Instance, s: &Status) -> Self {
+        match inst.kind {
+            Kind::Sabnzbd => Self::new(s.free_bytes, s.disk_bytes),
+            Kind::Qbittorrent => Self::typed(s.free_bytes, inst.disk_bytes),
+        }
+    }
+
+    /// Disk of a qBittorrent, whose size is typed by hand.
+    pub fn typed(free: Option<u64>, size: Option<u64>) -> Self {
+        let view = Self::new(free, size);
+        let label = || if size.is_some() { t!("Fix the disk size") } else { t!("Set the disk size") };
+        DiskView { size_link: (free.is_some() && view.pie.is_none()).then(label), ..view }
+    }
+}
+
+impl Pie {
+    fn new(free: u64, total: u64) -> Self {
+        let share = free as f64 / total as f64;
+        // Rounding must announce neither "0 %" if there is room left, nor "100 %" if not everything is free.
+        let free_percent = match free {
+            0 => 0,
+            _ if free == total => 100,
+            _ => ((share * 100.0).round() as u64).clamp(1, 99),
+        };
+        let (sin, cos) = (share * std::f64::consts::TAU).sin_cos();
+        let slice = match free {
+            0 => String::new(),
+            _ if free == total => "M16 1a15 15 0 0 1 0 30a15 15 0 0 1 0-30z".into(),
+            _ => format!(
+                "M16 16V1A15 15 0 {} 1 {:.3} {:.3}z",
+                u8::from(share > 0.5),
+                16.0 + 15.0 * sin,
+                16.0 - 15.0 * cos
+            ),
+        };
+        let turn = share * std::f64::consts::TAU;
+        let used_percent = 100 - free_percent;
+        let labels = [(free_percent, 0.0, turn, "free"), (used_percent, turn, std::f64::consts::TAU, "used")]
+            .into_iter()
+            .filter(|(percent, ..)| *percent > 0)
+            .map(|(percent, start, end, on)| {
+                let text = t!("{0}%", percent);
+                let ((x, y), on) = match label_spot(&text, start, end) {
+                    Some(spot) => (spot, on),
+                    None => (label_outside(&text, start, end), "out"),
+                };
+                PieLabel { x: format!("{x:.2}"), y: format!("{y:.2}"), text, on }
+            })
+            .collect();
+        Pie {
+            used: Value::with_zero(Some(total - free), fmt_bytes),
+            total: Value::new(total, fmt_bytes),
+            used_percent,
+            free_percent,
+            slice,
+            labels,
+        }
+    }
+}
+
+/// Figures of all instances combined, formatted. An offline instance does not count.
+pub struct Totals {
+    pub enabled: usize,
+    pub online: usize,
+    pub down: Value,
+    /// Absent without qBittorrent: SABnzbd sends nothing.
+    pub up: Option<Value>,
+    pub queue: u32,
+    pub received: Value,
+    pub sent: Value,
+    /// Sent / received, over the instances that send only.
+    pub ratio: Option<String>,
+}
+
+impl Totals {
+    pub fn new(all: &[(Instance, Snapshot)]) -> Self {
+        let live: Vec<&Status> =
+            all.iter().filter(|(i, s)| i.enabled && s.online).filter_map(|(_, s)| s.status.as_ref()).collect();
+        let sum = |f: fn(&Status) -> Option<u64>| live.iter().copied().filter_map(f).reduce(|a, b| a + b);
+        let sent = sum(|s| s.total_up).filter(|b| *b > 0);
+        let received_by_senders = sum(|s| s.total_up.and(s.total_down)).filter(|b| *b > 0);
+        Totals {
+            enabled: all.iter().filter(|(i, _)| i.enabled).count(),
+            online: live.len(),
+            down: Value::new(sum(|s| Some(s.speed_bps)), fmt_speed),
+            up: sum(|s| s.up_bps).map(|b| Value::new(b, fmt_speed)),
+            queue: live.iter().map(|s| s.queue_count).sum(),
+            received: Value::new(sum(|s| s.total_down), fmt_bytes),
+            sent: Value::new(sent, fmt_bytes),
+            ratio: sent.zip(received_by_senders).map(|(up, down)| decimal(up as f64 / down as f64)),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "dashboard.html")]
+pub struct DashboardPage {
+    pub nav: Nav,
+    pub totals: Totals,
+    pub cards: Vec<CardView>,
+    /// IDs of the instances to add up in the graph, comma-separated.
+    pub charted: String,
+    pub add: AddView,
+}
+
+pub struct StatsData {
+    pub card: CardView,
+    pub flash: Option<String>,
+    /// Otherwise, the figures only.
+    pub can_control: bool,
+}
+
+#[derive(Template)]
+#[template(path = "stats.html")]
+pub struct StatsFragment {
+    pub s: StatsData,
+}
+
+pub struct AddTarget {
+    pub id: i64,
+    pub name: String,
+    pub kind: &'static str,
+}
+
+/// Adding a download by link or by file (`add_button.html` and `add_dialog.html`).
+pub struct AddView {
+    /// Active instances the account can control.
+    pub targets: Vec<AddTarget>,
+    /// What can be added, depending on these instances: (type, label).
+    pub choices: Vec<(&'static str, String)>,
+    /// For each type: its code, the file extensions it takes, the largest file in bytes, and the refusals shown before sending.
+    pub files: Vec<FileRules>,
+}
+
+pub struct FileRules {
+    pub kind: &'static str,
+    pub extensions: &'static [&'static str],
+    pub max: usize,
+    pub wrong: String,
+    pub too_big: String,
+}
+
+impl FileRules {
+    fn new(kind: Kind) -> Self {
+        let wrong = match kind {
+            Kind::Qbittorrent => t!("A .torrent file is expected"),
+            Kind::Sabnzbd => t!("A .nzb or .nzb.gz file is expected"),
+        };
+        FileRules {
+            kind: kind.as_str(),
+            extensions: files::extensions(kind),
+            max: files::max_bytes(kind),
+            wrong,
+            too_big: files::too_big(kind).to_string(),
+        }
+    }
+}
+
+impl AddView {
+    pub fn new<'a>(list: impl IntoIterator<Item = &'a Instance>) -> Self {
+        let access = super::account::me().unwrap_or_default().access;
+        let targets: Vec<_> = list
+            .into_iter()
+            .filter(|i| i.enabled && access.can_on(Action::Control, i.id))
+            .map(|i| AddTarget { id: i.id, name: i.name.clone(), kind: i.kind.as_str() })
+            .collect();
+        let choices = [(Kind::Qbittorrent, t!("Add a torrent")), (Kind::Sabnzbd, t!("Add an NZB"))];
+        let choices = choices
+            .into_iter()
+            .map(|(k, label)| (k.as_str(), label))
+            .filter(|(k, _)| targets.iter().any(|t| t.kind == *k))
+            .collect();
+        AddView { targets, choices, files: [Kind::Qbittorrent, Kind::Sabnzbd].map(FileRules::new).into() }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "instance.html")]
+pub struct InstancePage {
+    pub nav: Nav,
+    pub stats: StatsData,
+    pub disk: DiskView,
+    pub queue: Vec<QueueRow>,
+    /// Failure of an action on the queue.
+    pub flash: Option<String>,
+    pub add: AddView,
+}
+
+#[derive(Template)]
+#[template(path = "history.html")]
+pub struct HistoryPageView {
+    pub nav: Nav,
+    pub instances: Vec<(i64, String)>,
+    pub list: HistoryList,
+}
+
+#[derive(Template)]
+#[template(path = "history_rows.html")]
+/// A page of the history, alone when only the list changes.
+pub struct HistoryList {
+    /// 0: all instances.
+    pub selected: i64,
+    pub q: String,
+    /// Rows per page.
+    pub per: u64,
+    pub rows: Vec<HistoryRow>,
+    pub total: u64,
+    pub page: u64,
+    pub pages: u64,
+    pub errors: Vec<String>,
+}
+
+pub struct InstanceRow {
+    pub id: i64,
+    pub name: String,
+    pub kind: &'static str,
+    pub url: String,
+    pub state: &'static str,
+    pub state_label: String,
+}
+
+#[derive(Template)]
+#[template(path = "instances.html")]
+pub struct InstancesPage {
+    pub nav: Nav,
+    pub rows: Vec<InstanceRow>,
+}
+
+#[derive(Template)]
+#[template(path = "instance_form.html")]
+pub struct InstanceFormPage {
+    pub nav: Nav,
+    pub form: InstanceFields,
+    pub error: Option<String>,
+}
+
+/// The empty form of "Add an instance", for the page that offers it.
+pub fn new_instance_form() -> String {
+    InstanceDialog { form: InstanceFields::default(), error: None }.render().unwrap_or_default()
+}
+
+/// The instance form without the page around it, for its dialog.
+#[derive(Template)]
+#[template(path = "instance_dialog.html")]
+pub struct InstanceDialog {
+    pub form: InstanceFields,
+    pub error: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "account.html")]
+pub struct AccountPage {
+    pub nav: Nav,
+    pub name: String,
+    pub error: Option<String>,
+    pub password_error: Option<String>,
+    /// "name" or "password", just saved.
+    pub saved: String,
+}
+
+#[derive(Template)]
+#[template(path = "test_result.html")]
+pub struct TestResult {
+    pub ok: bool,
+    pub message: String,
+    /// Shown smaller, under the message.
+    pub detail: Option<String>,
+}
+
+impl TestResult {
+    pub fn passed(message: String, detail: Option<String>) -> Self {
+        TestResult { ok: true, message, detail }
+    }
+
+    pub fn failed(message: String) -> Self {
+        TestResult { ok: false, message, detail: None }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n;
+
+    #[test]
+    fn durations() {
+        let _fr = crate::i18n::french();
+        assert_eq!(fmt_duration(760), "12 min 40");
+        assert_eq!(fmt_duration(3900), "1 h 05");
+        assert_eq!(fmt_duration(93784), "1 j 2 h");
+    }
+
+    #[tokio::test]
+    async fn nothing_is_shown_as_a_dash() {
+        let _fr = crate::i18n::french();
+        let dash = r#"<span role="img" aria-label="aucune valeur">—</span>"#;
+        for format in [fmt_bytes, fmt_speed, fmt_duration, count] {
+            assert_eq!([Value::new(0, format), Value::new(None, format)].map(|v| v.to_string()), [dash, dash]);
+            assert!(!Value::new(1, format).is_none());
+        }
+        assert_eq!(Value::with_zero(Some(0), fmt_bytes).to_string(), "0 o", "full disk");
+        assert_eq!(Value::with_zero(None, fmt_bytes).to_string(), dash);
+        i18n::scope(Lang::En, true, async { assert!(Value::NONE.to_string().contains(r#"aria-label="no value""#)) })
+            .await;
+
+        // An idle instance: neither "0 o/s" nor "0 s", but the full disk and the limit stay written.
+        let idle = Status {
+            up_bps: Some(0),
+            eta_secs: Some(0),
+            free_bytes: Some(0),
+            total_up: Some(0),
+            total_down: Some(0),
+            ..Default::default()
+        };
+        let all = [fleet(Kind::Qbittorrent, true, Some(idle))];
+        let c = CardView::new(&all[0].0, Some(all[0].1.clone()), None);
+        assert!([&c.speed, &c.up, &c.eta, &c.queue].into_iter().all(Value::is_none));
+        assert_eq!((c.free.to_string(), c.limit.to_string()), ("0 o".into(), "aucune".into()));
+        // Offline, the last figures disappear.
+        let last = Status {
+            speed_bps: 9,
+            up_bps: Some(9),
+            eta_secs: Some(9),
+            free_bytes: Some(9),
+            queue_count: 9,
+            ..Default::default()
+        };
+        let gone = Snapshot { at: 1, status: Some(last), ..Default::default() };
+        let c = CardView::new(&all[0].0, Some(gone), None);
+        assert!([&c.speed, &c.up, &c.eta, &c.free, &c.queue].into_iter().all(Value::is_none));
+        let t = Totals::new(&all);
+        assert!([&t.down, &t.received, &t.sent].into_iter().all(Value::is_none));
+        assert_eq!((t.up, t.queue, t.ratio), (Some(Value::NONE), 0, None));
+    }
+
+    #[test]
+    fn the_pie_needs_a_total_and_never_lies() {
+        let _fr = crate::i18n::french();
+        const GIB: u64 = 1 << 30;
+        let d = DiskView::new(Some(5 * GIB), None);
+        assert_eq!(
+            (d.free.to_string(), d.alert, d.pie.is_none()),
+            ("5,00 Go".into(), None, true),
+            "without the disk size, neither pie nor alert"
+        );
+        assert!(
+            DiskView::new(None, Some(GIB)).pie.is_none()
+                && DiskView::new(Some(2), Some(1)).pie.is_none()
+                && DiskView::new(Some(0), Some(0)).pie.is_none()
+        );
+
+        let d = DiskView::new(Some(250 * GIB), Some(1000 * GIB));
+        let pie = d.pie.unwrap();
+        assert_eq!(
+            (d.alert, pie.free_percent, pie.used_percent, pie.used.to_string()),
+            (None, 25, 75, "750 Go".into())
+        );
+        assert_eq!(pie.slice, "M16 16V1A15 15 0 0 1 31.000 16.000z", "a quarter, from twelve to three o'clock");
+        // Each percentage on its slice: the free quarter to the upper right, the used rest to the lower left.
+        let spots: Vec<_> = pie.labels.iter().map(|l| (l.on, l.text.as_str(), l.x.as_str(), l.y.as_str())).collect();
+        assert_eq!(spots, [("free", "25\u{202f}%", "22.72", "9.28"), ("used", "75\u{202f}%", "9.28", "22.72")]);
+        // A slice too thin for its label has it outside, clear of the circle; a whole disk free or full has one label.
+        let labels = |free| DiskView::new(Some(free * GIB), Some(100 * GIB)).pie.unwrap().labels;
+        for (free, on) in [(3, ["out", "used"]), (14, ["out", "used"]), (97, ["free", "out"]), (50, ["free", "used"])] {
+            let l = labels(free);
+            assert_eq!(l.iter().map(|l| l.on).collect::<Vec<_>>(), on, "{free}");
+            for out in l.iter().filter(|l| l.on == "out") {
+                let (x, y) = (out.x.parse().unwrap(), out.y.parse().unwrap());
+                assert!(corners(&out.text, x, y).iter().all(|(a, b)| (a - 16.0).hypot(b - 16.0) >= 15.6), "{free}");
+            }
+        }
+        for free in [0, 100] {
+            assert!(matches!(&labels(free)[..], [l] if (l.x.as_str(), l.y.as_str()) == ("16.00", "16.00")), "{free}");
+        }
+        // (free out of 18,000 Go, announced free share, alert); default thresholds: 15 and 5 %.
+        for (free, percent, level) in [
+            (0, 0, "critical"),
+            (1, 1, "critical"),
+            (900, 5, "critical"),
+            (1080, 6, "warning"),
+            (2700, 15, "warning"),
+            (2880, 16, ""),
+            (9000, 50, ""),
+            (17_999, 99, ""),
+            (18_000, 100, ""),
+        ] {
+            let d = DiskView::new(Some(free * GIB), Some(18_000 * GIB));
+            assert_eq!((d.pie.unwrap().free_percent, d.alert.map_or("", |a| a.level)), (percent, level), "{free}");
+        }
+    }
+
+    #[test]
+    fn two_tags_are_written_and_the_others_counted() {
+        for (n, shown, more) in [(0, 0, 0), (1, 1, 0), (2, 2, 0), (5, 2, 3)] {
+            let tags: Vec<String> = (0..n).map(|i| format!("t{i}")).collect();
+            let l = Labels::new("x".into(), &None, &tags);
+            assert_eq!((l.shown.len(), l.more, l.list()), (shown, more, tags.join(", ")));
+        }
+    }
+
+    #[test]
+    fn a_typed_size_is_asked_for_or_questioned() {
+        let _fr = crate::i18n::french();
+        let of = |free, size| {
+            let d = DiskView::typed(free, size);
+            (d.free.to_string(), d.pie.is_some(), d.size_link)
+        };
+        assert_eq!(of(Some(1 << 30), Some(4 << 30)), ("1,00 Go".into(), true, None));
+        assert_eq!(of(Some(1 << 30), None), ("1,00 Go".into(), false, Some("Indiquer la taille du disque".into())));
+        assert_eq!(
+            of(Some(4 << 30), Some(1 << 30)),
+            ("4,00 Go".into(), false, Some("Corriger la taille du disque".into())),
+            "never a wrong pie"
+        );
+        assert_eq!(of(None, Some(1 << 30)).2, None, "without free space, nothing to correct");
+    }
+
+    fn fleet(kind: Kind, enabled: bool, status: Option<Status>) -> (Instance, Snapshot) {
+        let inst = Instance {
+            id: 1,
+            kind,
+            name: "nas".into(),
+            base_url: String::new(),
+            username: None,
+            secret: String::new(),
+            enabled,
+            disk_bytes: None,
+        };
+        (inst, Snapshot { at: 1, online: status.is_some(), last_error: None, status })
+    }
+
+    #[test]
+    fn totals_add_up_only_what_can_be_added() {
+        let _fr = crate::i18n::french();
+        const GIB: u64 = 1 << 30;
+        let sab = Status {
+            speed_bps: 1 << 20,
+            free_bytes: Some(50 * GIB),
+            queue_count: 2,
+            total_down: Some(8 * GIB),
+            ..Default::default()
+        };
+        let qbit = Status {
+            speed_bps: 1 << 20,
+            up_bps: Some(1 << 20),
+            free_bytes: Some(5 * GIB),
+            queue_count: 1,
+            total_down: Some(2 * GIB),
+            total_up: Some(3 * GIB),
+            ..Default::default()
+        };
+        let mut all = vec![
+            fleet(Kind::Sabnzbd, true, Some(sab)),
+            fleet(Kind::Sabnzbd, true, None),
+            fleet(Kind::Sabnzbd, false, None),
+        ];
+        let t = Totals::new(&all);
+        assert_eq!(
+            (t.online, t.enabled, t.up, t.sent, t.ratio),
+            (1, 2, None, Value::NONE, None),
+            "SABnzbd alone: nothing sent"
+        );
+
+        all.push(fleet(Kind::Qbittorrent, true, Some(qbit)));
+        let t = Totals::new(&all);
+        assert_eq!((t.online, t.enabled, t.queue), (2, 3, 3));
+        let shown = [&t.down, &t.received, &t.sent].map(ToString::to_string);
+        assert_eq!(shown, ["2,00 Mo/s", "10,0 Go", "3,00 Go"]);
+        assert_eq!(t.ratio.as_deref(), Some("1,50"), "ratio without SABnzbd's bytes");
+    }
+}
+
+/// Role and instances to tick, when adding an account and in its rights (`access_fields.html`).
+pub struct AccessFields {
+    pub role: Role,
+    /// ID, name, and whether it is assigned.
+    pub instances: Vec<(i64, String, bool)>,
+}
+
+impl AccessFields {
+    pub fn new(access: &Access, all: &[Instance]) -> Self {
+        AccessFields {
+            role: access.role,
+            instances: all.iter().map(|i| (i.id, i.name.clone(), access.instances.contains(&i.id))).collect(),
+        }
+    }
+}
+
+pub struct UserRow {
+    pub id: i64,
+    /// Otherwise OpenID Connect.
+    pub is_local: bool,
+    pub username: String,
+    /// Name given by the provider, if it differs from the identifier.
+    pub name: String,
+    /// SQLite UTC date, "YYYY-MM-DD HH:MM:SS".
+    pub created_at: String,
+    pub is_me: bool,
+    pub fields: AccessFields,
+    /// Group that makes this account a global admin, whatever its role here.
+    pub group: Option<String>,
+}
+
+impl UserRow {
+    /// URL of the actions on this account.
+    pub fn path(&self) -> String {
+        if self.is_local { format!("/users/{}", self.id) } else { format!("/users/sso/{}", self.id) }
+    }
+
+    /// Tells the two kinds of accounts apart, each with its own numbers.
+    pub fn key(&self) -> String {
+        format!("{}-{}", if self.is_local { "local" } else { "sso" }, self.id)
+    }
+
+    /// Numbers of the assigned instances, to tick the boxes.
+    pub fn assigned(&self) -> String {
+        self.fields
+            .instances
+            .iter()
+            .filter(|(_, _, on)| *on)
+            .map(|(id, ..)| id.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// Role in effect.
+    pub fn role(&self) -> Role {
+        if self.group.is_some() { Role::Admin } else { self.fields.role }
+    }
+
+    /// Visible instances, spelled out.
+    pub fn instances(&self) -> String {
+        if self.role() == Role::Admin {
+            return t!("All");
+        }
+        let names: Vec<_> =
+            self.fields.instances.iter().filter(|(_, _, on)| *on).map(|(_, name, _)| name.as_str()).collect();
+        if names.is_empty() { "—".into() } else { names.join(", ") }
+    }
+
+    pub fn created(&self) -> String {
+        let iso = self.created_at.split(' ').next().unwrap_or("");
+        let [y, m, d] = iso.split('-').collect::<Vec<_>>()[..] else { return iso.into() };
+        match lang() {
+            Lang::En => iso.into(),
+            Lang::Fr | Lang::Es | Lang::It => format!("{d}/{m}/{y}"),
+            Lang::De | Lang::Pl | Lang::Uk | Lang::Nb => format!("{d}.{m}.{y}"),
+            Lang::Nl => format!("{d}-{m}-{y}"),
+            Lang::Sv => iso.into(),
+            Lang::Fi => format!("{}.{}.{y}", d.trim_start_matches('0'), m.trim_start_matches('0')),
+            // No leading zero, and in a single block: "5. 12. 2026".
+            Lang::Cs => format!("{}.\u{a0}{}.\u{a0}{y}", d.trim_start_matches('0'), m.trim_start_matches('0')),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "users.html")]
+pub struct UsersPage {
+    pub nav: Nav,
+    pub rows: Vec<UserRow>,
+    /// Blank: Viewer, no instance.
+    pub fields: AccessFields,
+}
+
+/// Fields shared by the instance form and the wizard (`instance_fields.html`).
+pub struct InstanceFields {
+    pub id: Option<i64>,
+    pub kind: String,
+    pub name: String,
+    pub url: String,
+    pub username: String,
+    pub enabled: bool,
+    /// Disk size as typed, and its unit: tera or giga.
+    pub disk: String,
+    pub disk_tera: bool,
+}
+
+impl Default for InstanceFields {
+    fn default() -> Self {
+        InstanceFields {
+            id: None,
+            kind: "sabnzbd".into(),
+            name: String::new(),
+            url: String::new(),
+            username: String::new(),
+            enabled: true,
+            disk: String::new(),
+            disk_tera: true,
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "setup_account.html")]
+pub struct SetupAccountPage {
+    pub look: Look,
+    pub username: String,
+    pub error: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "setup_instance.html")]
+pub struct SetupInstancePage {
+    pub look: Look,
+    pub form: InstanceFields,
+    pub error: Option<String>,
+}
+
+/// Fields of the OpenID Connect form. The secret is not in it: it is never shown again.
+#[derive(Default)]
+pub struct OidcFields {
+    pub enabled: bool,
+    pub issuer: String,
+    pub client_id: String,
+    pub allowed_group: String,
+    pub admin_group: String,
+    pub name: String,
+    pub scopes: String,
+    pub groups_claim: String,
+}
+
+/// Groups claim field of the OpenID Connect form.
+#[derive(Template)]
+#[template(path = "oidc_lists.html")]
+pub struct OidcLists {
+    /// Claims offered by the issuer; `None`: free text.
+    pub claims: Option<Vec<String>>,
+    /// Claim in effect, chosen in the list.
+    pub claim: String,
+    pub claim_text: String,
+    /// The issuer was asked: if a list is missing, say so.
+    pub asked: bool,
+}
+
+#[derive(Template)]
+#[template(path = "settings.html")]
+pub struct SettingsPage {
+    pub nav: Nav,
+    /// Offered frequencies, in seconds.
+    pub refresh: Vec<u64>,
+    /// Thresholds (warning, critical), as typed in case of error.
+    pub disk: (String, String),
+    pub disk_error: Option<String>,
+    pub form: OidcFields,
+    /// Scope and claim fields, also served alone once the issuer has given its lists.
+    pub lists: OidcLists,
+    pub has_secret: bool,
+    pub redirect_uri: String,
+    pub in_env: bool,
+    pub in_db: bool,
+    /// Block that was just saved.
+    pub saved: String,
+    pub error: Option<String>,
+}

@@ -1,0 +1,677 @@
+//! Client for the qBittorrent WebUI API v2 (4.x and 5.x), authenticated with its session cookie.
+use anyhow::{Result, anyhow, bail};
+use reqwest::{StatusCode, header};
+use serde_json::Value;
+use tokio::sync::Mutex;
+
+use crate::i18n::msg;
+
+use super::files::Upload;
+use super::{
+    HTTP_TIMEOUT, HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT,
+    Status,
+};
+
+/// qBittorrent's "infinite" ETA (100 days).
+const ETA_INFINITE: u64 = 8_640_000;
+
+const DOWNLOADING: &[&str] =
+    &["downloading", "forcedDL", "metaDL", "forcedMetaDL", "stalledDL", "queuedDL", "checkingDL"];
+const STOPPED: &[&str] = &["pausedDL", "pausedUP", "stoppedDL", "stoppedUP"];
+
+pub struct QbitClient {
+    http: reqwest::Client,
+    base: String,
+    username: String,
+    password: String,
+    /// Session cookie, as `name=value`.
+    session: Mutex<Option<String>>,
+    major: Mutex<Option<u32>>,
+}
+
+fn u(v: &Value) -> u64 {
+    v.as_u64().or_else(|| v.as_f64().map(|f| f.max(0.0) as u64)).unwrap_or(0)
+}
+
+fn text(v: &Value) -> Option<String> {
+    v.as_str().filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+/// Tags of a torrent: a single string, "a, b, c".
+fn tags(t: &Value) -> Vec<String> {
+    t["tags"].as_str().unwrap_or("").split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+}
+
+fn limit_of(bps: u64) -> Limit {
+    if bps == 0 { Limit::None } else { Limit::Bps(bps) }
+}
+
+/// Hash of a torrent. Never "all", which would target them all, nor "|", which would separate several.
+pub fn is_hash(id: &str) -> bool {
+    matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// `v5.0.4` → 5.
+pub fn parse_major(version: &str) -> Option<u32> {
+    version.trim().trim_start_matches('v').split('.').next()?.parse().ok()
+}
+
+pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
+    let st = body.get("server_state").ok_or_else(|| anyhow!(msg!("qBittorrent response without “server_state”")))?;
+    let by_hash: Vec<(&String, &Value)> = body["torrents"].as_object().map(|m| m.iter().collect()).unwrap_or_default();
+    let torrents: Vec<&Value> = by_hash.iter().map(|(_, t)| *t).collect();
+    let state = |t: &Value| t["state"].as_str().unwrap_or("").to_string();
+
+    // In queue order; without queueing, the most advanced first.
+    let place = |t: &Value| if st["queueing"] == true { Some(u(&t["priority"])).filter(|p| *p > 0) } else { None };
+    let mut incomplete: Vec<(&String, &Value)> =
+        by_hash.into_iter().filter(|(_, t)| u(&t["amount_left"]) > 0).collect();
+    incomplete.sort_by(|(_, a), (_, b)| {
+        let order = |t: &Value| place(t).unwrap_or(u64::MAX);
+        order(a)
+            .cmp(&order(b))
+            .then(b["progress"].as_f64().partial_cmp(&a["progress"].as_f64()).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    let eta = torrents
+        .iter()
+        .filter(|t| DOWNLOADING.contains(&state(t).as_str()))
+        .map(|t| u(&t["eta"]))
+        .filter(|e| *e > 0 && *e < ETA_INFINITE)
+        .max();
+    let paused = !torrents.is_empty() && torrents.iter().all(|t| STOPPED.contains(&state(t).as_str()));
+
+    Ok(Status {
+        speed_bps: u(&st["dl_info_speed"]),
+        up_bps: Some(u(&st["up_info_speed"])),
+        free_bytes: st.get("free_space_on_disk").map(u),
+        disk_bytes: None,
+        eta_secs: if paused { None } else { eta },
+        paused,
+        pause_left: None,
+        limit: limit_of(u(&st["dl_rate_limit"])),
+        up_limit: Some(limit_of(u(&st["up_rate_limit"]))),
+        queue_count: incomplete.len() as u32,
+        total_down: st.get("alltime_dl").map(u),
+        total_up: st.get("alltime_ul").map(u),
+        queue: incomplete
+            .iter()
+            .take(QUEUE_MAX)
+            .map(|(hash, t)| QueueItem {
+                id: if is_hash(hash) { hash.to_string() } else { String::new() },
+                paused: STOPPED.contains(&state(t).as_str()),
+                priority: place(t).map_or(Priority::Off, Priority::Place),
+                name: t["name"].as_str().unwrap_or("?").to_string(),
+                category: text(&t["category"]),
+                tags: tags(t),
+                percent: (t["progress"].as_f64().unwrap_or(0.0) * 100.0).floor() as u8,
+                size_bytes: u(&t["size"]),
+                left_bytes: u(&t["amount_left"]),
+                eta_secs: Some(u(&t["eta"])).filter(|e| *e > 0 && *e < ETA_INFINITE),
+                status: state(t),
+            })
+            .collect(),
+        version: version.trim_start_matches('v').to_string(),
+    })
+}
+
+/// Finished torrents, newest to oldest; search and pagination done here.
+pub fn parse_completed(list: &Value, start: u64, limit: u64, search: Option<&str>) -> HistoryPage {
+    let needle = search.map(str::to_lowercase).filter(|s| !s.is_empty());
+    let mut items: Vec<HistoryItem> = list
+        .as_array()
+        .map(|a| a.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter(|t| needle.as_ref().is_none_or(|n| t["name"].as_str().unwrap_or("").to_lowercase().contains(n)))
+        .map(|t| HistoryItem {
+            id: t["hash"].as_str().filter(|h| is_hash(h)).unwrap_or_default().to_string(),
+            name: t["name"].as_str().unwrap_or("?").to_string(),
+            category: text(&t["category"]),
+            tags: tags(t),
+            size_bytes: u(&t["size"]),
+            completed_at: t["completion_on"].as_i64().unwrap_or(0),
+            status: "Completed".into(),
+            duration_secs: None,
+            postproc_secs: None,
+            fail_message: None,
+        })
+        .collect();
+    items.sort_by_key(|i| std::cmp::Reverse(i.completed_at));
+    let total = items.len() as u64;
+    let items = items.into_iter().skip(start as usize).take(limit as usize).collect();
+    HistoryPage { total, items }
+}
+
+/// Response to an add: "Ok." or "Fails.", both with HTTP 200; a JSON count in upcoming versions.
+fn accepted(answer: &str) -> bool {
+    let counts: Value = serde_json::from_str(answer).unwrap_or_default();
+    answer.trim() == "Ok." || u(&counts["success_count"]) + u(&counts["pending_count"]) > 0
+}
+
+/// `name=value` of the session cookie: `SID`, or `QBT_SID_<port>` since 5.2.
+fn session_cookie(set_cookie: &str) -> Option<String> {
+    let pair = set_cookie.split(';').next()?.trim();
+    let (name, value) = pair.split_once('=')?;
+    let known = name == "SID" || name.starts_with("QBT_SID");
+    (known && !value.is_empty()).then(|| pair.to_string())
+}
+
+impl QbitClient {
+    pub fn new(base: &str, username: &str, password: &str) -> Result<Self> {
+        Ok(QbitClient {
+            http: reqwest::Client::builder().timeout(HTTP_TIMEOUT).build()?,
+            base: base.trim_end_matches('/').to_string(),
+            username: username.to_string(),
+            password: password.to_string(),
+            session: Mutex::new(None),
+            major: Mutex::new(None),
+        })
+    }
+
+    /// Returns the session cookie. 5.2 changed the answers: 204 instead of "Ok.", 401 instead of "Fails.".
+    async fn login(&self) -> Result<String> {
+        let resp = self
+            .http
+            .post(format!("{}/api/v2/auth/login", self.base))
+            .header(header::REFERER, &self.base)
+            .form(&[("username", self.username.as_str()), ("password", self.password.as_str())])
+            .send()
+            .await
+            .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())))?;
+        match resp.status() {
+            StatusCode::UNAUTHORIZED => bail!(msg!("qBittorrent: wrong username or password")),
+            StatusCode::FORBIDDEN => bail!(msg!("qBittorrent has blocked this address after too many failed sign-ins")),
+            s if !s.is_success() => bail!(msg!("qBittorrent answered HTTP {0} at sign-in", s)),
+            _ => {}
+        }
+        let session =
+            resp.headers().get_all(header::SET_COOKIE).iter().filter_map(|v| v.to_str().ok()).find_map(session_cookie);
+        let body = resp.text().await.unwrap_or_default();
+        match session {
+            Some(session) => Ok(session),
+            None if body.trim() == "Fails." => bail!(msg!("qBittorrent: wrong username or password")),
+            None => bail!(msg!("qBittorrent did not return a session cookie")),
+        }
+    }
+
+    /// Authenticated request; reconnects once if the session has expired (403).
+    async fn request(&self, post: bool, path: &str, form: &[(&str, &str)]) -> Result<String> {
+        self.send(path, |http, url| if post { http.post(url).form(form) } else { http.get(url).query(form) }).await
+    }
+
+    async fn send(
+        &self,
+        path: &str,
+        build: impl Fn(&reqwest::Client, String) -> reqwest::RequestBuilder,
+    ) -> Result<String> {
+        for attempt in 0..2 {
+            let session = {
+                let mut guard = self.session.lock().await;
+                if guard.is_none() {
+                    *guard = Some(self.login().await?);
+                }
+                guard.clone().unwrap()
+            };
+            let resp = build(&self.http, format!("{}{path}", self.base))
+                .header(header::COOKIE, session)
+                .header(header::REFERER, &self.base)
+                .send()
+                .await
+                .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())))?;
+            if matches!(resp.status(), StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED) && attempt == 0 {
+                *self.session.lock().await = None;
+                continue;
+            }
+            // Only the priority actions answer this way, when queueing is disabled.
+            if resp.status() == StatusCode::CONFLICT && path.ends_with("Prio") {
+                bail!(msg!("Queueing is off in qBittorrent"));
+            }
+            // Adding: 415 for an unreadable file, and 409 in future versions. An empty answer is not a success.
+            if matches!(resp.status(), StatusCode::CONFLICT | StatusCode::UNSUPPORTED_MEDIA_TYPE)
+                && path.ends_with("/add")
+            {
+                return Ok(String::new());
+            }
+            if !resp.status().is_success() {
+                bail!(msg!("qBittorrent answered HTTP {0} on {1}", resp.status(), path));
+            }
+            return resp.text().await.map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())));
+        }
+        bail!(msg!("qBittorrent refuses the session"))
+    }
+
+    async fn json(&self, path: &str, query: &[(&str, &str)]) -> Result<Value> {
+        let body = self.request(false, path, query).await?;
+        serde_json::from_str(&body)
+            .map_err(|e| anyhow!(msg!("qBittorrent response can't be read on {0}: {1}", path, e)))
+    }
+
+    async fn version(&self) -> Result<(String, u32)> {
+        let v = self.request(false, "/api/v2/app/version", &[]).await?;
+        let major = parse_major(&v).unwrap_or(4);
+        *self.major.lock().await = Some(major);
+        Ok((v.trim().to_string(), major))
+    }
+
+    async fn major(&self) -> Result<u32> {
+        if let Some(m) = *self.major.lock().await {
+            return Ok(m);
+        }
+        Ok(self.version().await?.1)
+    }
+
+    pub async fn status(&self) -> Result<Status> {
+        let (version, _) = self.version().await?;
+        parse_maindata(&self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)
+    }
+
+    pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
+        let list = self.json("/api/v2/torrents/info", &[("filter", "completed")]).await?;
+        Ok(parse_completed(&list, start, limit, search))
+    }
+
+    /// Last completed torrents, sorted by qBittorrent itself: the list stays short however many there are.
+    pub async fn recent(&self, limit: u64) -> Result<Vec<HistoryItem>> {
+        let n = limit.to_string();
+        let list = self
+            .json(
+                "/api/v2/torrents/info",
+                &[("filter", "completed"), ("sort", "completion_on"), ("reverse", "true"), ("limit", &n)],
+            )
+            .await?;
+        Ok(parse_completed(&list, 0, limit, None).items)
+    }
+
+    pub async fn set_limit(&self, bps: Option<u64>) -> Result<()> {
+        self.request(true, "/api/v2/transfer/setDownloadLimit", &[("limit", &bps.unwrap_or(0).to_string())]).await?;
+        Ok(())
+    }
+
+    pub async fn set_upload_limit(&self, bps: Option<u64>) -> Result<()> {
+        self.request(true, "/api/v2/transfer/setUploadLimit", &[("limit", &bps.unwrap_or(0).to_string())]).await?;
+        Ok(())
+    }
+
+    pub async fn pause(&self, minutes: Option<u32>) -> Result<()> {
+        if minutes.is_some() {
+            bail!(msg!("qBittorrent has no timed pause"));
+        }
+        self.set_stopped("all", true).await
+    }
+
+    pub async fn resume(&self) -> Result<()> {
+        self.set_stopped("all", false).await
+    }
+
+    async fn set_stopped(&self, hashes: &str, stopped: bool) -> Result<()> {
+        let path = match (self.major().await? >= 5, stopped) {
+            (true, true) => "/api/v2/torrents/stop",
+            (true, false) => "/api/v2/torrents/start",
+            (false, true) => "/api/v2/torrents/pause",
+            (false, false) => "/api/v2/torrents/resume",
+        };
+        self.request(true, path, &[("hashes", hashes)]).await?;
+        Ok(())
+    }
+
+    pub async fn act_on(&self, id: &str, action: ItemAction) -> Result<()> {
+        if !is_hash(id) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        let path = match action {
+            ItemAction::Pause => return self.set_stopped(id, true).await,
+            ItemAction::Resume => return self.set_stopped(id, false).await,
+            ItemAction::Move(Move::Top) => "/api/v2/torrents/topPrio",
+            ItemAction::Move(Move::Up) => "/api/v2/torrents/increasePrio",
+            ItemAction::Move(Move::Down) => "/api/v2/torrents/decreasePrio",
+            ItemAction::Move(Move::Bottom) => "/api/v2/torrents/bottomPrio",
+            ItemAction::Level(_) => bail!(msg!("Unknown action")),
+        };
+        self.request(true, path, &[("hashes", id)]).await?;
+        Ok(())
+    }
+
+    /// qBittorrent answers "success" even if it does not know the torrent: check first.
+    pub async fn delete(&self, id: &str, with_data: bool) -> Result<()> {
+        if !is_hash(id) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        if !self.has(id).await? {
+            bail!(msg!("This torrent no longer exists in qBittorrent"));
+        }
+        let files = if with_data { "true" } else { "false" };
+        self.request(true, "/api/v2/torrents/delete", &[("hashes", id), ("deleteFiles", files)]).await?;
+        // It also answers before it has acted.
+        for _ in 0..5 {
+            if !self.has(id).await? {
+                return Ok(());
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+        Ok(())
+    }
+
+    async fn has(&self, id: &str) -> Result<bool> {
+        let list = self.json("/api/v2/torrents/info", &[("hashes", id)]).await?;
+        Ok(list
+            .as_array()
+            .is_some_and(|l| l.iter().any(|t| t["hash"].as_str().is_some_and(|h| h.eq_ignore_ascii_case(id)))))
+    }
+
+    pub async fn categories(&self) -> Result<Vec<String>> {
+        let body = self.json("/api/v2/torrents/categories", &[]).await?;
+        Ok(body.as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default())
+    }
+
+    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
+        let mut form = vec![("urls", link)];
+        form.extend(category.map(|c| ("category", c)));
+        if !accepted(&self.request(true, "/api/v2/torrents/add", &form).await?) {
+            bail!(msg!("qBittorrent refused this link: invalid, or torrent already there"));
+        }
+        Ok(())
+    }
+
+    pub async fn add_file(&self, file: &Upload, category: Option<&str>) -> Result<()> {
+        let build = |http: &reqwest::Client, url: String| {
+            let mut form = reqwest::multipart::Form::new().part("torrents", file.part());
+            if let Some(c) = category {
+                form = form.text("category", c.to_string());
+            }
+            http.post(url).timeout(SLOW_TIMEOUT).multipart(form)
+        };
+        if !accepted(&self.send("/api/v2/torrents/add", build).await?) {
+            bail!(msg!("qBittorrent refused this file: invalid, or torrent already there"));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_success_counts_as_added() {
+        for yes in [
+            "Ok.",
+            "Ok.\n",
+            r#"{"success_count":1,"failure_count":0,"pending_count":0}"#,
+            r#"{"success_count":0,"failure_count":0,"pending_count":1}"#,
+        ] {
+            assert!(accepted(yes), "{yes}");
+        }
+        for no in ["Fails.", "", "<html>", r#"{"success_count":0,"failure_count":1,"pending_count":0}"#, "[]"] {
+            assert!(!accepted(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn tags_are_split_and_optional() {
+        for (value, want) in [
+            (serde_json::json!("sonarr, vf,4k , "), vec!["sonarr", "vf", "4k"]),
+            (serde_json::json!(""), vec![]),
+            (Value::Null, vec![]),
+            (serde_json::json!(3), vec![]),
+        ] {
+            let page = parse_completed(&serde_json::json!([{"name": "a", "tags": value}]), 0, 10, None);
+            assert_eq!(page.items[0].tags, want);
+        }
+    }
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use wiremock::matchers::{body_string_contains, header as h, method, path};
+    use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
+
+    fn maindata() -> Value {
+        serde_json::from_str(include_str!("../../tests/fixtures/qbit_maindata.json")).unwrap()
+    }
+
+    fn ok() -> ResponseTemplate {
+        ResponseTemplate::new(200).set_body_string("")
+    }
+
+    async fn server(version: &str) -> MockServer {
+        let srv = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/api/v2/auth/login"))
+            .and(body_string_contains("password=pw"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("set-cookie", "SID=abc; HttpOnly; path=/")
+                    .set_body_string("Ok."),
+            )
+            .mount(&srv)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/v2/auth/login"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("Fails."))
+            .mount(&srv)
+            .await;
+        Mock::given(path("/api/v2/app/version"))
+            .and(h("cookie", "SID=abc"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(version))
+            .mount(&srv)
+            .await;
+        srv
+    }
+
+    #[test]
+    fn parse_maindata_fixture() {
+        let s = parse_maindata(&maindata(), "v5.0.4").unwrap();
+        assert_eq!((s.speed_bps, s.up_bps), (5_242_880, Some(1_048_576)));
+        assert_eq!(s.free_bytes, Some(2_000_000_000_000));
+        assert_eq!(s.limit, Limit::Bps(10_485_760));
+        assert_eq!(s.up_limit, Some(Limit::None));
+        assert_eq!(s.eta_secs, Some(1200), "max of the finite ETAs of downloading torrents");
+        assert_eq!((s.queue_count, s.queue.iter().map(|q| q.left_bytes).sum::<u64>()), (2, 1_876_000_000));
+        assert_eq!(s.queue[0].percent, 75);
+        assert!(!s.paused);
+        assert_eq!(s.version, "5.0.4");
+    }
+
+    #[test]
+    fn the_queue_follows_the_order_of_qbittorrent() {
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        let order = |v: &Value| -> Vec<_> {
+            parse_maindata(v, "v5").unwrap().queue.into_iter().map(|q| (q.id, q.priority)).collect()
+        };
+        let mut v = maindata();
+        assert_eq!(order(&v), [(a.clone(), Priority::Place(1)), (b.clone(), Priority::Place(2))]);
+        (v["torrents"][&a]["priority"], v["torrents"][&b]["priority"]) = (2.into(), 1.into());
+        assert_eq!(order(&v), [(b.clone(), Priority::Place(1)), (a.clone(), Priority::Place(2))]);
+        v["server_state"]["queueing"] = false.into();
+        assert_eq!(order(&v), [(a, Priority::Off), (b, Priority::Off)], "without queueing: the most advanced first");
+    }
+
+    #[tokio::test]
+    async fn items_are_paused_resumed_and_moved_one_by_one() {
+        let _fr = crate::i18n::french();
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        for (version, stop, start) in [("v5.0.4", "stop", "start"), ("v4.6.7", "pause", "resume")] {
+            let srv = server(version).await;
+            let expect = async |route: &str, answer: ResponseTemplate| {
+                let m = Mock::given(method("POST"))
+                    .and(path(format!("/api/v2/torrents/{route}")))
+                    .and(body_string_contains(format!("hashes={hash}")));
+                m.respond_with(answer).expect(1).mount(&srv).await;
+            };
+            for route in [stop, start, "topPrio", "increasePrio", "decreasePrio"] {
+                expect(route, ok()).await;
+            }
+            expect("bottomPrio", ResponseTemplate::new(409).set_body_string("Torrent queueing must be enabled")).await;
+            let c = QbitClient::new(&srv.uri(), "admin", "pw").unwrap();
+            for name in ["pause", "resume", "top", "up", "down"] {
+                c.act_on(hash, ItemAction::parse(name).unwrap()).await.unwrap();
+            }
+            let off = c.act_on(hash, ItemAction::Move(Move::Bottom)).await.unwrap_err().to_string();
+            assert_eq!(off, "File d'attente désactivée dans qBittorrent");
+            // Nothing is sent for "all" or several hashes, nor for a SABnzbd priority.
+            let before = srv.received_requests().await.unwrap().len();
+            for (id, action) in [("all", "pause"), (&format!("{hash}|{hash}"), "pause"), ("", "top"), (hash, "high")] {
+                assert!(c.act_on(id, ItemAction::parse(action).unwrap()).await.is_err(), "{id} {action}");
+            }
+            assert_eq!(srv.received_requests().await.unwrap().len(), before);
+        }
+    }
+
+    #[test]
+    fn all_stopped_is_paused() {
+        let mut v = maindata();
+        for t in v["torrents"].as_object_mut().unwrap().values_mut() {
+            t["state"] = Value::String("stoppedDL".into());
+        }
+        let s = parse_maindata(&v, "v5.0.4").unwrap();
+        assert!(s.paused);
+        assert_eq!(s.eta_secs, None);
+    }
+
+    #[test]
+    fn completed_history_is_searched_and_paged() {
+        let list = serde_json::json!([
+            {"name": "Old.Linux.iso", "size": 10, "completion_on": 100, "category": "software"},
+            {"name": "New.Linux.iso", "size": 20, "completion_on": 300, "category": ""},
+            {"name": "Album", "size": 30, "completion_on": 200}
+        ]);
+        let p = parse_completed(&list, 0, 50, Some("linux"));
+        assert_eq!(p.total, 2);
+        assert_eq!(p.items[0].name, "New.Linux.iso");
+        assert_eq!(p.items[0].category, None);
+        assert_eq!(parse_completed(&list, 1, 1, None).items[0].name, "Album");
+    }
+
+    #[test]
+    fn versions() {
+        assert_eq!(parse_major("v5.0.4"), Some(5));
+        assert_eq!(parse_major("v4.6.7\n"), Some(4));
+    }
+
+    #[tokio::test]
+    async fn status_logs_in_with_cookie() {
+        let srv = server("v5.0.4").await;
+        Mock::given(path("/api/v2/sync/maindata"))
+            .and(h("cookie", "SID=abc"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(maindata()))
+            .mount(&srv)
+            .await;
+        let s = QbitClient::new(&srv.uri(), "admin", "pw").unwrap().status().await.unwrap();
+        assert_eq!(s.queue_count, 2);
+    }
+
+    #[tokio::test]
+    async fn the_session_cookie_of_5_2_keeps_its_name() {
+        let _fr = crate::i18n::french();
+        assert_eq!(session_cookie("SID=abc; HttpOnly; path=/").as_deref(), Some("SID=abc"));
+        assert_eq!(session_cookie("QBT_SID_8080=a=b; HttpOnly").as_deref(), Some("QBT_SID_8080=a=b"));
+        assert_eq!(session_cookie("SID=; path=/"), None);
+        assert_eq!(session_cookie("theme=dark; path=/"), None);
+
+        let srv = MockServer::start().await;
+        let login = || Mock::given(method("POST")).and(path("/api/v2/auth/login"));
+        login()
+            .and(body_string_contains("password=pw"))
+            .respond_with(
+                ResponseTemplate::new(204)
+                    .append_header("set-cookie", "theme=dark; path=/")
+                    .append_header("set-cookie", "QBT_SID_8080=abc; HttpOnly; SameSite=Lax; path=/"),
+            )
+            .expect(1)
+            .mount(&srv)
+            .await;
+        login().respond_with(ResponseTemplate::new(401).set_body_string("Unauthorized")).mount(&srv).await;
+        Mock::given(path("/api/v2/app/version"))
+            .and(h("cookie", "QBT_SID_8080=abc"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("v5.3.1"))
+            .mount(&srv)
+            .await;
+        Mock::given(path("/api/v2/sync/maindata"))
+            .and(h("cookie", "QBT_SID_8080=abc"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(maindata()))
+            .mount(&srv)
+            .await;
+        let c = QbitClient::new(&srv.uri(), "admin", "pw").unwrap();
+        assert_eq!(c.status().await.unwrap().queue_count, 2);
+        c.status().await.unwrap();
+        let err = QbitClient::new(&srv.uri(), "admin", "nope").unwrap().status().await.unwrap_err().to_string();
+        assert!(err.contains("mot de passe incorrect"), "{err}");
+    }
+
+    /// Against a real qBittorrent: `QBIT_TRIAL_URL` and `QBIT_TRIAL_PASSWORD`, then `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore = "needs a throwaway qBittorrent"]
+    async fn a_real_qbittorrent_signs_in_and_answers() {
+        let var = |name| std::env::var(name).expect(name);
+        let c = QbitClient::new(&var("QBIT_TRIAL_URL"), "admin", &var("QBIT_TRIAL_PASSWORD")).unwrap();
+        for _ in 0..3 {
+            let s = c.status().await.unwrap();
+            assert!(!s.version.is_empty());
+        }
+        let wrong = QbitClient::new(&var("QBIT_TRIAL_URL"), "admin", "nope").unwrap().status().await.unwrap_err();
+        assert!(wrong.to_string().contains("wrong username or password"), "{wrong}");
+    }
+
+    #[tokio::test]
+    async fn wrong_password_is_clear_error() {
+        let _fr = crate::i18n::french();
+        let srv = server("v5.0.4").await;
+        let err = QbitClient::new(&srv.uri(), "admin", "nope").unwrap().status().await.unwrap_err().to_string();
+        assert!(err.contains("mot de passe incorrect"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn pause_uses_stop_on_v5_and_pause_on_v4() {
+        for (version, route) in [("v5.0.4", "/api/v2/torrents/stop"), ("v4.6.7", "/api/v2/torrents/pause")] {
+            let srv = server(version).await;
+            Mock::given(method("POST"))
+                .and(path(route))
+                .and(body_string_contains("hashes=all"))
+                .respond_with(ok())
+                .expect(1)
+                .mount(&srv)
+                .await;
+            QbitClient::new(&srv.uri(), "admin", "pw").unwrap().pause(None).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn limits_are_sent_in_bytes() {
+        let srv = server("v5.0.4").await;
+        Mock::given(path("/api/v2/transfer/setDownloadLimit"))
+            .and(body_string_contains("limit=5242880"))
+            .respond_with(ok())
+            .expect(1)
+            .mount(&srv)
+            .await;
+        Mock::given(path("/api/v2/transfer/setUploadLimit"))
+            .and(body_string_contains("limit=0"))
+            .respond_with(ok())
+            .expect(1)
+            .mount(&srv)
+            .await;
+        let c = QbitClient::new(&srv.uri(), "admin", "pw").unwrap();
+        c.set_limit(Some(5_242_880)).await.unwrap();
+        c.set_upload_limit(None).await.unwrap();
+        assert!(c.pause(Some(30)).await.is_err());
+    }
+
+    /// Answers 403 on the first call (expired session), then 200.
+    struct ExpireOnce(Arc<AtomicUsize>);
+    impl Respond for ExpireOnce {
+        fn respond(&self, _: &Request) -> ResponseTemplate {
+            if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+                ResponseTemplate::new(403)
+            } else {
+                ResponseTemplate::new(200).set_body_string("")
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn expired_session_logs_in_again() {
+        let srv = server("v5.0.4").await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        Mock::given(path("/api/v2/torrents/start")).respond_with(ExpireOnce(calls.clone())).mount(&srv).await;
+        QbitClient::new(&srv.uri(), "admin", "pw").unwrap().resume().await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+}

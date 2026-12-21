@@ -1,0 +1,27 @@
+{
+  "history": {
+    "noofslots": 123,
+    "slots": [
+      {
+        "name": "Some.Album.2026.FLAC",
+        "category": "music",
+        "bytes": 734003200,
+        "completed": 1766170000,
+        "status": "Completed",
+        "download_time": 312,
+        "postproc_time": 41,
+        "fail_message": ""
+      },
+      {
+        "name": "Broken.Release.2026",
+        "category": "*",
+        "bytes": 1048576,
+        "completed": 1766160000,
+        "status": "Failed",
+        "download_time": 12,
+        "postproc_time": 2,
+        "fail_message": "Repair failed, not enough repair blocks"
+      }
+    ]
+  }
+}

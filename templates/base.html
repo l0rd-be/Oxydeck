@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ crate::i18n::lang().code() }}" data-units="{{ crate::units::current().symbols().join(" ") }}" data-base="{{ crate::units::current().base() }}" data-refresh="{{ crate::options::current().refresh.as_secs() }}" data-text-expand="{{ t!("Expand menu") }}" data-text-collapse="{{ t!("Collapse menu") }}" data-text-open="{{ t!("Open menu") }}" data-text-close="{{ t!("Close menu") }}" data-text-shade="{{ t!("saturation {0}%, brightness {1}%") }}" data-text-down="{{ t!("Oxydeck can't be reached") }}" data-text-failed="{{ t!("Internal error") }}" data-text-unsupported="{{ t!("This browser can't show notifications here") }}" data-text-blocked="{{ t!("Notifications are blocked for this site") }}" {{ nav.look.attrs()|safe }}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="{{ nav.look.scheme() }}">
+  <title>{% block title %}{{ crate::APP_NAME }}{% endblock %}</title>
+  <link rel="icon" href="/assets/favicon.svg?v={{ crate::web::asset_v() }}" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/vendor/uPlot.min.css">
+  {% include "font.html" %}
+  <link rel="stylesheet" href="/assets/app.css?v={{ crate::web::asset_v() }}">
+  <script src="/assets/nav.js?v={{ crate::web::asset_v() }}"></script>
+  <script src="/assets/vendor/htmx.min.js" defer></script>
+  <script src="/assets/vendor/uPlot.iife.min.js" defer></script>
+  <script src="/assets/format.js?v={{ crate::web::asset_v() }}" defer></script>
+  <script src="/assets/forms.js?v={{ crate::web::asset_v() }}" defer></script>
+  <script src="/assets/dialogs.js?v={{ crate::web::asset_v() }}" defer></script>
+  <script src="/assets/charts.js?v={{ crate::web::asset_v() }}" defer></script>
+  <script src="/assets/notify.js?v={{ crate::web::asset_v() }}" defer></script>
+</head>
+<body class="app">
+  <header class="topbar">
+    {# Small screens: opens the side menu over the page. A dot says an update is out (its note is in the menu). #}
+    <button class="burger" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">{{ crate::web::icon("menu") }}{% if nav.update.is_some() %}<span class="update-dot"><span class="visually-hidden">, {{ t!("Update available") }}</span></span>{% endif %}</button>
+    <a class="brand" href="/" aria-label="{{ t!("{0}, home", crate::APP_NAME) }}"><svg class="brand-mark" aria-hidden="true"><use href="/assets/logo.svg?v={{ crate::web::asset_v() }}#mark"/></svg><span>{{ crate::APP_NAME }}</span></a>
+    <button class="icon-btn theme-btn" type="button" data-theme-toggle>
+      <span class="to-light" role="img" aria-label="{{ t!("Switch to light theme") }}" title="{{ t!("Switch to light theme") }}">{{ crate::web::icon("sun") }}</span>
+      <span class="to-dark" role="img" aria-label="{{ t!("Switch to dark theme") }}" title="{{ t!("Switch to dark theme") }}">{{ crate::web::icon("moon") }}</span>
+    </button>
+    {% let account = nav.me.label() %}
+    <button class="icon-btn" type="button" popovertarget="account-menu" title="{{ account }}">{{ crate::web::icon("user") }}<span class="visually-hidden">{{ account }}</span></button>
+  </header>
+  <div class="account-menu" id="account-menu" popover>
+    {% if !nav.me.is_open() %}
+    <div class="account-who">
+      <p>{{ nav.me.name }}{% if nav.me.name != nav.me.login %}<span>{{ nav.me.login }}</span>{% endif %}</p>
+      {% if nav.me.is_sso() %}<span class="badge">OpenID Connect</span>{% endif %}
+    </div>
+    {% endif %}
+    {# Instant preview in nav.js; saved when a suggested color is picked, or when the panel closes. #}
+    <div class="account-colour" data-colours>
+      <button class="account-item" type="button" popovertarget="colour-panel"><span class="swatch" style="--pick: {{ nav.look.accent.pick }}"></span>{{ t!("Main colour") }}</button>
+      <div class="colour-panel" id="colour-panel" popover role="dialog" aria-label="{{ t!("Main colour") }}">
+        <form hx-post="/account/look" hx-trigger="change" hx-target="#messages">
+          <fieldset class="swatches">
+            <legend class="visually-hidden">{{ t!("Suggested colours") }}</legend>
+            {% for (value, pick, label) in crate::web::account::accents() %}
+            <label title="{{ label }}"><input type="radio" name="accent" value="{{ value }}" data-pick="{{ pick }}" aria-label="{{ label }}" {% if value == nav.look.accent.name %}checked{% endif %}><span class="swatch" style="--pick: {{ pick }}"></span></label>
+            {% endfor %}
+          </fieldset>
+        </form>
+        <div class="shade"><span role="slider" tabindex="0" aria-label="{{ t!("Saturation and brightness") }}" aria-valuemin="0" aria-valuemax="100"></span></div>
+        <input class="hue" type="range" min="0" max="359" aria-label="{{ t!("Hue") }}">
+        <label class="hex">{{ t!("Colour code") }} <input value="{{ nav.look.accent.pick }}" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      </div>
+    </div>
+    <a class="account-item" href="/account" {% if nav.active == "account" %}aria-current="page"{% endif %}>{{ crate::web::icon("user-cog") }}{{ t!("My preferences") }}</a>
+    {% if !nav.me.is_open() %}
+    <form class="apart" method="post" action="/logout"><button class="account-item">{{ crate::web::icon("logout") }}{{ t!("Log out") }}</button></form>
+    {% endif %}
+  </div>
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head">
+      <a class="brand" href="/" aria-label="{{ t!("{0}, home", crate::APP_NAME) }}"><svg class="brand-mark" aria-hidden="true"><use href="/assets/logo.svg?v={{ crate::web::asset_v() }}#mark"/></svg><span>{{ crate::APP_NAME }}</span></a>
+      <button class="burger" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="true">{{ crate::web::icon_as("layout-sidebar-left-collapse", "when-open") }}{{ crate::web::icon_as("layout-sidebar-left-expand", "when-collapsed") }}</button>
+    </div>
+    <div class="side-scroll">
+    <nav class="side-nav" aria-label="{{ t!("Main navigation") }}">
+      <a href="/" {% if nav.active == "dashboard" %}aria-current="page"{% endif %}>{{ crate::web::icon("home") }}<span class="label">{{ t!("Dashboard") }}</span></a>
+      <a href="/history" {% if nav.active == "history" %}aria-current="page"{% endif %}>{{ crate::web::icon("history") }}<span class="label">{{ t!("History") }}</span></a>
+      {% if nav.me.can(Action::ManageInstances) %}<a href="/instances" {% if nav.active == "instances" %}aria-current="page"{% endif %}>{{ crate::web::icon("server") }}<span class="label">{{ t!("Instances") }}</span></a>{% endif %}
+      {% if nav.me.can(Action::ManageUsers) %}<a href="/users" {% if nav.active == "users" %}aria-current="page"{% endif %}>{{ crate::web::icon("users") }}<span class="label">{{ t!("Users") }}</span></a>{% endif %}
+      {% if nav.me.can(Action::ManageSettings) %}<a href="/settings" {% if nav.active == "settings" %}aria-current="page"{% endif %}>{{ crate::web::icon("settings") }}<span class="label">{{ t!("Settings") }}</span></a>{% endif %}
+    </nav>
+    {% if !nav.instances.is_empty() %}
+    <nav class="side-nav side-instances" id="side-instances" aria-labelledby="side-instances-title">
+      <h2 id="side-instances-title">{{ t!("Instances") }}</h2>
+      {% for i in nav.instances %}
+      <a href="/instances/{{ i.id }}" data-state="{{ i.state }}" title="{{ i.state_label }}" {% if i.id == nav.instance %}aria-current="page"{% endif %}>{{ crate::web::icon("server-2") }}<span class="label">{{ i.name }}<span class="visually-hidden"> ({{ i.state_label }})</span></span></a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    </div>
+    {% let place = "side" %}{% include "about.html" %}
+  </aside>
+  <div class="scrim"></div>
+  <div id="messages" aria-live="polite"></div>
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

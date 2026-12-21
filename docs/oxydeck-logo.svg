@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Oxydeck logo for the README: the same drawing as assets/logo.svg, in the default accent colour, readable on light and dark pages. -->
+  <g fill="none" stroke="#b7410e" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+    <mask id="oxy-front" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="304" cy="272" r="48" fill="#000" stroke="#000"/>
+    </mask>
+    <circle cx="80" cy="80" r="32"/>
+    <path d="M192 192 128 128M128 160V128h32"/>
+    <path d="M165.4 224A160 160 0 1 0 224 165.4"/>
+    <g mask="url(#oxy-front)">
+      <circle cx="256" cy="320" r="48"/>
+      <circle cx="352" cy="320" r="48"/>
+    </g>
+    <circle cx="304" cy="272" r="48"/>
+  </g>
+</svg>

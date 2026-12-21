@@ -1,0 +1,26 @@
+name: Idea
+description: Suggest something new or better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a look at the [ideas already noted](https://github.com/l0rd-be/Oxydeck/blob/main/docs/ideas.md) first.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need it for?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I can work on it

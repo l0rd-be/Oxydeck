@@ -1,0 +1,47 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove API keys, passwords, download links and private addresses from everything you paste.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce it
+      placeholder: |
+        1. Open …
+        2. Click on …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Oxydeck version
+      description: Shown at the bottom of the menu
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options: [Container image, Helm chart, Binary, Built from source]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Download client and its version
+      placeholder: qBittorrent 5.3.1
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text

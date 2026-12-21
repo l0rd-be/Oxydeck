@@ -1,0 +1,23 @@
+{# New version, rights and language, at the bottom of the side menu. The sign-out button is here too (`place` = side). #}
+{% if let Some(u) = nav.update %}
+<div class="update-note">
+  <a href="{{ u.url }}" target="_blank" rel="noopener noreferrer">{{ crate::web::icon("circle-arrow-up") }}<span class="label"><b>{{ t!("Update available") }}</b> <span>{{ u.label }}</span> <u>{{ t!("Release notes") }}</u></span></a>
+  <button class="icon-btn" name="hide" value="{{ u.version }}" hx-post="/account/update" hx-target="closest .update-note" hx-swap="delete" aria-label="{{ t!("Hide") }}" title="{{ t!("Hide") }}">{{ crate::web::icon("x") }}</button>
+</div>
+{% endif %}
+<div class="side-foot">
+  <p class="side-version">{{ t!("Version {0}", crate::VERSION) }}</p>
+  <p>© 2026 L0rd.be</p>
+  <p lang="en">Made with <svg class="i heart" role="img" aria-label="love"><use href="/assets/icons.svg?v={{ crate::web::asset_v() }}#heart"/></svg></p>
+  <div class="side-icons">
+    <button class="icon-btn" type="button" popovertarget="lang-{{ place }}" aria-label="{{ t!("Language") }}" title="{{ t!("Language") }}">{{ crate::web::icon("world") }}</button>
+    <form class="rank-menu lang-menu" id="lang-{{ place }}" popover method="post" action="/account/lang" aria-label="{{ t!("Language") }}">
+      <button class="account-item" name="lang" value="auto" {% if crate::i18n::choice() == "auto" %}aria-current="true"{% endif %}>{{ t!("Automatic") }}{% if crate::i18n::choice() == "auto" %}{{ crate::web::icon_as("check", "tick") }}{% endif %}</button>
+      {% for (_, code, name) in crate::i18n::Lang::ALL %}
+      <button class="account-item" name="lang" value="{{ code }}" lang="{{ code }}" {% if crate::i18n::choice() == *code %}aria-current="true"{% endif %}>{{ name }}{% if crate::i18n::choice() == *code %}{{ crate::web::icon_as("check", "tick") }}{% endif %}</button>
+      {% endfor %}
+    </form>
+    {% if !nav.repository.is_empty() %}<a class="icon-btn" href="{{ nav.repository }}" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">{{ crate::web::icon("brand-github") }}</a>{% endif %}
+    {% if place == "side" && !nav.me.is_open() %}<form method="post" action="/logout"><button class="icon-btn" aria-label="{{ t!("Log out") }}" title="{{ t!("Log out") }}">{{ crate::web::icon("logout") }}</button></form>{% endif %}
+  </div>
+</div>

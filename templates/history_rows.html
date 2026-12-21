@@ -1,0 +1,39 @@
+{% for err in errors %}<p class="alert">{{ err }}</p>{% endfor %}
+{% if rows.is_empty() && errors.is_empty() %}
+<p class="muted empty-inline">{% if q.is_empty() %}{{ t!("No finished download") }}{% else %}{{ t!("Nothing matches “{0}”", self.q) }}{% endif %}</p>
+{% endif %}
+{% if !rows.is_empty() %}
+<table class="table stack">
+  <thead><tr><th>{{ t!("Name") }}</th><th>{{ t!("Instance") }}</th><th class="chips">{{ t!("Category") }}</th><th class="num wide">{{ t!("Size") }}</th><th class="num wide">{{ t!("Duration") }}</th><th>{{ t!("Finished") }}</th><th class="chips">{{ t!("Status") }}</th>{% if crate::web::views::any_action(rows) %}<th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}</tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="name" title="{{ r.name }}">{{ r.name }}{% if !r.fail.is_empty() %}<span class="sub bad">{{ r.fail }}</span>{% endif %}</td>
+      <td><a class="name" href="/instances/{{ r.instance_id }}">{{ r.instance }}</a><span class="sub">{{ r.kind }}</span></td>
+      <td class="chips labels">{% let l = &r.labels %}{% include "labels.html" %}</td>
+      <td class="num wide">{{ r.size }}</td>
+      <td class="num wide" title="{{ r.postproc }}">{{ r.duration }}</td>
+      <td><time data-ts="{{ r.completed_ms }}"></time></td>
+      <td class="chips"><span class="badge {{ r.status_class }}">{{ r.status }}</span></td>
+      {% if crate::web::views::any_action(rows) %}
+      <td class="act">
+        {% if r.action == Some("delete") %}
+        <button type="button" class="icon-btn" id="del-{{ r.instance_id }}-{{ r.id }}" data-delete="{{ r.id }}" data-url="/instances/{{ r.instance_id }}/downloads/delete" data-name="{{ r.name }}" data-instance="{{ r.instance }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", r.name) }}">{{ crate::web::icon("trash") }}</button>
+        {% else if r.action == Some("retry") %}
+        <button type="button" class="icon-btn" id="retry-{{ r.instance_id }}-{{ r.id }}" data-retry="{{ r.id }}" data-url="/instances/{{ r.instance_id }}/retry" title="{{ t!("Retry") }}" aria-label="{{ t!("Retry {0}", r.name) }}">{{ crate::web::icon("refresh") }}</button>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<nav class="pager" aria-label="{{ t!("Pages") }}">
+  <span class="muted">{{ tn!(self.total, "{0} download|{0} downloads", self.total) }}</span>
+  <span>
+    {% if pages > 1 %}<span class="muted">{{ t!("Page {0} of {1}", self.page, self.pages) }}</span>{% endif %}
+    {% if page > 1 %}<a class="btn ghost small" hx-get="/history?instance={{ selected }}&q={{ q|urlencode }}&per={{ per }}&page={{ page - 1 }}" hx-target="#history" hx-push-url="true" href="/history?instance={{ selected }}&q={{ q|urlencode }}&per={{ per }}&page={{ page - 1 }}">{{ t!("Previous") }}</a>{% endif %}
+    {% if page < pages %}<a class="btn ghost small" hx-get="/history?instance={{ selected }}&q={{ q|urlencode }}&per={{ per }}&page={{ page + 1 }}" hx-target="#history" hx-push-url="true" href="/history?instance={{ selected }}&q={{ q|urlencode }}&per={{ per }}&page={{ page + 1 }}">{{ t!("Next") }}</a>{% endif %}
+  </span>
+</nav>
+{% endif %}

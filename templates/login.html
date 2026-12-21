@@ -1,0 +1,19 @@
+{% extends "bare.html" %}
+{% block content %}
+  <main class="login">
+    <svg class="login-logo" aria-hidden="true"><use href="/assets/logo.svg?v={{ crate::web::asset_v() }}#mark"/></svg>
+    <h1>{{ crate::APP_NAME }}</h1>
+    {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+    <form method="post" action="/login" class="form">
+      <label>{{ t!("User") }} <input name="username" value="{{ username }}" autocomplete="username" required></label>
+      <label>{{ t!("Password") }} <input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input type="checkbox" name="remember" {% if remember %}checked{% endif %}> {{ t!("Remember me") }}</label>
+      <button class="btn primary">{{ t!("Sign in") }}</button>
+    </form>
+    {% if let Some(name) = sso %}
+    <p class="or"><span>{{ t!("or continue with") }}</span></p>
+    <a class="btn sso" href="/auth/login">{{ crate::web::icon("fingerprint") }}{{ name }}</a>
+    {% endif %}
+    {% if let Some(err) = sso_error %}<p class="sso-error" role="alert">{{ err }}</p>{% endif %}
+  </main>
+{% endblock %}

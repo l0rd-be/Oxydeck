@@ -1,0 +1,23 @@
+{% extends "bare.html" %}
+{% block title %}{{ t!("First instance") }}{% endblock %}
+{% block scripts %}
+  <script src="/assets/vendor/htmx.min.js" defer></script>
+  <script src="/assets/forms.js?v={{ crate::web::asset_v() }}" defer></script>
+{% endblock %}
+{% block content %}
+  <main class="login setup">
+    <p class="step">{{ t!("Step {0} of {1}", 2, 2) }}</p>
+    <h2>{{ t!("Add a first instance") }}</h2>
+    {% if let Some(err) = error %}<p class="alert">{{ err }}</p>{% endif %}
+    <form method="post" action="/setup/instance" class="form" id="instance-form" data-kind="{{ form.kind }}">
+    {% include "instance_fields.html" %}
+      <input type="hidden" name="enabled" value="on">
+      <div class="form-actions">
+        <button class="btn primary">{{ t!("Add and finish") }}</button>
+        <button class="btn ghost" type="button" hx-post="/instances/test" hx-include="#instance-form" hx-target="#test-result">{{ crate::web::icon("plug") }}{{ t!("Test") }}</button>
+        <a class="btn ghost" href="/">{{ t!("Skip") }}</a>
+      </div>
+      <div id="test-result" aria-live="polite"></div>
+    </form>
+  </main>
+{% endblock %}

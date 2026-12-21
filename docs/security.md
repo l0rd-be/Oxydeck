@@ -1,0 +1,30 @@
+# Security
+
+- API keys and instance passwords are encrypted in the database, and never sent back to the browser
+- A saved key or password only goes to the address and software it was saved for: changing either asks for it again
+- An added link often holds a personal key. Oxydeck hands it over without opening it, and writes it neither to the
+  database, nor to the logs, nor to an error message
+- Every change must come from Oxydeck's own address (`Origin` header)
+- A session lasts 12 hours, or 30 days with "Remember me", which is ticked by default. An OpenID Connect session always
+  lasts 12 hours
+- Signing out removes the cookie from the browser. Sessions are not kept on the server, so a copy of the cookie taken
+  before stays valid until it expires. Changing `OXYDECK_SECRET_KEY` ends every session, and makes the saved API keys and
+  passwords unreadable
+- Passwords have 10 characters at least and are stored as Argon2 hashes. A wrong one is answered after a second, and only
+  three are checked at once: this slows guessing down, but locks nobody out. For more, limit `/login` on the proxy
+- Until the first account exists, whoever opens Oxydeck first becomes its global admin. Create it before making the
+  address public, or set it through the environment
+- Pages run only Oxydeck's own scripts, and can't be shown inside another site (`Content-Security-Policy`). Inline styles
+  are allowed, for the main colour
+- The signature of the OpenID Connect ID token is not checked: Oxydeck gets the token straight from the provider, never
+  through the browser, and the specification then accepts the TLS connection in its place. That is why the issuer must
+  be an `https://` address, except on the same machine. Issuer, audience, expiry and nonce are checked
+- Errors of the database or the system go to the log, never to the page
+
+Serve Oxydeck over `https://`, behind a reverse proxy that handles TLS; browser notifications need it too, away from
+`localhost`. The proxy must pass the `Origin` header on unchanged, and `OXYDECK_PUBLIC_URL` must be the address typed in
+the browser, otherwise every change is refused. `Strict-Transport-Security` is left to the proxy.
+
+Never expose an Oxydeck started with `OXYDECK_AUTH=none`.
+
+To report a vulnerability, see [SECURITY.md](../SECURITY.md).

@@ -1,0 +1,15 @@
+Oxydeck {{ .Chart.AppVersion }} is deployed as {{ include "oxydeck.fullname" . }} in {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+Open {{ .Values.oxydeck.publicUrl }}
+{{- else }}
+Try it:  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "oxydeck.fullname" . }} 8080:{{ .Values.service.port }}
+then open http://localhost:8080 (publicUrl must be http://localhost:8080 for the sign-in to work this way).
+{{- end }}
+
+{{- if not .Values.oxydeck.adminUser }}
+
+No admin set by the environment: the first visitor creates the admin account. Do it before exposing the app.
+{{- end }}
+
+Back up the PVC and the secret key together: without the key, the stored instance credentials are unreadable.

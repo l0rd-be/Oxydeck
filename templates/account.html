@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ t!("My preferences") }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ t!("My preferences") }}</h1></div>
+
+<section class="panel form-panel">
+  <h2 id="theme-title">{{ crate::web::icon("palette") }}{{ t!("Theme") }}</h2>
+  <form class="choices" role="radiogroup" aria-labelledby="theme-title" hx-post="/account/look" hx-trigger="change" hx-target="#messages">
+    {% for (value, label) in crate::web::account::themes() %}
+    <label class="choice"><input type="radio" name="theme" data-change="theme" value="{{ value }}" {% if value == nav.look.theme %}checked{% endif %}>{{ label }}</label>
+    {% endfor %}
+  </form>
+</section>
+
+<section class="panel form-panel">
+  <h2>{{ crate::web::icon("bell") }}{{ t!("Notifications") }}</h2>
+  {# Off until switched on: the browser asks for permission only then. State kept by the browser (notify.js). #}
+  <div class="form">
+    <label class="check"><input type="checkbox" role="switch" id="notify"> {{ t!("Browser notifications") }}</label>
+    <p class="note" id="notify-note" role="status" hidden></p>
+  </div>
+</section>
+
+<section class="panel form-panel">
+  <h2 id="units-title">{{ crate::web::icon("ruler") }}{{ t!("Units") }}</h2>
+  <form method="post" action="/account/units">
+    <fieldset class="choices" aria-labelledby="units-title">
+      {% for u in crate::units::Units::ALL %}
+      <button class="choice" name="units" value="{{ u.code() }}" aria-pressed="{{ u == crate::units::current() }}">{{ u.label() }}</button>
+      {% endfor %}
+    </fieldset>
+  </form>
+</section>
+
+{% if !nav.me.is_open() %}
+<section class="panel form-panel">
+  <h2>{{ crate::web::icon("user") }}{{ t!("Name") }}</h2>
+  {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if saved == "name" %}<p class="notice" role="status">{{ t!("Name saved") }}</p>{% endif %}
+  {% if nav.me.can_rename() %}
+  <form method="post" action="/account/name" class="form">
+    <label>{{ t!("Display name") }}
+      <input name="name" value="{{ name }}" maxlength="64" autocomplete="name" placeholder="{{ nav.me.login }}">
+    </label>
+    <div class="form-actions"><button class="btn primary">{{ t!("Save") }}</button></div>
+  </form>
+  {% else %}
+  <div class="form">
+    <label>{{ t!("Display name") }}
+      <input value="{{ nav.me.name }}" disabled>
+    </label>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if nav.me.can_change_password() %}
+<section class="panel form-panel" id="password">
+  <h2>{{ crate::web::icon("key") }}{{ t!("Password") }}</h2>
+  {% if let Some(err) = password_error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if saved == "password" %}<p class="notice" role="status">{{ t!("Password changed") }}</p>{% endif %}
+  <form method="post" action="/account/password" class="form">
+    <input type="text" name="username" value="{{ nav.me.login }}" autocomplete="username" hidden>
+    <label>{{ t!("Current password") }} <input name="current" type="password" required autocomplete="current-password"></label>
+    <label>{{ t!("New password") }} <input name="password" type="password" required minlength="{{ crate::web::auth::PASSWORD_MIN }}" autocomplete="new-password"></label>
+    <label>{{ t!("Confirm password") }} <input name="confirm" type="password" required minlength="{{ crate::web::auth::PASSWORD_MIN }}" autocomplete="new-password"></label>
+    <div class="form-actions"><button class="btn primary">{{ t!("Change password") }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

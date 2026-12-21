@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t!("Users") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t!("Users") }}</h1>
+  <div class="head-actions"><button type="button" class="btn primary add-btn round" id="add-user" data-dialog="user-dialog" data-url="/users" title="{{ t!("Add a local account") }}">{{ crate::web::icon("plus") }}<span>{{ t!("Add a local account") }}</span></button></div>
+</div>
+<div id="users">
+{% if rows.is_empty() %}
+<section class="empty"><p>{{ t!("No account") }}</p></section>
+{% else %}
+<section class="panel flush">
+  <table class="table stack">
+    <thead><tr><th>{{ t!("Username") }}</th><th>{{ t!("Sign-in") }}</th><th>{{ t!("Role") }}</th><th>{{ t!("Instances") }}</th><th>{{ t!("Created") }}</th><th><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for u in rows %}
+      <tr>
+        <td class="account-name">{{ u.username }}{% if u.is_me %} <span class="tag">{{ t!("current") }}</span>{% endif %}{% if !u.name.is_empty() %}<span class="sub">{{ u.name }}</span>{% endif %}</td>
+        <td class="muted">{% if u.is_local %}{{ t!("Local") }}{% else %}OpenID Connect{% endif %}</td>
+        <td>{{ u.role().label() }}{% if let Some(group) = u.group %}<span class="sub">{{ t!("Group “{0}”", group) }}</span>{% endif %}</td>
+        <td class="muted assigned-names">{{ u.instances() }}</td>
+        <td class="muted">{{ u.created() }}</td>
+        <td class="menu-cell">
+          {% call m::row_menu_button(u.key(), t!("Actions for {0}", u.username)) %}{% endcall %}
+          <div class="rank-menu row-menu" id="menu-{{ u.key() }}" popover role="group" aria-label="{{ t!("Actions for {0}", u.username) }}" data-name="{{ u.username }}" data-role="{{ u.fields.role.code() }}" data-instances="{{ u.assigned() }}">
+            <button type="button" class="account-item" popovertarget="menu-{{ u.key() }}" popovertargetaction="hide" data-dialog="access-dialog" data-url="{{ u.path() }}/access">{{ crate::web::icon("user-cog") }}{{ t!("Access") }}</button>
+            {% if u.is_local %}
+            <button type="button" class="account-item" popovertarget="menu-{{ u.key() }}" popovertargetaction="hide" data-dialog="password-dialog" data-url="{{ u.path() }}/password">{{ crate::web::icon("key") }}{{ t!("Password") }}</button>
+            {% endif %}
+            {% if !u.is_me %}
+            <div class="apart"><button type="button" class="account-item danger" popovertarget="menu-{{ u.key() }}" popovertargetaction="hide" data-dialog="remove-dialog" data-url="{{ u.path() }}/delete">{{ crate::web::icon("trash") }}{{ t!("Delete") }}</button></div>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+</div>
+
+{# One dialog per action, filled in by dialogs.js from the chosen row. #}
+<dialog class="modal" id="user-dialog" aria-labelledby="user-title">
+  <form class="form" autocomplete="off">
+    <h2 id="user-title">{{ t!("Add a local account") }}</h2>
+    <label>{{ t!("Username") }} <input name="username" required maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></label>
+    <label>{{ t!("Password") }} <input name="password" type="password" required minlength="{{ crate::web::auth::PASSWORD_MIN }}" autocomplete="new-password"></label>
+    {% include "access_fields.html" %}
+    {% call m::dialog_end(t!("Add"), false) %}{% endcall %}
+  </form>
+</dialog>
+<dialog class="modal" id="access-dialog" aria-labelledby="access-title" aria-describedby="access-target">
+  <form class="form">
+    <h2 id="access-title">{{ t!("Access") }}</h2>
+    <p class="target" id="access-target"><b data-name></b></p>
+    {% include "access_fields.html" %}
+    {% call m::dialog_end(t!("Save"), false) %}{% endcall %}
+  </form>
+</dialog>
+<dialog class="modal" id="password-dialog" aria-labelledby="password-title" aria-describedby="password-target">
+  <form class="form" autocomplete="off">
+    <h2 id="password-title">{{ t!("Password") }}</h2>
+    <p class="target" id="password-target"><b data-name></b></p>
+    <label>{{ t!("New password") }} <input name="password" type="password" required minlength="{{ crate::web::auth::PASSWORD_MIN }}" autocomplete="new-password" autofocus></label>
+    {% call m::dialog_end(t!("Save"), false) %}{% endcall %}
+  </form>
+</dialog>
+<dialog class="modal" id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-target">
+  <form class="form">
+    <h2 id="remove-title">{{ t!("Delete an account") }}</h2>
+    <p class="target" id="remove-target"><b data-name></b>{{ t!("Logged out immediately") }}</p>
+    {% call m::dialog_end(t!("Delete"), true) %}{% endcall %}
+  </form>
+</dialog>
+{% endblock %}

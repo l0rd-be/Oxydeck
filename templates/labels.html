@@ -1,0 +1,9 @@
+<div>
+  {% if !l.category.is_empty() %}<span class="tag" title="{{ l.category }}">{{ l.category }}</span>{% endif %}
+  {% if !l.tags.is_empty() %}<span class="visually-hidden">{{ t!("Tags:") }}</span>{% endif %}
+  {% for tag in l.shown %}<span class="tag own" title="{{ tag }}">{{ tag }}</span>{% endfor %}
+  {% if l.more > 0 %}
+  <button type="button" class="tag own" id="more-{{ l.id }}" popovertarget="tags-{{ l.id }}" title="{{ l.list() }}" aria-label="{{ t!("All tags: {0}", l.list()) }}">+{{ l.more }}</button>
+  <div class="tag-list" id="tags-{{ l.id }}" popover><ul>{% for tag in l.tags %}<li class="tag own">{{ tag }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</div>

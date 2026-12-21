@@ -1,0 +1,29 @@
+{% import "macros.html" as m %}
+{% if !add.targets.is_empty() %}
+<dialog class="modal" id="add-dialog" aria-labelledby="add-title">
+  <form class="form" autocomplete="off">
+    {% for (kind, label) in add.choices %}<h2 data-kind="{{ kind }}">{{ label }}</h2>{% endfor %}
+    <label {% if add.targets.len() == 1 %}hidden{% endif %}>{{ t!("Instance") }}
+      <select name="instance">
+        {% for i in add.targets %}<option value="{{ i.id }}" data-kind="{{ i.kind }}">{{ i.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ t!("Link") }}
+      <input name="link" inputmode="url" maxlength="8192" autocapitalize="off" spellcheck="false" required autofocus>
+    </label>
+    <p class="or">{{ t!("or") }}</p>
+    {# Not a form field: the script sends each file on its own. #}
+    <label class="drop" data-drop data-max="{{ crate::clients::files::FILES_MAX }}" data-too-many="{{ t!("{0} files at most", crate::clients::files::FILES_MAX) }}" data-both="{{ t!("Clear the link before choosing files") }}">
+      <input type="file" class="visually-hidden" multiple>
+      {{ crate::web::icon("file-plus") }}
+      {% for f in add.files %}<span data-kind="{{ f.kind }}" data-extensions="{{ f.extensions.join(" ") }}" data-size="{{ f.max }}" data-wrong="{{ f.wrong }}" data-too-big="{{ f.too_big }}">{{ t!("Drop or choose {0} files", f.extensions[0]) }}</span>{% endfor %}
+    </label>
+    <ul class="files" data-files aria-live="polite" hidden></ul>
+    <template data-file><li><span><b data-name></b><span class="sub" data-note></span></span><svg class="i" aria-hidden="true" data-sent hidden><use href="/assets/icons.svg?v={{ crate::web::asset_v() }}#check"/></svg><button type="button" class="icon-btn" data-remove="{{ t!("Remove {0}", "{0}") }}" title="{{ t!("Remove") }}">{{ crate::web::icon("x") }}</button></li></template>
+    <label>{{ t!("Category") }}
+      <select name="category"><option value="">{{ t!("none") }}</option></select>
+    </label>
+    {% call m::dialog_end(t!("Add"), false) %}{% endcall %}
+  </form>
+</dialog>
+{% endif %}

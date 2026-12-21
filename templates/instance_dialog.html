@@ -1,0 +1,12 @@
+{% import "macros.html" as m %}
+{# Content of #instance-dialog: empty in the page that offers to add one, or loaded from /instances/{id}/edit. #}
+<form class="form" id="instance-form" data-kind="{{ form.kind }}" data-url="{% if let Some(i) = form.id %}/instances/{{ i }}{% else %}/instances{% endif %}"{% if let Some(err) = error %} data-warning="{{ err }}"{% endif %}>
+  <h2 id="instance-title">{% if form.id.is_some() %}{{ t!("Edit {0}", self.form.name) }}{% else %}{{ t!("Add an instance") }}{% endif %}</h2>
+  {% include "instance_fields.html" %}
+  <label class="check"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}> {{ t!("Enable this instance") }}</label>
+  <div class="test-row">
+    <button class="btn ghost small" type="button" hx-post="/instances/test" hx-include="#instance-form" hx-target="#test-result">{{ crate::web::icon("plug") }}{{ t!("Test connection") }}</button>
+    <div id="test-result" aria-live="polite"></div>
+  </div>
+  {% if form.id.is_some() %}{% call m::dialog_end(t!("Save"), false) %}{% endcall %}{% else %}{% call m::dialog_end(t!("Add"), false) %}{% endcall %}{% endif %}
+</form>

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t!("Edit an instance") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t!("Edit {0}", self.form.name) }}</h1>
+</div>
+<section class="panel form-panel">
+  {% if let Some(err) = error %}<p class="alert">{{ err }}</p>{% endif %}
+  <form method="post" action="/instances/{{ form.id.unwrap_or_default() }}" class="form" id="instance-form" data-kind="{{ form.kind }}">
+    {% include "instance_fields.html" %}
+    <label class="check"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}> {{ t!("Enable this instance") }}</label>
+    <div class="form-actions">
+      <button class="btn primary">{{ t!("Save") }}</button>
+      <button class="btn ghost" type="button" hx-post="/instances/test" hx-include="#instance-form" hx-target="#test-result">{{ crate::web::icon("plug") }}{{ t!("Test connection") }}</button>
+      <a class="btn ghost" href="/instances">{{ t!("Cancel") }}</a>
+    </div>
+    <div id="test-result" aria-live="polite"></div>
+  </form>
+</section>
+{% endblock %}

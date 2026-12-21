@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ t!("History") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t!("History") }}</h1>
+</div>
+{% if instances.is_empty() %}
+<section class="empty">
+  {% if nav.me.can(Action::ManageInstances) %}
+  <p>{{ t!("No active instance") }}</p>
+  <p><button type="button" class="btn primary" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("plus") }}{{ t!("Add an instance") }}</button></p>
+  {% include "instance_add.html" %}
+  {% else if nav.instances.is_empty() %}
+  <p>{{ t!("No instance assigned to this account") }}</p>
+  {% else %}
+  <p>{{ t!("No active instance") }}</p>
+  {% endif %}
+</section>
+{% else %}
+<form class="filters" hx-get="/history" hx-target="#history" hx-trigger="input changed delay:300ms from:find [type=search], change from:#history-instance" hx-push-url="true">
+  {% if instances.len() > 1 %}
+  <label>{{ t!("Instance") }}
+    <select id="history-instance" name="instance">
+      <option value="0">{{ t!("All") }}</option>
+      {% for (id, name) in instances %}<option value="{{ id }}" {% if *id == list.selected %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% else %}
+  <input type="hidden" name="instance" value="{{ list.selected }}">
+  {% endif %}
+  <label class="search">
+    <span class="visually-hidden">{{ t!("Search") }}</span>
+    <input type="search" name="q" value="{{ list.q }}" placeholder="{{ t!("Search by name…") }}" autocomplete="off">
+  </label>
+  <label class="per-page">{{ t!("Per page") }}
+    <select name="per" hx-post="/history/per-page" hx-target="#history" hx-push-url="true">
+      {% for n in crate::web::account::PER_PAGE %}<option {% if n == list.per %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+<div id="history">{{ list|safe }}</div>
+{% let torrent = true %}{% include "delete_dialog.html" %}
+{% endif %}
+{% endblock %}

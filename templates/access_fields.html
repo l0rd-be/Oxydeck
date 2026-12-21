@@ -1,0 +1,15 @@
+{# Role, then instances to tick: useless for a global admin, who sees them all (app.css hides them). #}
+<fieldset class="choices">
+  <legend>{{ t!("Role") }}</legend>
+  {% for r in Role::ALL %}
+  <label class="choice"><input type="radio" name="role" value="{{ r.code() }}" {% if r == fields.role %}checked{% endif %}>{{ r.label() }}</label>
+  {% endfor %}
+</fieldset>
+{% if !fields.instances.is_empty() %}
+<fieldset class="choices assigned">
+  <legend>{{ t!("Instances") }}</legend>
+  {% for (id, name, on) in fields.instances %}
+  <label class="check"><input type="checkbox" name="instances" value="{{ id }}" {% if *on %}checked{% endif %}>{{ name }}</label>
+  {% endfor %}
+</fieldset>
+{% endif %}

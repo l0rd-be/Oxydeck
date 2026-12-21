@@ -1,0 +1,66 @@
+<p align="center">
+  <img src="docs/oxydeck-logo.svg" width="112" alt="Oxydeck logo">
+</p>
+
+<h1 align="center">Oxydeck</h1>
+
+<p align="center">Lightweight self-hosted dashboard for SABnzbd and qBittorrent, written in Rust</p>
+
+<p align="center">
+  <a href="https://buymeacoffee.com/l0rd.be"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black&style=for-the-badge" alt="Buy me a coffee"></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-light.png">
+    <img src="docs/screenshots/dashboard-dark.png" alt="The Oxydeck dashboard with two instances, their speeds and the speed chart">
+  </picture>
+</p>
+
+Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and
+history. It can add, pause, limit, reorder, delete or retry downloads, with local accounts or OpenID Connect sign-in.
+It is one Rust binary with its pages, styles and scripts built in, and a SQLite database next to it.
+
+## Features
+
+- SABnzbd and qBittorrent 4 or 5, as many instances of each as needed
+- Live speeds, charts, queue, history and disk space
+- Add by link or file, pause, limit, reorder, delete and retry
+- Local accounts and OpenID Connect sign-in, with three roles
+- Browser notifications, twelve languages, light and dark themes, phones included
+
+## Quick start
+
+```sh
+docker run --rm ghcr.io/l0rd-be/oxydeck:0.1.0 gen-key > oxydeck-key && chmod 644 oxydeck-key
+docker run -d --name oxydeck -p 8080:8080 -v oxydeck-data:/data \
+  -v ./oxydeck-key:/run/secrets/oxydeck-key:ro -e OXYDECK_SECRET_KEY_FILE=/run/secrets/oxydeck-key \
+  ghcr.io/l0rd-be/oxydeck:0.1.0
+```
+
+Open `http://localhost:8080` and create the admin account. Keep `oxydeck-key`: the saved passwords can't be read without
+it. For another address, HTTPS or Kubernetes, see [Deploying Oxydeck](docs/deployment.md).
+
+## Documentation
+
+| Page | Contents |
+|---|---|
+| [Deploying](docs/deployment.md) | container, Helm chart, build from source |
+| [Configuration](docs/configuration.md) | environment variables, backup, health check |
+| [Using Oxydeck](docs/usage.md) | first run, pages, notifications, known limitations |
+| [Accounts and sign-in](docs/accounts.md) | roles, OpenID Connect |
+| [Security](docs/security.md) | what is protected, and what is left to you |
+| [Development](docs/development.md) | demo with fake servers, code layout, translations, releases |
+| [Ideas](docs/ideas.md) | what could come next |
+
+## Contributing
+
+Issues and pull requests are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see
+[SECURITY.md](SECURITY.md).
+
+If Oxydeck is useful to you, you can [buy me a coffee](https://buymeacoffee.com/l0rd.be).
+
+## License
+
+[GPL-3.0-or-later](LICENSE). Bundled fonts, icons and scripts keep their own licenses:
+[third-party components](docs/third-party.md).

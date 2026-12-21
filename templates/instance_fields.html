@@ -1,0 +1,29 @@
+    {% if let Some(i) = form.id %}<input type="hidden" name="id" value="{{ i }}">{% endif %}
+    <label>{{ t!("Type") }}
+      <select name="kind" data-change="kind">
+        <option value="sabnzbd" {% if form.kind == "sabnzbd" %}selected{% endif %}>SABnzbd</option>
+        <option value="qbittorrent" {% if form.kind == "qbittorrent" %}selected{% endif %}>qBittorrent</option>
+      </select>
+    </label>
+    <label>{{ t!("Name") }}
+      <input name="name" value="{{ form.name }}" required placeholder="nas">
+    </label>
+    <label>{{ t!("Address") }}
+      <input name="base_url" value="{{ form.url }}" required type="url" placeholder="https://sabnzbd.example.org">
+    </label>
+    <label class="only-qbit">{{ t!("WebUI username") }}
+      <input name="username" value="{{ form.username }}" autocomplete="off" placeholder="admin">
+    </label>
+    <label><span class="only-sab">{{ t!("API key") }}</span><span class="only-qbit">{{ t!("WebUI password") }}</span>
+      <input name="secret" type="password" autocomplete="off" {% if form.id.is_none() %}required{% endif %}
+             placeholder="{% if form.id.is_some() %}{{ t!("Unchanged if empty") }}{% endif %}">
+    </label>
+    <div class="only-qbit sized" id="disk-size">
+      <label>{{ t!("Disk size (optional)") }}
+        <input name="disk" value="{{ form.disk }}" inputmode="decimal" autocomplete="off">
+      </label>
+      <select name="disk_unit" aria-label="{{ t!("Unit") }}">
+        <option value="g">{{ crate::units::current().symbols()[3] }}</option>
+        <option value="t" {% if form.disk_tera %}selected{% endif %}>{{ crate::units::current().symbols()[4] }}</option>
+      </select>
+    </div>

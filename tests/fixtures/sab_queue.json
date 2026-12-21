@@ -1,0 +1,44 @@
+{
+  "queue": {
+    "version": "5.1.3",
+    "paused": false,
+    "pause_int": "0",
+    "status": "Downloading",
+    "kbpersec": "43315.20",
+    "speed": "42.3 M",
+    "speedlimit": "50",
+    "speedlimit_abs": "10485760",
+    "timeleft": "0:12:40",
+    "diskspace1": "1843.21",
+    "diskspace2": "2010.55",
+    "diskspacetotal1": "7300.00",
+    "diskspacetotal2": "3600.00",
+    "mbleft": "9060.10",
+    "noofslots_total": 7,
+    "noofslots": 7,
+    "slots": [
+      {
+        "nzo_id": "SABnzbd_nzo_aaaa",
+        "priority": "High",
+        "filename": "Some.Movie.2026.2160p.WEB-DL",
+        "cat": "movies",
+        "percentage": "63",
+        "mb": "18000.50",
+        "mbleft": "6660.10",
+        "timeleft": "0:02:37",
+        "status": "Downloading"
+      },
+      {
+        "nzo_id": "SABnzbd_nzo_bbbb",
+        "priority": "Normal",
+        "filename": "Some.Show.S01E02.1080p",
+        "cat": "tv",
+        "percentage": "0",
+        "mb": "2400.00",
+        "mbleft": "2400.00",
+        "timeleft": "0:00:57",
+        "status": "Paused"
+      }
+    ]
+  }
+}
