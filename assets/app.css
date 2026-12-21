@@ -827,7 +827,19 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 @keyframes trail-out { from { stroke-dashoffset: 91; opacity: 0; } 1% { opacity: 1; } }
 @keyframes head-out { from { stroke-dashoffset: 32; opacity: 0; } 1% { opacity: 1; } }
 /* :is() gives the rule the weight of the ones it undoes: a bare `*` would lose to `.login-logo .trail`. */
-@media (prefers-reduced-motion: reduce) { .login::before, .login-logo :is(.electron, .trail, .head) { animation: none; } }
+/* A refused sign-in shakes its fields: the message alone is easy to miss. */
+.login .alert ~ .form input:not([type="checkbox"]) { animation: shake .4s; }
+@keyframes shake { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
+/* Sent: the button dims and a circle spins beside its text until the next page comes. */
+.login .form[aria-busy] .btn { gap: 0.6rem; filter: saturate(0.5); opacity: 0.8; pointer-events: none; }
+.login .form[aria-busy] .btn::after {
+  content: ""; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) {
+  .login::before, .login-logo :is(.electron, .trail, .head), .login .alert ~ .form input:not([type="checkbox"]), .login .form[aria-busy] .btn::after { animation: none; }
+}
 
 @container (max-width: 52rem) {
   .instance-layout { grid-template: none / minmax(0, 1fr); }
@@ -861,7 +873,7 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 /* Chart labels, drawn by charts.js at this size. */
 .plot { font-size: calc(0.75 * var(--size)); }
 /* uPlot: thin vertical cursor in the border color */
-.u-cursor-x { border-right: 1px solid var(--border-strong) !important; }
+.u-cursor-x { border-right: 1px dashed var(--border-strong) !important; }
 .u-cursor-y { display: none; }
 .u-over, .u-under { overflow: visible; }
 .uplot { font-family: inherit; }
