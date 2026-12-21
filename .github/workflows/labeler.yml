@@ -1,15 +1,16 @@
 # Labels a pull request from the files it changes; the rules are in .github/labeler.yml.
 name: Labels
 
-# pull_request_target, so that a pull request from a fork can be labelled: the token of a plain pull_request
-# cannot write there. Safe here because the job never checks out nor runs the code of the pull request.
-on: pull_request_target
+# A plain pull_request: GitHub refuses pull_request_target on a public repository unless a policy allows it.
+# Its token cannot write on a pull request from a fork, so those are left without labels.
+on: pull_request
 
 permissions: {}
 
 jobs:
   labeler:
     name: labels
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     permissions:
       contents: read
