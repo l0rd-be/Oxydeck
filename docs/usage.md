@@ -2,6 +2,8 @@
 
 Only what the pages do not say by themselves is written here.
 
+![The dashboard: total speeds, a chart of the last 15 minutes and one row per instance](screenshots/dashboard.png)
+
 ## First run
 
 1. Open Oxydeck in a browser
@@ -20,6 +22,8 @@ After a sign-in that qBittorrent refuses (wrong username or password), Oxydeck s
 not ban its address. It asks again once the instance is saved again, even unchanged, or when Oxydeck restarts.
 
 ## Instance page
+
+![The page of a qBittorrent instance: speeds, limits, chart and free space](screenshots/instance.png)
 
 - **Speed limits**: download, and upload for qBittorrent, from presets or typed in; Enter in the field applies the
   typed value. A limit in force shows as a badge, whose cross removes it at once, without confirmation
@@ -53,6 +57,8 @@ Files stay on disk by default; "Delete the files already downloaded too" erases 
 time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says what stayed queued, if anything did.
 
 ## History
+
+![The history of every instance, with the host each download came from under its name](screenshots/history.png)
 
 - For qBittorrent, the history is the completed torrents still present
 - A SABnzbd failure keeps its reason and a "Retry" button. On success the download goes back to the queue and leaves
