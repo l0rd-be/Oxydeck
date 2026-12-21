@@ -267,10 +267,6 @@
   }
 
   // ---- Dashboard: speed of all instances combined ----
-  // The data is asked for at once, the drawing waits for the end of the page transition (nav.js): a chart takes
-  // long enough to draw to hold a frame of it back.
-  const settled = window.pageSettled || Promise.resolve();
-
   function initTotal() {
     const root = document.querySelector("[data-total]");
     if (!root) return;
@@ -279,7 +275,7 @@
     const draw = makePlot(root.querySelector(".plot"), keys, 4.5);
     let range = 15 * 60 * 1000;
     const render = (fresh) => draw(total(ids.map(cache), keys, range), fresh);
-    const tick = () => Promise.all([settled, ...ids.map(refresh)]).then(() => render());
+    const tick = () => Promise.all(ids.map(refresh)).then(() => render());
     onRange(root, (r) => { range = r; render(true); });
     tick();
     setInterval(tick, POLL_MS);
@@ -293,7 +289,7 @@
     const draw = makePlot(root.querySelector(".plot"), keys, 3.5);
     let range = 15 * 60 * 1000;
     const render = (fresh) => draw(shape(cache(id), keys, range), fresh);
-    const tick = () => Promise.all([settled, refresh(id)]).then(() => render());
+    const tick = () => refresh(id).then(() => render());
     onRange(root, (r) => { range = r; render(true); });
     tick();
     setInterval(tick, POLL_MS);
