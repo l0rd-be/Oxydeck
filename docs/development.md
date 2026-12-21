@@ -43,21 +43,14 @@ For another architecture, add `--platform linux/arm64`: the build stage cross-co
 
 ### Demo in containers
 
-The fake servers only listen on 127.0.0.1, so they share Oxydeck's network through a pod:
+[`dev/demo-compose.yml`](../dev/README.md#demo-in-containers) runs the demo from the published images.
+To try images built here instead:
 
 ```sh
-podman build --ulimit nofile=65536:65536 --target mock -t oxydeck-mock .
-podman pod create --name oxydeck-demo -p 127.0.0.1:18080:8080
-podman run -d --pod oxydeck-demo oxydeck-mock
-podman run -d --pod oxydeck-demo --read-only --cap-drop ALL \
-  -v oxydeck-demo:/data \
-  -e OXYDECK_SECRET_KEY=$(podman run --rm oxydeck:local gen-key) \
-  -e OXYDECK_PUBLIC_URL=http://localhost:18080 \
-  oxydeck:local
+docker build -t oxydeck:local .
+docker build --target mock -t oxydeck-mock:local .
+OXYDECK_IMAGE=oxydeck:local OXYDECK_MOCK_IMAGE=oxydeck-mock:local docker compose -f dev/demo-compose.yml up -d
 ```
-
-Open http://localhost:18080, create the account, then add the two instances of the
-[demo](../dev/README.md#demo). To remove everything: `podman pod rm -f oxydeck-demo && podman volume rm oxydeck-demo`.
 
 ## Security checks
 

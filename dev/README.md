@@ -13,6 +13,7 @@ Git).
 | Good for | most changes, fast to start, nothing to set up | checking against the real APIs |
 
 What to install for each is listed in [CONTRIBUTING.md](../CONTRIBUTING.md#prerequisites).
+To only look at Oxydeck, without Rust: the [demo in containers](#demo-in-containers).
 
 ## Demo
 
@@ -41,6 +42,27 @@ The fake servers are `examples/mock.rs`, whose top comment says what they do. To
 - A link or file containing `refused` is refused, and one failure in two can't be retried
 - A SABnzbd download whose name contains `stuck` resists deletion
 - The fake qBittorrent keeps 12 to 20 GB free: a disk size of 140 GB puts it under the warning threshold
+
+## Demo in containers
+
+The same demo without Rust and without a build: the images come from the releases.
+It needs Docker Compose or podman-compose, and port 8080 free on 127.0.0.1.
+
+```sh
+docker compose -f dev/demo-compose.yml up -d
+```
+
+Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: both fake instances are there.
+The file alone is enough, the repository does not have to be cloned.
+
+To remove it, volumes included:
+
+```sh
+docker compose -f dev/demo-compose.yml down -v
+```
+
+Demo only: the password is public, so the port stays on 127.0.0.1.
+The fake servers are the `oxydeck-mock` image, published with each release.
 
 ## Compose
 

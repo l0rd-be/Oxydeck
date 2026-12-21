@@ -122,6 +122,35 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
       # Same build stage as the image (and its cache): the archived binaries are the ones in the image.
+      # The fake SABnzbd and qBittorrent of dev/demo-compose.yml, so that the demo needs nothing built.
+      - id: mock-meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}-mock
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+          labels: |
+            org.opencontainers.image.title=Oxydeck demo servers
+            org.opencontainers.image.description=Fake SABnzbd and qBittorrent for the demo of Oxydeck
+            org.opencontainers.image.licenses=GPL-3.0-or-later
+      - id: mock
+        name: Build and push the demo servers
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          target: mock
+          push: true
+          tags: ${{ steps.mock-meta.outputs.tags }}
+          labels: ${{ steps.mock-meta.outputs.labels }}
+          cache-from: type=gha
+      - name: Sign the demo servers
+        if: ${{ !github.event.repository.private }}
+        env:
+          DIGEST: ${{ steps.mock.outputs.digest }}
+        run: cosign sign --yes "$IMAGE-mock@$DIGEST"
       - name: Extract the Linux binaries
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
