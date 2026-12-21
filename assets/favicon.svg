@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Logo Oxydeck : un noyau de trois sphères dans son orbite, et un électron qui s'échappe.
-       Cotes relevées sur le dessin d'origine (512 px, trait de 32). -->
+  <!-- Oxydeck logo: a nucleus of three spheres in its orbit, and an electron leaving it.
+       Dimensions taken from the original drawing (512 px, stroke of 32). -->
   <symbol id="mark" viewBox="0 0 512 512">
     <g fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
       <mask id="oxy-front" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
