@@ -161,7 +161,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Total uploaded", "Totalt uppladdat"),
     ("Ratio", "Kvot"),
     ("Current speed", "Aktuell hastighet"),
-    ("Left", "Kvar"),
     ("Free", "Ledigt"),
     ("Queued", "I kö"),
     ("DL limit", "DL-gräns"),

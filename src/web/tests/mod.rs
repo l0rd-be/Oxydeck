@@ -914,11 +914,27 @@ async fn units_apply_to_every_page_and_to_limits() {
     let html = async |uri: &str| body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
 
     // By default nothing changes: Mo and Go, base 1024.
-    for (choice, speed, free, left, size, unit, sent) in [
-        ("", "42,3 Mo/s", "50,0 Go", "1,00 Go", "3,00 Go", "Mo/s", "12800K"),
-        ("binary", "42,3 MiB/s", "50,0 GiB", "1,00 GiB", "3,00 GiB", "MiB/s", "12800K"),
-        ("decimal", "44,4 MB/s", "53,7 GB", "1,07 GB", "3,22 GB", "MB/s", "12207.0312K"),
-        ("usual", "42,3 Mo/s", "50,0 Go", "1,00 Go", "3,00 Go", "Mo/s", "12800K"),
+    for (choice, speed, free, done, size, unit, sent) in [
+        ("", "42,3 Mo/s", "50,0 Go", "1,00 Go <span class=\"muted\">/ 2,00 Go", "3,00 Go", "Mo/s", "12800K"),
+        (
+            "binary",
+            "42,3 MiB/s",
+            "50,0 GiB",
+            "1,00 GiB <span class=\"muted\">/ 2,00 GiB",
+            "3,00 GiB",
+            "MiB/s",
+            "12800K",
+        ),
+        (
+            "decimal",
+            "44,4 MB/s",
+            "53,7 GB",
+            "1,07 GB <span class=\"muted\">/ 2,15 GB",
+            "3,22 GB",
+            "MB/s",
+            "12207.0312K",
+        ),
+        ("usual", "42,3 Mo/s", "50,0 Go", "1,00 Go <span class=\"muted\">/ 2,00 Go", "3,00 Go", "Mo/s", "12800K"),
     ] {
         if !choice.is_empty() {
             let r = app.clone().oneshot(form("/account/units", &format!("units={choice}"))).await.unwrap();
@@ -939,7 +955,7 @@ async fn units_apply_to_every_page_and_to_limits() {
         let dash = html("/").await;
         assert!(dash.contains(speed) && dash.contains(free), "{choice}");
         let page = html(&format!("/instances/{id}")).await;
-        assert!(page.contains(left) && page.contains(&format!("10 {unit}</button>")), "{choice}");
+        assert!(page.contains(done) && page.contains(&format!("10 {unit}</button>")), "{choice}");
         assert!(html(&format!("/fragments/stats/{id}")).await.contains(speed), "{choice}");
         assert!(html("/history").await.contains(size), "{choice}");
         // Graphs reuse the unit set on the page.
