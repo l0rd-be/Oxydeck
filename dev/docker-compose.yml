@@ -48,12 +48,14 @@ services:
       PUID: "1000"
       PGID: "1000"
       TZ: Etc/UTC
-      WEBUI_PORT: "8080"
+      # Same port inside and outside: qBittorrent answers "Unauthorized" when the port of the address typed in the
+      # browser is not the one it listens on.
+      WEBUI_PORT: "8096"
     volumes:
       - qbittorrent-config:/config
       - qbittorrent-downloads:/downloads
     ports:
-      - "127.0.0.1:8096:8080"
+      - "127.0.0.1:8096:8096"
 
 secrets:
   oxydeck-key:
