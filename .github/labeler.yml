@@ -1,0 +1,16 @@
+# Labels put on a pull request by .github/workflows/labeler.yml, from the files it changes.
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "**/*.md"]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", "deny.toml", "cliff.toml"]
+chart:
+  - changed-files:
+      - any-glob-to-any-file: ["charts/**"]
+ui:
+  - changed-files:
+      - any-glob-to-any-file: ["templates/**", "assets/**"]
+translations:
+  - changed-files:
+      - any-glob-to-any-file: ["src/i18n/**"]
