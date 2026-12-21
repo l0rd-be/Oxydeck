@@ -4,6 +4,7 @@
     "slots": [
       {
         "name": "Some.Album.2026.FLAC",
+        "url_info": "https://indexer.example/details/abc?apikey=PERSONALKEY",
         "category": "music",
         "bytes": 734003200,
         "completed": 1766170000,

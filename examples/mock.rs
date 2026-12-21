@@ -438,6 +438,7 @@ impl Sab {
                 "nzo_id": d.nzo_id(), "name": d.name, "category": if d.category.is_empty() { "*" } else { d.category }, "bytes": d.size as u64,
                 "completed": d.completed, "status": status, "download_time": d.secs as u64, "postproc_time": d.age.min(25.0) as u64,
                 "fail_message": if status == "Failed" { d.why } else { "" },
+                "url_info": "https://indexer.example/details/1?apikey=PERSONALKEY",
             })
         }).collect();
         json!({"history": {"noofslots": found.len(), "slots": slots}})
@@ -748,6 +749,8 @@ impl Qbit {
             "eta": if down > 0.0 { (t.left / down) as u64 } else { ETA_INFINITE },
             "num_seeds": if down > 0.0 { 12 } else { 0 }, "num_leechs": if up > 0.0 { 4 } else { 0 },
             "completion_on": t.completed,
+            // As the real one gives it: the whole address, personal key included.
+            "tracker": "https://tracker.example/announce/PERSONALKEY",
         })
     }
 

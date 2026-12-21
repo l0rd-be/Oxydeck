@@ -8,7 +8,9 @@ use tokio::sync::Mutex;
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status};
+use super::{
+    HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, host_of,
+};
 
 /// qBittorrent's "infinite" ETA (100 days).
 const ETA_INFINITE: u64 = 8_640_000;
@@ -110,6 +112,7 @@ pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
                 left_bytes: u(&t["amount_left"]),
                 eta_secs: Some(u(&t["eta"])).filter(|e| *e > 0 && *e < ETA_INFINITE),
                 status: state(t),
+                source: t["tracker"].as_str().and_then(host_of),
             })
             .collect(),
         version: version.trim_start_matches('v').to_string(),
@@ -136,6 +139,7 @@ pub fn parse_completed(list: &Value, start: u64, limit: u64, search: Option<&str
             duration_secs: None,
             postproc_secs: None,
             fail_message: None,
+            source: t["tracker"].as_str().and_then(host_of),
         })
         .collect();
     items.sort_by_key(|i| std::cmp::Reverse(i.completed_at));
@@ -478,6 +482,8 @@ mod tests {
         assert_eq!(s.up_limit, Some(Limit::None));
         assert_eq!(s.eta_secs, Some(1200), "max of the finite ETAs of downloading torrents");
         assert_eq!((s.queue_count, s.queue.iter().map(|q| q.left_bytes).sum::<u64>()), (2, 1_876_000_000));
+        let sources: Vec<_> = s.queue.iter().map(|q| q.source.as_deref()).collect();
+        assert_eq!(sources, [Some("tracker.example"), None], "the host of the tracker, never its key");
         assert_eq!(s.queue[0].percent, 75);
         assert!(!s.paused);
         assert_eq!(s.version, "5.0.4");

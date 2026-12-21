@@ -431,6 +431,7 @@ mod tests {
             duration_secs: None,
             postproc_secs: None,
             fail_message: None,
+            source: None,
         }
     }
 

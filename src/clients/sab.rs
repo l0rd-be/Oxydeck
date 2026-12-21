@@ -6,7 +6,9 @@ use serde_json::Value;
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status};
+use super::{
+    HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, host_of,
+};
 
 pub struct SabClient {
     http: reqwest::Client,
@@ -95,6 +97,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
                     left_bytes: (num(&s["mbleft"]).unwrap_or(0.0) * MIB) as u64,
                     eta_secs: s["timeleft"].as_str().and_then(parse_timeleft),
                     status: s["status"].as_str().unwrap_or("").to_string(),
+                    source: None,
                 })
                 .collect()
         })
@@ -148,6 +151,8 @@ pub fn parse_history(body: Value) -> Result<HistoryPage> {
             duration_secs: num(&s["download_time"]).map(|v| v as u64),
             postproc_secs: num(&s["postproc_time"]).map(|v| v as u64),
             fail_message: text(&s["fail_message"]),
+            // The page of the release at the indexer. A file sent by Sonarr or Radarr has none.
+            source: s["url_info"].as_str().and_then(host_of),
         })
         .collect();
     Ok(HistoryPage { total: num(&h.history.noofslots).unwrap_or(0.0) as u64, items })
@@ -484,6 +489,7 @@ mod tests {
         let h = parse_history(v).unwrap();
         assert_eq!(h.total, 123);
         assert_eq!(h.items[0].duration_secs, Some(312));
+        assert_eq!((h.items[0].source.as_deref(), &h.items[1].source), (Some("indexer.example"), &None));
         assert_eq!(h.items[1].status, "Failed");
         assert!(h.items[1].fail_message.is_some());
     }

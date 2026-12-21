@@ -15,6 +15,7 @@
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
       "priority": 1,
       "name": "Some.Linux.Distro.iso",
+      "tracker": "https://tracker.example:8443/announce/PERSONALKEY",
       "category": "software",
       "progress": 0.756,
       "size": 4000000000,

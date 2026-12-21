@@ -533,3 +533,19 @@ async fn the_add_button_offers_only_what_can_be_added() {
     assert_eq!(choices("/").await, ["sabnzbd"]);
     assert!(choices("/instances/2").await.is_empty());
 }
+
+/// The host says where a download comes from; the rest of the address often holds a personal key.
+#[tokio::test]
+async fn a_download_shows_the_host_it_comes_from_and_never_its_key() {
+    let (app, _) = with_mocks(true).await;
+    let page = async |uri: &str| body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
+    for (uri, host) in [
+        ("/instances/2", "tracker.example"),
+        ("/history?instance=2&per=50", "tracker.example"),
+        ("/history?instance=1&per=50", "indexer.example"),
+    ] {
+        let html = page(uri).await;
+        assert!(html.contains(&format!(r#"<span class="sub source">{host}</span>"#)), "{uri}: {html}");
+        assert!(!html.contains("PERSONALKEY") && !html.contains("announce"), "{uri}");
+    }
+}

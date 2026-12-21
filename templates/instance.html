@@ -112,7 +112,7 @@
           {% endif %}
         </td>
         {% endif %}
-        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span></td>
+        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}</td>
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
         <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{{ q.left }}{% if !q.size.is_none() %} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
