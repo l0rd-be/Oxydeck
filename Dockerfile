@@ -32,12 +32,13 @@ RUN case "$TARGETARCH" in \
 WORKDIR /src
 
 # Dependencies first, with empty sources: this layer is reused as long as Cargo.toml and Cargo.lock do not change.
+# Warnings off for this step only: with an empty main, cargo reports nine dependencies as unused, which they are not.
 COPY Cargo.toml Cargo.lock build.rs ./
 RUN mkdir src examples \
  && echo 'fn main() {}' > src/main.rs \
  && echo 'fn main() {}' > examples/mock.rs \
  && T=$(cat /rust-target) \
- && cargo zigbuild --release --locked --target "$T" \
+ && CARGO_BUILD_WARNINGS=allow cargo zigbuild --release --locked --target "$T" \
  && rm -rf src examples "target/$T/release/"oxydeck* "target/$T/release/deps/"oxydeck* \
            "target/$T/release/build/"oxydeck-* "target/$T/release/.fingerprint/"oxydeck-*
 
