@@ -2,7 +2,7 @@
 {% block title %}{{ t!("First setup") }}{% endblock %}
 {% block content %}
   <main class="login setup">
-    <svg class="login-logo" aria-hidden="true"><use href="/assets/logo.svg?v={{ crate::web::asset_v() }}#mark"/></svg>
+    {% include "logo.html" %}
     <h1>{{ crate::APP_NAME }}</h1>
     <p class="step">{{ t!("Step {0} of {1}", 1, 2) }}</p>
     <h2>{{ t!("Create the administrator account") }}</h2>

@@ -1,12 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 24 544 464" width="544" height="464">
+  <!-- Framed around the nucleus, not the whole drawing: centred, it sits right above the title. -->
   <!-- Oxydeck logo for the README: the same drawing as assets/logo.svg, in the default accent colour, readable on light and dark pages. -->
+  <!-- The same movement as on the sign-in page (assets/app.css): the electron leaves the nucleus. -->
+  <style>
+    .electron { transform-box: fill-box; transform-origin: center; animation: electron-out 1.1s 0.35s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+    .trail { stroke-dasharray: 91; animation: trail-out 0.6s 0.75s ease-out both; }
+    .head { stroke-dasharray: 32; animation: head-out 0.45s 1.3s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+    @keyframes electron-out { from { translate: 176px 176px; scale: 0; } 35% { scale: 1; } }
+    @keyframes trail-out { from { stroke-dashoffset: 91; opacity: 0; } 1% { opacity: 1; } }
+    @keyframes head-out { from { stroke-dashoffset: 32; opacity: 0; } 1% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
   <g fill="none" stroke="#b7410e" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
     <mask id="oxy-front" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
       <rect width="512" height="512" fill="#fff"/>
       <circle cx="304" cy="272" r="48" fill="#000" stroke="#000"/>
     </mask>
-    <circle cx="80" cy="80" r="32"/>
-    <path d="M192 192 128 128M128 160V128h32"/>
+    <circle class="electron" cx="80" cy="80" r="32"/>
+    <path class="trail" d="M192 192 128 128"/>
+    <path class="head" d="M128 128v32M128 128h32"/>
     <path d="M165.4 224A160 160 0 1 0 224 165.4"/>
     <g mask="url(#oxy-front)">
       <circle cx="256" cy="320" r="48"/>

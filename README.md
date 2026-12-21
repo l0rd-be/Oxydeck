@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/oxydeck-logo.svg" width="112" alt="Oxydeck logo">
+  <img src="docs/oxydeck-logo.svg" width="128" alt="Oxydeck logo">
 </p>
 
 <h1 align="center">Oxydeck</h1>
@@ -7,14 +7,18 @@
 <p align="center">Lightweight self-hosted dashboard for SABnzbd and qBittorrent, written in Rust</p>
 
 <p align="center">
+  <a href="https://github.com/l0rd-be/Oxydeck/actions/workflows/ci.yml"><img src="https://github.com/l0rd-be/Oxydeck/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/l0rd-be/Oxydeck/releases/latest"><img src="https://img.shields.io/github/v/release/l0rd-be/Oxydeck?label=release&color=b7410e" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="Licence: GPL-3.0-or-later"></a>
+  <a href="https://github.com/l0rd-be/Oxydeck/pkgs/container/oxydeck"><img src="https://img.shields.io/badge/image-linux%2Famd64%20%7C%20linux%2Farm64-2496ED?logo=docker&logoColor=white" alt="Container image for linux/amd64 and linux/arm64"></a>
+</p>
+
+<p align="center">
   <a href="https://buymeacoffee.com/l0rd.be"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black&style=for-the-badge" alt="Buy me a coffee"></a>
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-light.png">
-    <img src="docs/screenshots/dashboard-dark.png" alt="The Oxydeck dashboard with two instances, their speeds and the speed chart">
-  </picture>
+  <img src="docs/screenshots/demo-dark.webp" alt="Signing in to Oxydeck, then the dashboard with two instances and their speed chart, then the page of the qBittorrent instance">
 </p>
 
 Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and

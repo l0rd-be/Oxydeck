@@ -1578,3 +1578,13 @@ async fn a_failed_pause_returns_the_figures_with_the_error() {
     let part = body(app.clone().oneshot(form(&format!("/instances/{id}/pause"), "")).await.unwrap()).await;
     assert!(!part.contains("<html") && part.contains("SABnzbd injoignable"));
 }
+
+/// The sign-in logo is drawn in the page, so that its electron can be seen leaving the nucleus.
+#[tokio::test]
+async fn the_sign_in_logo_has_its_moving_parts() {
+    let (app, _) = app(false);
+    let login = body(app.oneshot(get_req("/login")).await.unwrap()).await;
+    for part in [r#"class="electron""#, r#"class="trail""#, r#"class="head""#] {
+        assert_eq!(login.matches(part).count(), 1, "{part}");
+    }
+}
