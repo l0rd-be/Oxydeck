@@ -48,7 +48,9 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --name-only "$BASE"...HEAD)
             echo "$files"
-            grep -qvE '^(docs/|dev/|.*\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/)' <<<"$files" || code=false
+            # Under .github, only this file changes what the builds do: actionlint reads the other workflows.
+            skip='^(docs/|dev/|\.github/|.*\.md$|LICENSE$)'
+            if ! grep -qvE "$skip" <<<"$files" && ! grep -qxF .github/workflows/ci.yml <<<"$files"; then code=false; fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
