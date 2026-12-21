@@ -88,7 +88,7 @@
   <p class="muted">{{ t!("Nothing queued") }}</p>
   {% else %}
   <table class="table">
-    <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Left") }}</th><th class="num">{{ t!("Time") }}</th></tr></thead>
+    <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th><th class="num">{{ t!("Time") }}</th></tr></thead>
     <tbody>
       {% for q in queue %}
       <tr>
@@ -115,7 +115,7 @@
         <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}</td>
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
         <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
-        <td class="num wide">{{ q.left }}{% if !q.size.is_none() %} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
+        <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
         <td class="num">{{ q.eta }}</td>
       </tr>
       {% endfor %}

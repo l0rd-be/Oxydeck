@@ -158,7 +158,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Total uploaded", "Celkem odesláno"),
     ("Ratio", "Poměr"),
     ("Current speed", "Aktuální rychlost"),
-    ("Left", "Zbývá"),
     ("Free", "Volné"),
     ("Queued", "Ve frontě"),
     ("DL limit", "Limit DL"),

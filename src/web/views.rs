@@ -312,7 +312,8 @@ pub struct QueueRow {
     pub labels: Labels,
     pub percent: u8,
     pub size: Value,
-    pub left: Value,
+    /// Received so far, beside the size: the same way round as the progress bar.
+    pub done: Value,
     pub eta: Value,
     pub status: String,
     /// Host of its tracker, empty if unknown.
@@ -329,7 +330,7 @@ impl QueueRow {
             labels: Labels::new(q.id.clone(), &q.category, &q.tags),
             percent: q.percent,
             size: Value::new(q.size_bytes, fmt_bytes),
-            left: Value::new(q.left_bytes, fmt_bytes),
+            done: Value::with_zero(Some(q.size_bytes.saturating_sub(q.left_bytes)), fmt_bytes),
             eta: Value::new(q.eta_secs, fmt_duration),
             status: q.status.clone(),
             source: q.source.clone().unwrap_or_default(),
@@ -1055,6 +1056,28 @@ mod tests {
         let t = Totals::new(&all);
         assert!([&t.down, &t.received, &t.sent].into_iter().all(Value::is_none));
         assert_eq!((t.up, t.queue, t.ratio), (Some(Value::NONE), 0, None));
+    }
+
+    /// The queue shows what is received beside the size, like the progress bar, not what is left.
+    #[test]
+    fn a_queue_row_counts_what_is_received() {
+        let item = |size_bytes, left_bytes| crate::clients::QueueItem {
+            id: String::new(),
+            name: String::new(),
+            paused: false,
+            priority: crate::clients::Priority::Level(crate::clients::Level::Normal),
+            category: None,
+            tags: vec![],
+            percent: 0,
+            size_bytes,
+            left_bytes,
+            eta_secs: None,
+            status: String::new(),
+            source: None,
+        };
+        assert_eq!(QueueRow::new(&item(3000, 1000), 1).done, Value::new(2000, fmt_bytes));
+        // Nothing received yet is a figure, not a missing value.
+        assert_eq!(QueueRow::new(&item(3000, 3000), 1).done, Value::with_zero(Some(0), fmt_bytes));
     }
 
     #[test]

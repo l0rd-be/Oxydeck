@@ -161,7 +161,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Total uploaded", "Lähetetty yhteensä"),
     ("Ratio", "Suhde"),
     ("Current speed", "Nykyinen nopeus"),
-    ("Left", "Jäljellä"),
     ("Free", "Vapaana"),
     ("Queued", "Jonossa"),
     ("DL limit", "DL-rajoitus"),

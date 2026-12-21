@@ -161,7 +161,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Total uploaded", "Total envoyé"),
     ("Ratio", "Ratio"),
     ("Current speed", "Vitesse actuelle"),
-    ("Left", "Reste"),
     ("Free", "Libre"),
     ("Queued", "En file"),
     ("DL limit", "Limite DL"),
