@@ -9,8 +9,10 @@ Git).
 | Command | `dev/run.sh demo` | `dev/run.sh compose` |
 | SABnzbd and qBittorrent | fake, in memory, from `examples/mock.rs` | real, `linuxserver/sabnzbd` and `linuxserver/qbittorrent` |
 | Oxydeck | `cargo run`, on http://127.0.0.1:8080 | built from the `Dockerfile`, on http://127.0.0.1:8090 |
-| Needs | Rust | Docker Compose or podman-compose |
+| Needs | Rust and a C toolchain | Docker Compose or podman-compose |
 | Good for | most changes, fast to start, nothing to set up | checking against the real APIs |
+
+What to install for each is listed in [CONTRIBUTING.md](../CONTRIBUTING.md#prerequisites).
 
 ## Demo
 
@@ -18,16 +20,21 @@ Git).
 dev/run.sh demo
 ```
 
-It starts the fake servers, then Oxydeck from source with its database in `data/dev`. Open http://127.0.0.1:8080, create
-the admin account, then add:
+It starts the fake servers, then Oxydeck from source with its database in `data/dev`.
+Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: the two fake instances are already there.
+
+The script sets that admin through the environment and adds the instances on the first run.
+To add one by hand:
 
 | Software | Address | Username | API key or password |
 |---|---|---|---|
 | SABnzbd | `http://127.0.0.1:8085` | | `demo-sab` |
 | qBittorrent | `http://127.0.0.1:8086` | `demo` | `demo-qbit` |
 
-`OXYDECK_AUTH=none dev/run.sh demo` skips signing in; any other `OXYDECK_…` variable passes through as well. Ctrl-C
-stops both. A debug build reads `assets/` again at each request: a reload is enough after a CSS or script change.
+`OXYDECK_AUTH=none dev/run.sh demo` skips signing in.
+With `OXYDECK_ADMIN_USER` set, the script keeps your admin and adds no instance.
+Any other `OXYDECK_…` variable passes through as well.
+Ctrl-C stops both. A debug build reads `assets/` again at each request: a reload is enough after a CSS or script change.
 
 The fake servers are `examples/mock.rs`, whose top comment says what they do. To try the error paths:
 

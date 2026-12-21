@@ -5,10 +5,35 @@ Thanks for helping. Issues and pull requests are welcome on
 
 ## Prerequisites
 
-- Stable Rust with `rustfmt` and `clippy`, at least the `rust-version` of `Cargo.toml`. CI uses the version of
-  the `Dockerfile`'s builder image
-- Nothing else for the code: no JavaScript tooling, no database server. SQLite is built in
-- Docker Compose or podman-compose, only for the stack with real SABnzbd and qBittorrent
+To build, test and run the [demo](dev/README.md#demo):
+
+- Stable Rust with `rustfmt` and `clippy`, at least the `rust-version` of `Cargo.toml`, installed with
+  [rustup](https://rustup.rs): the Rust of a distribution is often too old.
+  CI uses the version of the `Dockerfile`'s builder image
+- A C toolchain: SQLite and the TLS library are compiled with the project
+- `git`, `bash` and `curl`: the demo script uses them
+- Ports 8080, 8085 and 8086 free on 127.0.0.1, for the demo
+- Network access on the first build, for the crates.
+  Behind a proxy, set `HTTPS_PROXY` first
+
+```sh
+# macOS
+xcode-select --install
+
+# Fedora, AlmaLinux, RHEL
+sudo dnf install -y gcc gcc-c++ make cmake perl git curl
+
+# Debian, Ubuntu
+sudo apt install -y build-essential cmake perl git curl
+```
+
+`cmake` and `perl` are there for the TLS library.
+A plain C compiler is often enough for it, but not on every system.
+
+Nothing else for the code: no JavaScript tooling, no database server, no OpenSSL headers.
+
+For the [stack with real SABnzbd and qBittorrent](dev/README.md#compose), only Docker Compose or podman-compose:
+Oxydeck is built in a container there, so Rust is not needed.
 
 ## Build and run
 
