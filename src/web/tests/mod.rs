@@ -429,6 +429,16 @@ async fn answers_are_compressed_on_request() {
     assert_eq!(encoding(&ask("/assets/fonts/inter-1.woff2", true).await.unwrap()), None);
 }
 
+/// Hashing the password takes a moment: the form says it was sent, from the script that marks it busy.
+#[tokio::test]
+async fn the_sign_in_form_can_say_it_was_sent() {
+    let (app, _) = app(false);
+    let page = body(app.oneshot(get_req("/login")).await.unwrap()).await;
+    assert!(page.contains("/assets/forms.js"), "{page}");
+    let (js, css) = (include_str!("../../../assets/forms.js"), include_str!("../../../assets/app.css"));
+    assert!(js.contains(r#"closest(".login")"#) && css.contains(".login .form[aria-busy] .btn"));
+}
+
 /// The Content-Security-Policy would silently refuse them.
 #[test]
 fn no_script_is_written_in_the_pages() {
