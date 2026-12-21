@@ -9,6 +9,10 @@ The container image on its own, the [Helm chart](#kubernetes-with-helm) on Kuber
 A release tagged `v0.1.0` gives the image and the chart the version `0.1.0`, without the "v". To run a commit that has
 no release, [build the image](development.md#building-the-image).
 
+![Oxydeck between the browser and the SABnzbd and qBittorrent instances, with its database and its secret key](architecture.drawio.png)
+
+The drawing opens in [draw.io](https://www.drawio.com/) as it is: the diagram is stored in the image.
+
 ## Container
 
 ```sh
