@@ -1,7 +1,7 @@
 {% extends "bare.html" %}
 {% block title %}{{ t!("First instance") }}{% endblock %}
 {% block scripts %}
-  <script src="/assets/vendor/htmx.min.js" defer></script>
+  <script src="/assets/vendor/htmx.min.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/forms.js?v={{ crate::web::asset_v() }}" defer></script>
 {% endblock %}
 {% block content %}

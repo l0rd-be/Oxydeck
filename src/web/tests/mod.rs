@@ -48,6 +48,23 @@ fn static_files_are_kept_only_at_their_versioned_address() {
     }
 }
 
+/// Without its version a file is "no-cache", and the browser fetches it whole at every page: that was the blank
+/// screen between two pages, htmx and uPlot coming again each time. Read in the templates, to cover every page.
+#[test]
+fn templates_give_every_static_file_its_versioned_address() {
+    let mut seen = 0;
+    for entry in std::fs::read_dir("templates").unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        for file in text.split("\"/assets/").skip(1).map(|s| s.split('"').next().unwrap()) {
+            seen += 1;
+            let kept = file.starts_with("fonts/") || file.contains("?v={{ crate::web::asset_v() }}");
+            assert!(kept, "{}: {file}", path.display());
+        }
+    }
+    assert!(seen > 10, "{seen}");
+}
+
 /// Back and Forward ask for the history again, as htmx does: the whole page, not the list alone.
 /// Nothing of a page stays in the browser's storage after sign-out.
 #[tokio::test]

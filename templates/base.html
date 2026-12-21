@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="{{ nav.look.scheme() }}">
   <title>{% block title %}{{ crate::APP_NAME }}{% endblock %}</title>
   <link rel="icon" href="/assets/favicon.svg?v={{ crate::web::asset_v() }}" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/vendor/uPlot.min.css">
+  <link rel="stylesheet" href="/assets/vendor/uPlot.min.css?v={{ crate::web::asset_v() }}">
   {% include "font.html" %}
   <link rel="stylesheet" href="/assets/app.css?v={{ crate::web::asset_v() }}">
   <script src="/assets/nav.js?v={{ crate::web::asset_v() }}"></script>
-  <script src="/assets/vendor/htmx.min.js" defer></script>
-  <script src="/assets/vendor/uPlot.iife.min.js" defer></script>
+  <script src="/assets/vendor/htmx.min.js?v={{ crate::web::asset_v() }}" defer></script>
+  <script src="/assets/vendor/uPlot.iife.min.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/format.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/forms.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/dialogs.js?v={{ crate::web::asset_v() }}" defer></script>
