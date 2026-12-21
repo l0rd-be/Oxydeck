@@ -1,0 +1,75 @@
+# The demo in containers: Oxydeck with fake SABnzbd and qBittorrent, an admin (demo / demo) and both instances set.
+# Nothing to build, nothing to install but Docker Compose or podman-compose:
+#   docker compose -f dev/demo-compose.yml up -d      then open http://127.0.0.1:8080
+#   docker compose -f dev/demo-compose.yml down -v    removes it, volumes included
+# Demo only: the password is public, and the port is published on 127.0.0.1 alone. See dev/README.md.
+# To try images built here, set OXYDECK_IMAGE and OXYDECK_MOCK_IMAGE.
+name: oxydeck-demo
+
+x-helper: &helper
+  # A small image with a shell and curl: the images of Oxydeck have neither.
+  image: docker.io/curlimages/curl:8.11.1
+  restart: "no"
+
+services:
+  # Writes a throwaway secret key on first start; Oxydeck does not start without one.
+  key:
+    <<: *helper
+    user: "0"
+    volumes:
+      - key:/key
+    entrypoint: ["sh", "-c"]
+    command:
+      - test -s /key/secret-key || { head -c 32 /dev/urandom | base64 > /key/secret-key; chmod 644 /key/secret-key; }
+
+  oxydeck:
+    image: ${OXYDECK_IMAGE:-ghcr.io/l0rd-be/oxydeck:latest}
+    depends_on:
+      key:
+        condition: service_completed_successfully
+    environment:
+      OXYDECK_SECRET_KEY_FILE: /key/secret-key
+      OXYDECK_PUBLIC_URL: http://127.0.0.1:8080
+      OXYDECK_ADMIN_USER: demo
+      # The hash of "demo", from `oxydeck hash-password demo`. "$$" is a "$" for Compose.
+      OXYDECK_ADMIN_PASSWORD_HASH: $$argon2id$$v=19$$m=19456,t=2,p=1$$UJlpTL80HtgaFgj/9RshbA$$e4psKyMTqUUXieISrKIJFKv6CtqZI5qlYMaoT3mGbDw
+    volumes:
+      - key:/key:ro
+      - data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+
+  # The fake servers only listen on 127.0.0.1: they share the network of Oxydeck, which reaches them there.
+  mock:
+    image: ${OXYDECK_MOCK_IMAGE:-ghcr.io/l0rd-be/oxydeck-mock:latest}
+    network_mode: service:oxydeck
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+
+  # Adds the two fake instances once Oxydeck answers, unless they are there from an earlier start.
+  setup:
+    <<: *helper
+    network_mode: service:oxydeck
+    depends_on:
+      oxydeck:
+        condition: service_healthy
+      mock:
+        condition: service_started
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        url=http://127.0.0.1:8080
+        post() { curl -fsS -o /dev/null -b /tmp/jar -c /tmp/jar -H "Origin: $$url" "$$@"; }
+        post "$$url/login" -d username=demo -d password=demo
+        if curl -fsS -b /tmp/jar "$$url/instances" | grep -q 127.0.0.1:8085; then exit 0; fi
+        post "$$url/instances" -d kind=sabnzbd -d name=SABnzbd -d base_url=http://127.0.0.1:8085 -d secret=demo-sab -d enabled=on
+        post "$$url/instances" -d kind=qbittorrent -d name=qBittorrent -d base_url=http://127.0.0.1:8086 -d username=demo -d secret=demo-qbit -d enabled=on
+        echo "Oxydeck is ready on $$url: sign in with demo / demo"
+
+volumes:
+  key:
+  data:
