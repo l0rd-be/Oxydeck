@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a development setup of Oxydeck. Two choices:
-#   dev/run.sh demo      fake SABnzbd and qBittorrent (cargo run --example mock), then Oxydeck from source
+#   dev/run.sh demo      fake SABnzbd and qBittorrent (cargo run --example mock), then Oxydeck from source,
+#                        with an admin (demo / demo) and the two instances already set
 #   dev/run.sh compose   real SABnzbd and qBittorrent in containers, with Oxydeck built from the Dockerfile
 #   dev/run.sh down      stops the compose stack, keeping its volumes
 # The demo keeps its database in data/dev, apart from any other: its key is the one made here.
@@ -37,10 +38,31 @@ case "${1:-demo}" in
     mock=$!
     trap 'kill "$mock" 2>/dev/null || true' EXIT
     echo "Fake servers: SABnzbd on http://127.0.0.1:8085 (API key demo-sab), qBittorrent on http://127.0.0.1:8086 (demo / demo-qbit)"
+    url="${OXYDECK_PUBLIC_URL:-http://127.0.0.1:8080}"
+    # An admin fixed by the environment, demo / demo, unless the caller chose its own or no sign-in at all.
+    if [ -z "${OXYDECK_AUTH:-}${OXYDECK_ADMIN_USER:-}" ]; then
+      cargo build
+      export OXYDECK_ADMIN_USER=demo
+      OXYDECK_ADMIN_PASSWORD_HASH=$(target/debug/oxydeck hash-password demo)
+      export OXYDECK_ADMIN_PASSWORD_HASH
+      echo "Oxydeck on $url: sign in with demo / demo, the two fake instances are added for you"
+    fi
+    # Once Oxydeck answers, add the two fake instances, unless they are there from an earlier run.
+    (
+      jar=$(mktemp)
+      trap 'rm -f "$jar"' EXIT
+      post() { curl -fsS -o /dev/null -b "$jar" -c "$jar" -H "Origin: $url" "$@"; }
+      for _ in $(seq 60); do curl -fsS -o /dev/null "$url/healthz" 2>/dev/null && break; sleep 1; done
+      post "$url/login" -d username=demo -d password=demo 2>/dev/null || true
+      grep -q 127.0.0.1:8085 <<<"$(curl -fsS -b "$jar" "$url/instances")" && exit
+      post "$url/instances" -d kind=sabnzbd -d name=SABnzbd -d base_url=http://127.0.0.1:8085 -d secret=demo-sab -d enabled=on
+      post "$url/instances" -d kind=qbittorrent -d name=qBittorrent -d base_url=http://127.0.0.1:8086 \
+        -d username=demo -d secret=demo-qbit -d enabled=on
+    ) &
     OXYDECK_SECRET_KEY_FILE="$key" \
     OXYDECK_DATA_DIR="${OXYDECK_DATA_DIR:-./data/dev}" \
     OXYDECK_LISTEN="${OXYDECK_LISTEN:-127.0.0.1:8080}" \
-    OXYDECK_PUBLIC_URL="${OXYDECK_PUBLIC_URL:-http://127.0.0.1:8080}" \
+    OXYDECK_PUBLIC_URL="$url" \
     OXYDECK_DEMO_RELEASE="${OXYDECK_DEMO_RELEASE:-}" \
       cargo run
     ;;
