@@ -9,8 +9,10 @@ Git).
 | Command | `dev/run.sh demo` | `dev/run.sh compose` |
 | SABnzbd and qBittorrent | fake, in memory, from `examples/mock.rs` | real, `linuxserver/sabnzbd` and `linuxserver/qbittorrent` |
 | Oxydeck | `cargo run`, on http://127.0.0.1:8080 | built from the `Dockerfile`, on http://127.0.0.1:8090 |
-| Needs | Rust | Docker Compose or podman-compose |
+| Needs | Rust and a C toolchain | Docker Compose or podman-compose |
 | Good for | most changes, fast to start, nothing to set up | checking against the real APIs |
+
+What to install for each is listed in [CONTRIBUTING.md](../CONTRIBUTING.md#prerequisites).
 
 ## Demo
 
