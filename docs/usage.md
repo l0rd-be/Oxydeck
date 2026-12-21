@@ -118,6 +118,18 @@ admins. It installs nothing. It asks GitHub at most every 6 hours per software, 
 request says nothing about the installation. If `api.github.com` can't be reached, only the installed version shows.
 Turning the check off in Settings stops every request to GitHub.
 
+## Supported versions
+
+| Client | Minimum | Tested |
+|---|---|---|
+| SABnzbd | 3.2 | 5.2 |
+| qBittorrent | 4.1.4 | 5.3 |
+
+"Tested" is the version of the [compose stack](../dev/README.md#compose).
+"Minimum" comes from reading the API history of each client, not from a run: below it, a call Oxydeck makes is missing.
+Versions in between are expected to work.
+Tell us in an issue if one does not.
+
 ## Known limitations
 
 - OpenID Connect groups are read at sign-in: leaving a group takes effect at the next sign-in
