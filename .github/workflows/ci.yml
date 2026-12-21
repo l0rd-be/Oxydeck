@@ -1,4 +1,4 @@
-# Checks on every push and pull request: Rust, dependencies, Helm chart, workflows and the container build.
+# Checks on every push and pull request: Rust, dependencies, secrets, Helm chart, workflows and the container build.
 # Nothing is published here; release.yml does that on a version tag.
 name: CI
 
@@ -92,6 +92,30 @@ jobs:
           tool: cargo-deny
       # Vulnerabilities and yanked crates, licences, sources: the rules are in deny.toml.
       - run: cargo deny check
+
+  secrets:
+    name: gitleaks
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history: a secret removed by a later commit is still published.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSLo gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
+      # --redact: a finding must not be printed whole in a log anyone can read.
+      - run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner'
 
   chart:
     name: Helm chart

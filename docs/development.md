@@ -65,6 +65,7 @@ Open http://localhost:18080, create the account, then add the two instances of t
 trivy image oxydeck:local
 trivy fs --scanners vuln Cargo.lock
 cargo deny check
+gitleaks git --redact
 helm lint --strict charts/oxydeck --set secret.secretKey=x
 trivy config --helm-set secret.secretKey=x charts/oxydeck
 ```
