@@ -40,4 +40,8 @@ cosign verify ghcr.io/l0rd-be/oxydeck:0.1.0 \
 
 The chart is checked the same way, at `ghcr.io/l0rd-be/charts/oxydeck:0.1.0`.
 
+Each release also carries `oxydeck-<version>.cdx.json`, the list of every crate built into the binaries, in the
+[CycloneDX](https://cyclonedx.org/) format. To read it without installing anything, open it in
+[Sunshine](https://cyclonedx.github.io/Sunshine/): the file stays in the browser.
+
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).
