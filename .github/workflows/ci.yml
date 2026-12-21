@@ -24,9 +24,38 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # A pull request that only touches documentation or the development stack skips the Rust and image builds.
+  # The jobs still report, as skipped, so the checks required on main are met.
+  changes:
+    name: what changed
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only "$BASE"...HEAD)
+            echo "$files"
+            grep -qvE '^(docs/|dev/|.*\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/)' <<<"$files" || code=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   rust:
     name: fmt, clippy, tests
-    if: github.event_name != 'schedule'
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -47,9 +76,11 @@ jobs:
       - run: cargo test --locked
 
   # The release builds these four targets; find out before the tag that one no longer compiles.
+  # Skipped step by step: a matrix job skipped as a whole reports under one name, "cargo check (${{ matrix.name }})",
+  # and the two checks required on main would wait for ever.
   platforms:
     name: cargo check (${{ matrix.name }})
-    if: github.event_name != 'schedule'
+    needs: changes
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -66,17 +97,22 @@ jobs:
     env:
       ARM: ${{ matrix.arm }}
       INTEL: ${{ matrix.intel }}
+      CODE: ${{ needs.changes.outputs.code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CODE == 'true'
         with:
           persist-credentials: false
       - name: Install the Rust of the Dockerfile
+        if: env.CODE == 'true'
         run: |
           rust=$(sed -n 's/^FROM .*rust:\([0-9.]*\)-.*/\1/p' Dockerfile)
           rustup toolchain install "${rust:?not found in the Dockerfile}" --profile minimal --target "$ARM" --target "$INTEL"
           rustup default "$rust"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.CODE == 'true'
       - run: cargo check --locked --all-targets --target "$ARM" --target "$INTEL"
+        if: env.CODE == 'true'
 
   deny:
     name: cargo deny
@@ -163,7 +199,8 @@ jobs:
 
   image:
     name: container image (no push)
-    if: github.event_name != 'schedule'
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
