@@ -315,6 +315,8 @@ pub struct QueueRow {
     pub left: Value,
     pub eta: Value,
     pub status: String,
+    /// Host of its tracker, empty if unknown.
+    pub source: String,
 }
 
 impl QueueRow {
@@ -330,6 +332,7 @@ impl QueueRow {
             left: Value::new(q.left_bytes, fmt_bytes),
             eta: Value::new(q.eta_secs, fmt_duration),
             status: q.status.clone(),
+            source: q.source.clone().unwrap_or_default(),
         }
     }
 }
@@ -347,6 +350,8 @@ pub struct HistoryRow {
     pub duration: Value,
     pub postproc: String,
     pub fail: String,
+    /// Host of its tracker or indexer, empty if unknown.
+    pub source: String,
     /// Identifier within the software.
     pub id: String,
     /// "delete" for a torrent, "retry" for a SABnzbd failure; nothing else, nor without the right to control the instance.
@@ -384,6 +389,7 @@ impl HistoryRow {
             duration: Value::new(h.duration_secs, fmt_duration),
             postproc: h.postproc_secs.map_or_else(String::new, |s| t!("post-processing {0}", fmt_duration(s))),
             fail: h.fail_message.clone().unwrap_or_default(),
+            source: h.source.clone().unwrap_or_default(),
             id: h.id.clone(),
             action,
         }

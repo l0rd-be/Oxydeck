@@ -14,6 +14,12 @@ use crate::store::{Instance, Kind};
 
 pub const HTTP_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Where a download comes from: the host alone. A tracker or indexer address often holds a personal key, which
+/// must reach neither the screen nor the logs.
+pub fn host_of(address: &str) -> Option<String> {
+    reqwest::Url::parse(address.trim()).ok()?.host_str().map(str::to_string)
+}
+
 /// Built once and handed to everything that calls out: one connection pool, certificates read once.
 pub fn http() -> reqwest::Client {
     reqwest::Client::builder().timeout(HTTP_TIMEOUT).build().expect("HTTP client")
@@ -102,6 +108,8 @@ pub struct QueueItem {
     pub left_bytes: u64,
     pub eta_secs: Option<u64>,
     pub status: String,
+    /// Host of the tracker it comes from (qBittorrent only: the queue of SABnzbd does not say).
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -141,6 +149,8 @@ pub struct HistoryItem {
     pub duration_secs: Option<u64>,
     pub postproc_secs: Option<u64>,
     pub fail_message: Option<String>,
+    /// Host of the tracker or indexer it came from, if the software knows.
+    pub source: Option<String>,
 }
 
 impl HistoryItem {
@@ -304,6 +314,26 @@ impl Client {
         match self {
             Client::Sab(_) => bail!(msg!("SABnzbd uploads nothing: no upload limit")),
             Client::Qbit(c) => c.set_upload_limit(bps).await,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::host_of;
+
+    #[test]
+    fn only_the_host_of_a_source_is_kept() {
+        for (address, host) in [
+            ("https://tracker.example:8443/announce/PERSONALKEY", Some("tracker.example")),
+            ("udp://tracker.example:6969/announce?passkey=KEY", Some("tracker.example")),
+            ("https://user:KEY@indexer.example/details/1", Some("indexer.example")),
+            // What qBittorrent writes for a torrent without a tracker, and a file sent by Sonarr.
+            ("** [DHT] **", None),
+            ("Some.Release.nzb", None),
+            ("", None),
+        ] {
+            assert_eq!(host_of(address).as_deref(), host, "{address}");
         }
     }
 }

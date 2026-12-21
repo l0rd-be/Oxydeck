@@ -55,6 +55,9 @@ time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says w
 ## History
 
 - For qBittorrent, the history is the completed torrents still present
+- Under the name, the host a download came from: the tracker for qBittorrent, in the queue too, and the indexer for
+  SABnzbd. Only the host is shown, never the rest of the address, which often holds a personal key. SABnzbd knows no
+  origin for a queued download, nor for an NZB sent as a file, as Sonarr and Radarr often do
 - A SABnzbd failure keeps its reason and a "Retry" button. On success the download goes back to the queue and leaves
   the history; SABnzbd refuses if it has nothing left to resume from, and the row then stays
 

@@ -8,7 +8,7 @@
   <tbody>
     {% for r in rows %}
     <tr>
-      <td class="name" title="{{ r.name }}">{{ r.name }}{% if !r.fail.is_empty() %}<span class="sub bad">{{ r.fail }}</span>{% endif %}</td>
+      <td class="name" title="{{ r.name }}">{{ r.name }}{% if !r.fail.is_empty() %}<span class="sub bad">{{ r.fail }}</span>{% endif %}{% if !r.source.is_empty() %}<span class="sub source">{{ r.source }}</span>{% endif %}</td>
       <td><a class="name" href="/instances/{{ r.instance_id }}">{{ r.instance }}</a><span class="sub">{{ r.kind }}</span></td>
       <td class="chips labels">{% let l = &r.labels %}{% include "labels.html" %}</td>
       <td class="num wide">{{ r.size }}</td>
