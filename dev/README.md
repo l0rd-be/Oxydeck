@@ -50,7 +50,7 @@ docker compose -f dev/docker-compose.yml down -v    # stop and delete every volu
 |---|---|---|---|
 | Oxydeck | http://127.0.0.1:8090 | | `oxydeck-data` |
 | SABnzbd | http://127.0.0.1:8095 | `http://sabnzbd:8080` | `sabnzbd-config`, `sabnzbd-downloads`, `sabnzbd-incomplete` |
-| qBittorrent | http://127.0.0.1:8096 | `http://qbittorrent:8080` | `qbittorrent-config`, `qbittorrent-downloads` |
+| qBittorrent | http://127.0.0.1:8096 | `http://qbittorrent:8096` | `qbittorrent-config`, `qbittorrent-downloads` |
 
 The image tags are pinned; change them in `dev/docker-compose.yml`. Volumes survive `down`, so the settings below are
 needed once.
