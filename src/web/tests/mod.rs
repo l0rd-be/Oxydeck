@@ -1580,6 +1580,16 @@ async fn a_failed_pause_returns_the_figures_with_the_error() {
 }
 
 /// The sign-in logo is drawn in the page, so that its electron can be seen leaving the nucleus.
+/// A refused sign-in is announced like every other failure: the crossed circle and the thick border.
+#[tokio::test]
+async fn a_refused_sign_in_shows_the_crossed_circle() {
+    let (app, _) = app(false);
+    let page = body(app.oneshot(form("/login", "username=admin&password=nope")).await.unwrap()).await;
+    let alert = page.split(r#"<p class="result alert" role="alert">"#).nth(1).expect("the message of a failure");
+    let alert = alert.split("</p>").next().unwrap();
+    assert!(alert.contains(r##"#circle-x"/></svg><span>"##) && alert.ends_with("</span>"), "{alert}");
+}
+
 #[tokio::test]
 async fn the_sign_in_logo_has_its_moving_parts() {
     let (app, _) = app(false);

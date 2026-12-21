@@ -787,7 +787,8 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 @keyframes electron-out { from { translate: 176px 176px; scale: 0; } 35% { scale: 1; } }
 @keyframes trail-out { from { stroke-dashoffset: 91; opacity: 0; } 1% { opacity: 1; } }
 @keyframes head-out { from { stroke-dashoffset: 32; opacity: 0; } 1% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .login::before, .login-logo * { animation: none; } }
+/* :is() gives the rule the weight of the ones it undoes: a bare `*` would lose to `.login-logo .trail`. */
+@media (prefers-reduced-motion: reduce) { .login::before, .login-logo :is(.electron, .trail, .head) { animation: none; } }
 
 @container (max-width: 52rem) {
   .instance-layout { grid-template: none / minmax(0, 1fr); }
