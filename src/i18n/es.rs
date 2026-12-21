@@ -1,7 +1,7 @@
 //! Spanish: (English text of the code, translation). A test reports forgotten texts and those no longer used.
 #[rustfmt::skip]
 pub const TEXTS: &[(&str, &str)] = &[
-    // Navigation et mots communs
+    // Navigation and common words
     ("Main navigation", "Navegación principal"),
     ("{0}, home", "{0}, inicio"),
     ("Version {0}", "Versión {0}"),
@@ -12,7 +12,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("History", "Historial"),
     ("Instances", "Instancias"),
     ("Users", "Usuarios"),
-    // Rôles et droits
+    // Roles and rights
     ("Viewer", "Lector"),
     ("Instance admin", "Admin de instancia"),
     ("Global admin", "Admin general"),
@@ -49,7 +49,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Test", "Probar"),
     ("Test connection", "Probar la conexión"),
     ("{0}: {1}", "{0}: {1}"),
-    // Unités et durées
+    // Units and durations
     ("{0}%", "{0} %"),
     ("{0} d {1} h", "{0} d {1} h"),
     ("{0} h {1}", "{0} h {1}"),
@@ -60,7 +60,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("2 h", "2 h"),
     ("none", "ninguno"),
     ("no value", "sin valor"),
-    // Connexion et première configuration
+    // Sign-in and first setup
     ("User", "Usuario"),
     ("Username", "Usuario"),
     ("Password", "Contraseña"),
@@ -83,7 +83,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Skip", "Omitir"),
     ("The first setup is already done", "La configuración inicial ya está hecha"),
     ("the two passwords don't match", "las dos contraseñas no coinciden"),
-    // Tableau de bord et page d'une instance
+    // Dashboard and instance page
     ("Add an instance", "Añadir una instancia"),
     ("Tags:", "Etiquetas:"),
     ("Add a download", "Añadir una descarga"),
@@ -203,7 +203,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("paused", "en pausa"),
     ("paused ({0})", "en pausa ({0})"),
     ("online", "en línea"),
-    // Historique
+    // History
     ("Instance", "Instancia"),
     ("Per page", "Por página"),
     ("All", "Todas"),
@@ -224,7 +224,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("finished", "terminado"),
     ("failed", "error"),
     ("post-processing {0}", "posprocesamiento {0}"),
-    // Gestion des instances
+    // Instance management
     ("No instance", "Ninguna instancia"),
     ("Delete an instance", "Eliminar una instancia"),
     ("Its graph history will be lost", "Se perderá su historial de gráficos"),
@@ -249,7 +249,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("encrypted secret too short", "secreto cifrado demasiado corto"),
     ("can't decrypt the secret (did OXYDECK_SECRET_KEY change?)", "no se puede descifrar el secreto (¿ha cambiado OXYDECK_SECRET_KEY?)"),
     ("rendering error", "error al generar la página"),
-    // Comptes locaux
+    // Local accounts
     ("Add a local account", "Añadir una cuenta local"),
     ("Created", "Creada el"),
     ("current", "actual"),
@@ -266,14 +266,14 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("an account already exists", "ya existe una cuenta"),
     ("account not found", "cuenta no encontrada"),
     ("can't delete the last local account", "no se puede eliminar la última cuenta local"),
-    // Compte et préférences
+    // Account and preferences
     ("{0}'s account", "Cuenta de {0}"),
     ("My preferences", "Mis preferencias"),
     ("Display name", "Nombre mostrado"),
     ("Name saved", "Nombre guardado"),
     ("The name comes from the OpenID Connect provider", "El nombre viene del proveedor OpenID Connect"),
     ("the display name must fit on one line, with at most {0} characters", "el nombre mostrado debe caber en una línea, con {0} caracteres como máximo"),
-    // Réglages
+    // Settings
     ("Display", "Visualización"),
     ("Units", "Unidades"),
     ("unknown unit", "unidad desconocida"),
@@ -339,7 +339,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("the issuer address has changed: enter the secret again", "la dirección del emisor ha cambiado: hay que introducir de nuevo el secreto"),
     ("the secret is required", "el secreto es obligatorio"),
     ("the client ID and the allowed group are required", "el ID de cliente y el grupo autorizado son obligatorios"),
-    // Échanges avec le fournisseur OpenID Connect
+    // Exchanges with the OpenID Connect provider
     ("invalid address: {0}", "dirección no válida: {0}"),
     ("{0} must start with https://", "{0} debe empezar por https://"),
     ("provider can't be reached ({0}): {1}", "no se puede contactar con el proveedor ({0}): {1}"),
@@ -361,7 +361,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("missing code", "falta el código"),
     ("attempt missing or expired, start again", "intento ausente o caducado, hay que empezar de nuevo"),
     ("attempt invalid or expired, start again", "intento no válido o caducado, hay que empezar de nuevo"),
-    // Échanges avec SABnzbd et qBittorrent
+    // Exchanges with SABnzbd and qBittorrent
     ("SABnzbd: {0}", "SABnzbd: {0}"),
     ("SABnzbd answered HTTP {0}", "SABnzbd ha respondido HTTP {0}"),
     ("SABnzbd can't be reached: {0}", "No se puede contactar con SABnzbd: {0}"),

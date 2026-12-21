@@ -1,7 +1,7 @@
 //! Czech: (English text of the code, translation). A test reports forgotten texts and those no longer used.
 #[rustfmt::skip]
 pub const TEXTS: &[(&str, &str)] = &[
-    // Navigation et mots communs
+    // Navigation and common words
     ("Main navigation", "Hlavní navigace"),
     ("{0}, home", "{0}, domů"),
     ("Version {0}", "Verze {0}"),
@@ -12,7 +12,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("History", "Historie"),
     ("Instances", "Instance"),
     ("Users", "Uživatelé"),
-    // Rôles et droits
+    // Roles and rights
     ("Viewer", "Čtenář"),
     ("Instance admin", "Správce instance"),
     ("Global admin", "Hlavní správce"),
@@ -49,7 +49,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Test", "Otestovat"),
     ("Test connection", "Otestovat připojení"),
     ("{0}: {1}", "{0}: {1}"),
-    // Unités et durées
+    // Units and durations
     ("{0}%", "{0} %"),
     ("{0} d {1} h", "{0} d {1} h"),
     ("{0} h {1}", "{0} h {1}"),
@@ -60,7 +60,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("2 h", "2 h"),
     ("none", "žádný"),
     ("no value", "žádná hodnota"),
-    // Connexion et première configuration
+    // Sign-in and first setup
     ("User", "Uživatel"),
     ("Username", "Uživatelské jméno"),
     ("Password", "Heslo"),
@@ -83,7 +83,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Skip", "Přeskočit"),
     ("The first setup is already done", "Počáteční nastavení je už hotové"),
     ("the two passwords don't match", "hesla se neshodují"),
-    // Tableau de bord et page d'une instance
+    // Dashboard and instance page
     ("Add an instance", "Přidat instanci"),
     ("Tags:", "Štítky:"),
     ("Add a download", "Přidat stahování"),
@@ -203,7 +203,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("paused", "pozastavená"),
     ("paused ({0})", "pozastavená ({0})"),
     ("online", "online"),
-    // Historique
+    // History
     ("Instance", "Instance"),
     ("Per page", "Na stránku"),
     ("All", "Všechny"),
@@ -224,7 +224,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("finished", "dokončeno"),
     ("failed", "chyba"),
     ("post-processing {0}", "následné zpracování {0}"),
-    // Gestion des instances
+    // Instance management
     ("No instance", "Žádná instance"),
     ("Delete an instance", "Smazat instanci"),
     ("Its graph history will be lost", "Historie jejích grafů bude ztracena"),
@@ -249,7 +249,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("encrypted secret too short", "zašifrované tajemství je příliš krátké"),
     ("can't decrypt the secret (did OXYDECK_SECRET_KEY change?)", "tajemství nelze dešifrovat (změnil se OXYDECK_SECRET_KEY?)"),
     ("rendering error", "chyba při vykreslení stránky"),
-    // Comptes locaux
+    // Local accounts
     ("Add a local account", "Přidat místní účet"),
     ("Created", "Vytvořen"),
     ("current", "aktuální"),
@@ -266,14 +266,14 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("an account already exists", "účet už existuje"),
     ("account not found", "účet nenalezen"),
     ("can't delete the last local account", "poslední místní účet nelze smazat"),
-    // Compte et préférences
+    // Account and preferences
     ("{0}'s account", "Účet {0}"),
     ("My preferences", "Moje předvolby"),
     ("Display name", "Zobrazované jméno"),
     ("Name saved", "Jméno uloženo"),
     ("The name comes from the OpenID Connect provider", "Jméno pochází od poskytovatele OpenID Connect"),
     ("the display name must fit on one line, with at most {0} characters", "zobrazované jméno se musí vejít na jeden řádek a mít nejvýše {0} znaků"),
-    // Réglages
+    // Settings
     ("Display", "Zobrazení"),
     ("Units", "Jednotky"),
     ("unknown unit", "neznámá jednotka"),
@@ -339,7 +339,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("the issuer address has changed: enter the secret again", "adresa vydavatele se změnila: tajemství je třeba zadat znovu"),
     ("the secret is required", "tajemství je povinné"),
     ("the client ID and the allowed group are required", "ID klienta a povolená skupina jsou povinné"),
-    // Échanges avec le fournisseur OpenID Connect
+    // Exchanges with the OpenID Connect provider
     ("invalid address: {0}", "neplatná adresa: {0}"),
     ("{0} must start with https://", "{0} musí začínat https://"),
     ("provider can't be reached ({0}): {1}", "poskytovatel není dostupný ({0}): {1}"),
@@ -361,7 +361,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("missing code", "chybí kód"),
     ("attempt missing or expired, start again", "pokus chybí nebo vypršel, je třeba začít znovu"),
     ("attempt invalid or expired, start again", "pokus je neplatný nebo vypršel, je třeba začít znovu"),
-    // Échanges avec SABnzbd et qBittorrent
+    // Exchanges with SABnzbd and qBittorrent
     ("SABnzbd: {0}", "SABnzbd: {0}"),
     ("SABnzbd answered HTTP {0}", "SABnzbd odpověděl HTTP {0}"),
     ("SABnzbd can't be reached: {0}", "SABnzbd není dostupný: {0}"),

@@ -1,7 +1,7 @@
 //! French: (English text of the code, translation). A test reports forgotten texts and those no longer used.
 #[rustfmt::skip]
 pub const TEXTS: &[(&str, &str)] = &[
-    // Navigation et mots communs
+    // Navigation and common words
     ("Main navigation", "Navigation principale"),
     ("{0}, home", "{0}, accueil"),
     ("Version {0}", "Version {0}"),
@@ -12,7 +12,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("History", "Historique"),
     ("Instances", "Instances"),
     ("Users", "Utilisateurs"),
-    // Rôles et droits
+    // Roles and rights
     ("Viewer", "Lecture seule"),
     ("Instance admin", "Admin d'instance"),
     ("Global admin", "Admin général"),
@@ -50,7 +50,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Test connection", "Tester la connexion"),
     ("{0}: {1}", "{0} : {1}"),
 
-    // Unités et durées
+    // Units and durations
     ("{0}%", "{0}\u{202f}%"),
     ("{0} d {1} h", "{0} j {1} h"),
     ("{0} h {1}", "{0} h {1}"),
@@ -62,7 +62,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("none", "aucune"),
     ("no value", "aucune valeur"),
 
-    // Connexion et première configuration
+    // Sign-in and first setup
     ("User", "Utilisateur"),
     ("Username", "Identifiant"),
     ("Password", "Mot de passe"),
@@ -86,7 +86,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("The first setup is already done", "La configuration initiale est déjà faite"),
     ("the two passwords don't match", "les deux mots de passe sont différents"),
 
-    // Tableau de bord et page d'une instance
+    // Dashboard and instance page
     ("Add an instance", "Ajouter une instance"),
     ("Tags:", "Tags :"),
     ("Add a download", "Ajouter un téléchargement"),
@@ -207,7 +207,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("paused ({0})", "en pause ({0})"),
     ("online", "en ligne"),
 
-    // Historique
+    // History
     ("Instance", "Instance"),
     ("Per page", "Par page"),
     ("All", "Toutes"),
@@ -229,7 +229,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("failed", "échec"),
     ("post-processing {0}", "post-traitement {0}"),
 
-    // Gestion des instances
+    // Instance management
     ("No instance", "Aucune instance"),
     ("Delete an instance", "Supprimer une instance"),
     ("Its graph history will be lost", "Son historique de graphes sera perdu"),
@@ -255,7 +255,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("can't decrypt the secret (did OXYDECK_SECRET_KEY change?)", "impossible de déchiffrer le secret (OXYDECK_SECRET_KEY a changé ?)"),
     ("rendering error", "erreur de rendu"),
 
-    // Comptes locaux
+    // Local accounts
     ("Add a local account", "Ajouter un compte local"),
     ("Created", "Créé le"),
     ("current", "actuel"),
@@ -273,7 +273,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("account not found", "compte introuvable"),
     ("can't delete the last local account", "impossible de supprimer le dernier compte local"),
 
-    // Compte et préférences
+    // Account and preferences
     ("{0}'s account", "Compte de {0}"),
     ("My preferences", "Mes préférences"),
     ("Display name", "Nom affiché"),
@@ -281,7 +281,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("The name comes from the OpenID Connect provider", "Le nom vient du fournisseur OpenID Connect"),
     ("the display name must fit on one line, with at most {0} characters", "le nom affiché doit tenir sur une ligne, en {0} caractères au plus"),
 
-    // Réglages
+    // Settings
     ("Display", "Affichage"),
     ("Units", "Unités"),
     ("unknown unit", "unité inconnue"),
@@ -348,7 +348,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("the secret is required", "le secret est obligatoire"),
     ("the client ID and the allowed group are required", "l'ID client et le groupe autorisé sont obligatoires"),
 
-    // Échanges avec le fournisseur OpenID Connect
+    // Exchanges with the OpenID Connect provider
     ("invalid address: {0}", "adresse invalide : {0}"),
     ("{0} must start with https://", "{0} doit commencer par https://"),
     ("provider can't be reached ({0}): {1}", "fournisseur injoignable ({0}) : {1}"),
@@ -371,7 +371,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("attempt missing or expired, start again", "tentative absente ou expirée, à recommencer"),
     ("attempt invalid or expired, start again", "tentative invalide ou expirée, à recommencer"),
 
-    // Échanges avec SABnzbd et qBittorrent
+    // Exchanges with SABnzbd and qBittorrent
     ("SABnzbd: {0}", "SABnzbd : {0}"),
     ("SABnzbd answered HTTP {0}", "SABnzbd a répondu HTTP {0}"),
     ("SABnzbd can't be reached: {0}", "SABnzbd injoignable : {0}"),
