@@ -188,9 +188,10 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          # macos-15 is Apple silicon; it also builds for Intel Macs.
-          - { os: macos-15, target: aarch64-apple-darwin }
-          - { os: macos-15, target: x86_64-apple-darwin }
+          # macos-15-intel is an Intel Mac; it also builds for Apple silicon. The Apple silicon runners (macos-15) run
+          # short: a job waits fifteen minutes for one, then is cancelled.
+          - { os: macos-15-intel, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, target: x86_64-apple-darwin }
           # windows-2025 is x86_64; MSVC cross-compiles for Windows on Arm.
           - { os: windows-2025, target: x86_64-pc-windows-msvc }
           - { os: windows-2025, target: aarch64-pc-windows-msvc }
