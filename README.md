@@ -33,6 +33,16 @@ It is one Rust binary with its pages, styles and scripts built in, and a SQLite 
 - Local accounts and OpenID Connect sign-in, with three roles
 - Browser notifications, twelve languages, light and dark themes, phones included
 
+## Demo
+
+To only look around, the [demo in containers](dev/README.md#demo-in-containers) starts Oxydeck with a fake SABnzbd and a
+fake qBittorrent already set.
+From a clone of this repository:
+
+```sh
+docker compose -f dev/demo-compose.yml up -d
+```
+
 ## Quick start
 
 ```sh
@@ -48,16 +58,6 @@ Open `http://localhost:8080` and create the admin account.
 - The container runs as another user than you, so the key file has to be readable by others: keep it in a folder only
   you can open, and [back it up with the database](docs/configuration.md#data-and-backup)
 - For another address, HTTPS, the hardened command or Kubernetes, see [Deploying Oxydeck](docs/deployment.md)
-
-## Demo
-
-To only look around, the [demo in containers](dev/README.md#demo-in-containers) starts Oxydeck with a fake SABnzbd and a
-fake qBittorrent already set.
-From a clone of this repository:
-
-```sh
-docker compose -f dev/demo-compose.yml up -d
-```
 
 ## Documentation
 
