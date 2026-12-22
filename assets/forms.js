@@ -66,19 +66,17 @@
     }
   });
 
-  // On a narrow page, a row of the queue unfolds at a touch. It stays so when the list is replaced by an update.
-  const unfolded = new Set();
-  const fold = (button) => {
-    const open = unfolded.has(button.dataset.unfold);
-    button.ariaExpanded = String(open);
-    button.closest("tr").classList.toggle("unfolded", open);
+  // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
+  // content, the button does not.
+  const folded = () => {
+    const button = document.getElementById("fold-queue");
+    if (button) button.ariaExpanded = String(button.closest(".foldable").classList.contains("unfolded"));
   };
   document.addEventListener("click", (e) => {
-    const button = e.target.closest?.("[data-unfold]");
+    const button = e.target.closest?.("#fold-queue");
     if (!button) return;
-    const key = button.dataset.unfold;
-    if (!unfolded.delete(key)) unfolded.add(key);
-    fold(button);
+    button.closest(".foldable").classList.toggle("unfolded");
+    folded();
   });
-  document.addEventListener("htmx:afterSwap", () => { for (const button of document.querySelectorAll("[data-unfold]")) fold(button); });
+  document.addEventListener("htmx:afterSwap", folded);
 })();

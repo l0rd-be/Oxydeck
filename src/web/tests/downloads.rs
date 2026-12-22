@@ -248,7 +248,7 @@ async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
     assert_eq!(shown("all").await, [queue, complete.clone()].concat());
 
     let html = page(get_req("/instances/2")).await;
-    assert!(html.contains("</svg>Torrents</h2>") && html.contains(r##"hx-include="#queue [data-shown]""##));
+    assert!(html.contains("</svg>Torrents <span") && html.contains(r##"hx-include="#queue [data-shown]""##));
     assert_eq!(html.matches(r#"id="rank-"#).count(), status.queue.len(), "no priority once complete");
     let sab = page(get_req("/instances/1?show=seeding")).await;
     assert!(sab.contains("</svg>File d&#39;attente</h2>") || sab.contains("</svg>File d'attente</h2>"));

@@ -204,7 +204,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("[[torrents]] All", "Alle"),
     ("Downloading", "Downloaden"),
     ("Seeding", "Seeden"),
-    ("Details of {0}", "Details van {0}"),
     ("Priority: {0}", "Prioriteit: {0}"),
     ("Priority of {0}: {1}", "Prioriteit van {0}: {1}"),
     ("Force", "Geforceerd"),

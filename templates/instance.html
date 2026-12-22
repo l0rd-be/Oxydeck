@@ -113,9 +113,11 @@
 </div>
 
 {# An open menu stays open: only a failure shows on top, the rest waits for the next refresh. #}
-<section class="panel" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk-row"{% if s.card.is_qbit %} hx-include="#queue [data-shown]"{% endif %}{% endif %}>
+<section class="panel{% if s.card.is_qbit %} foldable{% endif %}" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk-row"{% if s.card.is_qbit %} hx-include="#queue [data-shown]"{% endif %}{% endif %}>
   <div class="queue-head">
-    <h2>{{ crate::web::icon("stack") }}{% if s.card.is_qbit %}{{ t!("Torrents") }}{% else %}{{ t!("Queue") }}{% endif %}</h2>
+    <h2>{{ crate::web::icon("stack") }}{% if s.card.is_qbit %}{{ t!("Torrents") }}{% if let Some(all) = queue.filters.first() %} <span class="folded-count">{{ all.count }}</span>{% endif %}{% else %}{{ t!("Queue") }}{% endif %}</h2>
+    {# On a narrow page only, where the whole list is folded under its title. #}
+    {% if s.card.is_qbit %}<button type="button" class="unfold" id="fold-queue" aria-expanded="false" aria-label="{{ t!("Torrents") }}">{{ crate::web::icon("chevron-down") }}</button>{% endif %}
     {% if s.can_control && !s.card.is_qbit && !queue.rows.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
     {% if !queue.filters.is_empty() %}
     <nav class="queue-filters" aria-label="{{ t!("Torrents") }}">
@@ -134,7 +136,7 @@
     <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th>{% if s.card.is_qbit %}<th class="num ratio">{{ t!("Ratio") }}</th>{% endif %}<th class="num">{{ t!("Time") }}</th></tr></thead>
     <tbody>
       {% for q in queue.rows %}
-      <tr{% if q.complete %} class="complete"{% endif %}>
+      <tr>
         {% if s.can_control %}
         <td class="acts" hx-vals='{"item":"{{ q.id }}"}'>
           {% if !q.id.is_empty() %}
@@ -159,7 +161,7 @@
           {% endif %}
         </td>
         {% endif %}
-        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}{# On a narrow page only: it covers the row, whose details are folded. #}<button type="button" class="unfold"{% if !q.id.is_empty() %} id="fold-{{ q.id }}"{% endif %} data-unfold="{% if q.id.is_empty() %}{{ q.name }}{% else %}{{ q.id }}{% endif %}" aria-expanded="false" aria-label="{{ t!("Details of {0}", q.name) }}">{{ crate::web::icon("chevron-down") }}</button></td>
+        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}</td>
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
         <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>

@@ -37,8 +37,8 @@ not ban its address. It asks again once the instance is saved again, even unchan
 - **Queue**, for SABnzbd: the first 50 downloads, and "Clear queue"
 - **Torrents**, for qBittorrent: every torrent, 50 per page, with its ratio. Those to download come first, in the order
   of qBittorrent, then the complete ones, most recent first, with their upload speed. "Seeding" shows the complete
-  ones, stopped or not. "Queued", here and on the dashboard, only counts what is still to download
-- On a narrow screen, each row of these lists is folded: touch it for its details and its buttons
+  ones, stopped or not. "Queued", here and on the dashboard, only counts what is still to download.
+  On a narrow screen, the list is folded under its title: touch it to open the list
 
 | | SABnzbd | qBittorrent |
 |---|---|---|

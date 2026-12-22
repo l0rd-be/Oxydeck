@@ -322,8 +322,6 @@ pub struct QueueRow {
     /// Empty: no action possible.
     pub id: String,
     pub paused: bool,
-    /// Nothing left to download.
-    pub complete: bool,
     pub rank: Option<Rank>,
     pub name: String,
     pub labels: Labels,
@@ -345,7 +343,6 @@ impl QueueRow {
         QueueRow {
             id: q.id.clone(),
             paused: q.paused,
-            complete: q.priority == Priority::Done,
             rank: Rank::new(q, count),
             name: q.name.clone(),
             labels: Labels::new(q.id.clone(), &q.category, &q.tags),
