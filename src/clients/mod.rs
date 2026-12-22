@@ -20,6 +20,19 @@ pub fn host_of(address: &str) -> Option<String> {
     reqwest::Url::parse(address.trim()).ok()?.host_str().map(str::to_string)
 }
 
+/// The causes of a network error, down to "Connection refused" or "certificate is expired": alone, reqwest only says
+/// "error sending request". Without the address, which holds the API key of SABnzbd.
+pub fn why(e: reqwest::Error) -> String {
+    let e = e.without_url();
+    let mut causes = Vec::new();
+    let mut cause = std::error::Error::source(&e);
+    while let Some(c) = cause {
+        causes.push(c.to_string());
+        cause = c.source();
+    }
+    if causes.is_empty() { e.to_string() } else { causes.join(": ") }
+}
+
 /// Built once and handed to everything that calls out: one connection pool, certificates read once.
 pub fn http() -> reqwest::Client {
     reqwest::Client::builder().timeout(HTTP_TIMEOUT).build().expect("HTTP client")

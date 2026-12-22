@@ -191,7 +191,7 @@ impl QbitClient {
             .form(&[("username", self.username.as_str()), ("password", self.password.as_str())])
             .send()
             .await
-            .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())))?;
+            .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", crate::clients::why(e))))?;
         match resp.status() {
             StatusCode::UNAUTHORIZED => return Err(refused()),
             StatusCode::FORBIDDEN => bail!(msg!("qBittorrent has blocked this address after too many failed sign-ins")),
@@ -231,7 +231,7 @@ impl QbitClient {
                 .header(header::REFERER, &self.base)
                 .send()
                 .await
-                .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())))?;
+                .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", crate::clients::why(e))))?;
             if matches!(resp.status(), StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED) && attempt == 0 {
                 // A lost session is often a restart: maybe of another version.
                 *self.session.lock().await = None;
@@ -251,7 +251,10 @@ impl QbitClient {
             if !resp.status().is_success() {
                 bail!(msg!("qBittorrent answered HTTP {0} on {1}", resp.status(), path));
             }
-            return resp.text().await.map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", e.without_url())));
+            return resp
+                .text()
+                .await
+                .map_err(|e| anyhow!(msg!("qBittorrent can't be reached: {0}", crate::clients::why(e))));
         }
         bail!(msg!("qBittorrent refuses the session"))
     }

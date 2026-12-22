@@ -90,7 +90,7 @@ async fn fetch_discovery_within(st: &AppState, issuer: &str, wait: Option<Durati
     }
     let resp = req.send().await.and_then(|r| r.error_for_status());
     let d: Discovery = resp
-        .map_err(|e| anyhow!(msg!("provider can't be reached ({0}): {1}", url, e.without_url())))?
+        .map_err(|e| anyhow!(msg!("provider can't be reached ({0}): {1}", url, crate::clients::why(e))))?
         .json()
         .await
         .map_err(|_| anyhow!(msg!("{0} doesn't return an OpenID Connect configuration", url)))?;
@@ -139,7 +139,7 @@ async fn exchange(st: &AppState, d: &Discovery, oidc: &OidcConfig, code: &str, v
     req.form(&form)
         .send()
         .await
-        .map_err(|e| anyhow!(msg!("can't exchange the code: {0}", e.without_url())))?
+        .map_err(|e| anyhow!(msg!("can't exchange the code: {0}", crate::clients::why(e))))?
         .json()
         .await
         .map_err(|_| anyhow!(msg!("token response can't be read")))
