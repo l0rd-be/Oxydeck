@@ -137,7 +137,7 @@ pub struct AddForm {
 }
 
 fn shown_ids(status: &Status) -> Vec<String> {
-    status.queue.iter().map(|q| q.id.clone()).collect()
+    status.queue.iter().chain(&status.complete).map(|q| q.id.clone()).collect()
 }
 
 async fn known_category<'a>(client: &Client, name: &'a str) -> anyhow::Result<Option<&'a str>> {

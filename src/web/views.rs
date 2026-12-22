@@ -2,9 +2,10 @@
 use askama::Template;
 
 use super::account::{Accent, Me};
+use super::pages::QueueQuery;
 use crate::authz::{Access, Action, Role};
 use crate::clients::files;
-use crate::clients::{HistoryItem, Level, Limit, Priority, QueueItem, Status};
+use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, Status};
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
 use crate::options::{self, Thresholds};
@@ -178,6 +179,18 @@ impl CardView {
         forms
     }
 
+    /// Attributes of a link to a page of its torrents. It replaces the address without adding to the browser's history, so
+    /// that Back leaves the page, and cuts short a refresh of what was shown until then.
+    pub fn shown(&self, show: &str, page: usize) -> String {
+        let url = format!("/instances/{}?show={show}&amp;page={page}", self.id);
+        if self.state == "off" {
+            // Nothing refreshes itself there: a plain link.
+            return format!(r#"href="{url}""#);
+        }
+        let live = r##"hx-replace-url="true" hx-include="unset" hx-sync="#queue:replace""##;
+        format!(r#"href="{url}" hx-get="{url}" {live}"#)
+    }
+
     pub fn new(inst: &Instance, snap: Option<Snapshot>, latest: Option<Release>) -> Self {
         let snap = snap.unwrap_or_default();
         let st = snap.status.as_ref();
@@ -232,10 +245,12 @@ pub struct Rank {
 }
 
 impl Rank {
-    fn new(q: &QueueItem, count: u32) -> Self {
+    /// Nothing for a complete torrent.
+    fn new(q: &QueueItem, count: u32) -> Option<Self> {
         let choice = |action, icon, label| Choice { action, icon, label, current: false, disabled: false };
         let named = |value: &str| (t!("Priority: {0}", value), t!("Priority of {0}: {1}", q.name, value));
-        match q.priority {
+        Some(match q.priority {
+            Priority::Done => return None,
             Priority::Level(level) => {
                 let choices = [
                     (Level::Force, choice("force", "chevrons-up", t!("Force"))),
@@ -267,7 +282,7 @@ impl Rank {
                 let off = t!("Queueing is off in qBittorrent");
                 Rank { icon: "arrows-sort", title: off.clone(), label: off, choices: vec![] }
             }
-        }
+        })
     }
 }
 
@@ -307,7 +322,7 @@ pub struct QueueRow {
     /// Empty: no action possible.
     pub id: String,
     pub paused: bool,
-    pub rank: Rank,
+    pub rank: Option<Rank>,
     pub name: String,
     pub labels: Labels,
     pub percent: u8,
@@ -318,6 +333,9 @@ pub struct QueueRow {
     pub status: String,
     /// Host of its tracker, empty if unknown.
     pub source: String,
+    pub ratio: Value,
+    /// Upload speed, while it seeds.
+    pub up: Value,
 }
 
 impl QueueRow {
@@ -334,7 +352,52 @@ impl QueueRow {
             eta: Value::new(q.eta_secs, fmt_duration),
             status: q.status.clone(),
             source: q.source.clone().unwrap_or_default(),
+            ratio: Value(q.ratio.map(|r| if r < 0.0 { "∞".into() } else { decimal(r) })),
+            up: Value::new(q.up_bps, fmt_speed),
         }
+    }
+}
+
+/// Choice of the torrents to show.
+pub struct QueueFilter {
+    pub show: &'static str,
+    pub label: String,
+    pub count: usize,
+}
+
+/// A page of the queue, or of the torrents: those to download first, in their order, then the complete ones.
+pub struct QueueList {
+    /// Empty for SABnzbd, and without any torrent.
+    pub filters: Vec<QueueFilter>,
+    /// One of `filters`.
+    pub show: &'static str,
+    pub rows: Vec<QueueRow>,
+    pub page: usize,
+    pub pages: usize,
+}
+
+impl QueueList {
+    pub fn new(inst: &Instance, s: &Status, q: &QueueQuery) -> Self {
+        let (left, complete) = (s.queue.len(), s.complete.len());
+        let mut filters = vec![];
+        if inst.kind == Kind::Qbittorrent && left + complete > 0 {
+            filters = vec![
+                QueueFilter { show: "all", label: t!("[[torrents]] All"), count: left + complete },
+                QueueFilter { show: "downloading", label: t!("Downloading"), count: left },
+                QueueFilter { show: "seeding", label: t!("Seeding"), count: complete },
+            ];
+        }
+        let show = filters.iter().map(|f| f.show).find(|show| *show == q.show).unwrap_or("all");
+        let (queue, complete) = match show {
+            "downloading" => (&s.queue[..], &[][..]),
+            "seeding" => (&[][..], &s.complete[..]),
+            _ => (&s.queue[..], &s.complete[..]),
+        };
+        // Beyond the last page, as when its torrents are gone: the last one.
+        let pages = (queue.len() + complete.len()).div_ceil(QUEUE_MAX).max(1);
+        let page = q.page.unwrap_or(1).clamp(1, pages);
+        let shown = queue.iter().chain(complete).skip((page - 1) * QUEUE_MAX).take(QUEUE_MAX);
+        QueueList { filters, show, rows: shown.map(|q| QueueRow::new(q, s.queue_count)).collect(), page, pages }
     }
 }
 
@@ -795,7 +858,7 @@ pub struct InstancePage {
     pub nav: Nav,
     pub stats: StatsData,
     pub disk: DiskView,
-    pub queue: Vec<QueueRow>,
+    pub queue: QueueList,
     /// Failure of an action on the queue.
     pub flash: Option<String>,
     pub add: AddView,
@@ -1081,6 +1144,25 @@ mod tests {
     use super::*;
     use crate::i18n;
 
+    fn torrent(name: &str, priority: Priority) -> QueueItem {
+        QueueItem {
+            id: String::new(),
+            name: name.into(),
+            paused: false,
+            priority,
+            category: None,
+            tags: vec![],
+            percent: 0,
+            size_bytes: 0,
+            left_bytes: 0,
+            eta_secs: None,
+            status: String::new(),
+            source: None,
+            ratio: None,
+            up_bps: 0,
+        }
+    }
+
     #[test]
     fn durations() {
         let _fr = crate::i18n::french();
@@ -1158,6 +1240,8 @@ mod tests {
             eta_secs: None,
             status: String::new(),
             source: None,
+            ratio: None,
+            up_bps: 0,
         };
         let busy = |speed_bps, eta_secs| Status {
             speed_bps,
@@ -1211,10 +1295,56 @@ mod tests {
             eta_secs: None,
             status: String::new(),
             source: None,
+            ratio: None,
+            up_bps: 0,
         };
         assert_eq!(QueueRow::new(&item(3000, 1000), 1).done, Value::new(2000, fmt_bytes));
         // Nothing received yet is a figure, not a missing value.
         assert_eq!(QueueRow::new(&item(3000, 3000), 1).done, Value::with_zero(Some(0), fmt_bytes));
+    }
+
+    #[test]
+    fn a_ratio_is_shown_even_at_zero_or_without_end() {
+        let _fr = i18n::french();
+        for (ratio, want) in [(Some(0.0), "0,00"), (Some(1.234), "1,23"), (Some(-1.0), "∞")] {
+            let item = QueueItem { ratio, ..torrent("a", Priority::Done) };
+            let row = QueueRow::new(&item, 0);
+            assert!(row.ratio.to_string() == want && row.rank.is_none());
+        }
+        assert!(QueueRow::new(&torrent("a", Priority::Place(1)), 1).ratio.is_none());
+    }
+
+    #[test]
+    fn torrents_are_filtered_and_paged() {
+        let many = |name: &str, n: usize| (0..n).map(|i| torrent(&format!("{name}{i}"), Priority::Done)).collect();
+        let s = Status { queue: many("q", 3), complete: many("c", 60), queue_count: 3, ..Default::default() };
+        let instance = |kind| Instance {
+            id: 1,
+            kind,
+            name: String::new(),
+            base_url: String::new(),
+            username: None,
+            secret: String::new(),
+            enabled: true,
+            disk_bytes: None,
+        };
+        let (qbit, sab) = (instance(Kind::Qbittorrent), instance(Kind::Sabnzbd));
+        let list = |inst: &Instance, s: &Status, show: &str, page| {
+            let l = QueueList::new(inst, s, &QueueQuery { show: show.into(), page });
+            let name = |r: Option<&QueueRow>| r.map(|r| r.name.clone()).unwrap_or_default();
+            (l.show, l.rows.len(), name(l.rows.first()), name(l.rows.last()), l.page, l.pages)
+        };
+        let got = |show, page| list(&qbit, &s, show, page);
+        assert_eq!(got("", None), ("all", 50, "q0".into(), "c46".into(), 1, 2));
+        assert_eq!(got("all", Some(2)), ("all", 13, "c47".into(), "c59".into(), 2, 2));
+        assert_eq!(got("downloading", Some(9)), ("downloading", 3, "q0".into(), "q2".into(), 1, 1));
+        assert_eq!(got("seeding", Some(9)), ("seeding", 10, "c50".into(), "c59".into(), 2, 2));
+        assert_eq!(got("<b>", Some(0)), ("all", 50, "q0".into(), "c46".into(), 1, 2));
+        let l = QueueList::new(&qbit, &s, &QueueQuery::default());
+        assert_eq!(l.filters.iter().map(|f| f.count).collect::<Vec<_>>(), [63, 3, 60]);
+        // No filter for SABnzbd, nor over an empty list.
+        assert!(QueueList::new(&sab, &s, &QueueQuery::default()).filters.is_empty());
+        assert!(QueueList::new(&qbit, &Status::default(), &QueueQuery::default()).filters.is_empty());
     }
 
     /// Beside the disk: what the queue still has to receive, and whether the free space takes it.

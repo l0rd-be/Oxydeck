@@ -34,12 +34,15 @@ not ban its address. It asks again once the instance is saved again, even unchan
   sign says why under the pointer
 - **Chart**: drag over it to zoom on a stretch of time. The chart stops refreshing while zoomed; double-click to come
   back
-- **Queue**: the first 50 downloads. "Clear queue" exists for SABnzbd only
+- **Queue**, for SABnzbd: the first 50 downloads, and "Clear queue"
+- **Torrents**, for qBittorrent: every torrent, 50 per page, with its ratio. Those to download come first, in the order
+  of qBittorrent, then the complete ones, most recent first, with their upload speed. "Seeding" shows the complete
+  ones, stopped or not. "Queued", here and on the dashboard, only counts what is still to download
 
 | | SABnzbd | qBittorrent |
 |---|---|---|
 | Priority | force, high, normal, low | top, up, down, bottom |
-| Requirement | none | queueing enabled in qBittorrent |
+| Requirement | none | queueing enabled in qBittorrent, torrent not complete |
 
 SABnzbd resumes on its own a paused download whose priority changes.
 

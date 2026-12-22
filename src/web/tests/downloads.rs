@@ -235,6 +235,32 @@ async fn a_torrent_is_deleted_alone_and_its_data_only_on_demand() {
 }
 
 #[tokio::test]
+async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
+    let (app, st) = with_mocks(true).await;
+    let page = async |req: Request<Body>| body(app.clone().oneshot(req).await.unwrap()).await;
+    let shown = async |show: &str| targets(&page(get_req(&format!("/instances/2?show={show}"))).await, "data-delete");
+    let status = st.hub.snapshot(2).unwrap().status.unwrap();
+    let ids = |list: &[crate::clients::QueueItem]| list.iter().map(|q| q.id.clone()).collect::<Vec<_>>();
+    let (queue, complete) = (ids(&status.queue), ids(&status.complete));
+    assert!(queue.len() == status.queue_count as usize && complete.len() == 12);
+    assert_eq!(shown("downloading").await, queue);
+    assert_eq!(shown("seeding").await, complete);
+    assert_eq!(shown("all").await, [queue, complete.clone()].concat());
+
+    let html = page(get_req("/instances/2")).await;
+    assert!(html.contains("</svg>Torrents</h2>") && html.contains(r##"hx-include="#queue [data-shown]""##));
+    assert_eq!(html.matches(r#"id="rank-"#).count(), status.queue.len(), "no priority once complete");
+    let sab = page(get_req("/instances/1?show=seeding")).await;
+    assert!(sab.contains("</svg>File d&#39;attente</h2>") || sab.contains("</svg>File d'attente</h2>"));
+    assert!(!sab.contains("data-shown") && !targets(&sab, "data-delete").is_empty());
+
+    let paused =
+        page(form("/instances/2/queue", &format!("item={}&action=pause&show=seeding&page=1", complete[0]))).await;
+    assert_eq!(targets(&paused, "data-delete"), complete);
+    assert!(paused.contains("stoppedUP") && !paused.contains("data-flash"));
+}
+
+#[tokio::test]
 async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     let (app, st) = with_mocks(true).await;
     let go = async |req: Request<Body>| {

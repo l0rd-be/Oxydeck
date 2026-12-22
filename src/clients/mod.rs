@@ -39,7 +39,8 @@ pub fn http() -> reqwest::Client {
 }
 /// For what is done before the answer comes: a large NZB to parse, or many files to delete.
 pub const SLOW_TIMEOUT: Duration = Duration::from_secs(60);
-/// Most queued downloads fetched: enough to reorder them, without weighing down the page.
+/// Most queued downloads fetched from SABnzbd, and torrents shown on a page: enough to reorder them, without weighing it
+/// down.
 pub const QUEUE_MAX: usize = 50;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -76,6 +77,8 @@ pub enum Priority {
     Place(u64),
     /// qBittorrent with queueing disabled: everything downloads at once, there is no order.
     Off,
+    /// Complete torrent: nothing left to order.
+    Done,
 }
 
 /// Action on a single download in the queue.
@@ -123,10 +126,13 @@ pub struct QueueItem {
     pub status: String,
     /// Host of the tracker it comes from (qBittorrent only: the queue of SABnzbd does not say).
     pub source: Option<String>,
+    /// Sent over received (qBittorrent only). Negative: too large for qBittorrent to say.
+    pub ratio: Option<f64>,
+    /// Upload speed of a complete torrent, 0 otherwise.
+    pub up_bps: u64,
 }
 
-#[derive(Clone, Debug, Serialize)]
-#[cfg_attr(test, derive(Default))]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct Status {
     pub speed_bps: u64,
     /// Upload speed (qBittorrent only).
@@ -141,12 +147,23 @@ pub struct Status {
     pub limit: Limit,
     /// Upload limit (qBittorrent only).
     pub up_limit: Option<Limit>,
+    /// What is still to download, even beyond what `queue` holds.
     pub queue_count: u32,
     /// Bytes received and sent since the start, if the software gives them.
     pub total_down: Option<u64>,
     pub total_up: Option<u64>,
+    /// What is still to download.
     pub queue: Vec<QueueItem>,
+    /// Complete torrents still in qBittorrent, seeding or not, most recent first.
+    pub complete: Vec<QueueItem>,
     pub version: String,
+}
+
+impl Status {
+    /// A download by its identifier, complete or not.
+    pub fn item(&self, id: &str) -> Option<&QueueItem> {
+        self.queue.iter().chain(&self.complete).find(|q| q.id == id)
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]

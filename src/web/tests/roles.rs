@@ -304,6 +304,8 @@ async fn buttons_follow_the_role() {
         eta_secs: None,
         status: "Downloading".into(),
         source: None,
+        ratio: None,
+        up_bps: 0,
     };
     for mut inst in st.store.list().unwrap() {
         // Unusable address: the first reading fails without network.

@@ -102,21 +102,31 @@ pub async fn stats_fragment(State(st): State<AppState>, Viewable(inst): Viewable
     render(StatsFragment { s: stats(&st, &inst, None) })
 }
 
-pub async fn instance_page(State(st): State<AppState>, Viewable(inst): Viewable) -> Response {
-    instance_screen(&st, &inst, None)
+/// Which torrents to show, and which page of them.
+#[derive(Deserialize, Default)]
+pub struct QueueQuery {
+    #[serde(default)]
+    pub show: String,
+    pub page: Option<usize>,
+}
+
+pub async fn instance_page(
+    State(st): State<AppState>,
+    Viewable(inst): Viewable,
+    Query(q): Query<QueueQuery>,
+) -> Response {
+    instance_screen(&st, &inst, &q, None)
 }
 
 /// The whole page also serves queue updates: htmx only takes back the live parts.
-fn instance_screen(st: &AppState, inst: &Instance, flash: Option<String>) -> Response {
+fn instance_screen(st: &AppState, inst: &Instance, q: &QueueQuery, flash: Option<String>) -> Response {
     let snap = st.hub.snapshot(inst.id).unwrap_or_default();
     let disk = snap.status.as_ref().filter(|_| snap.online).map(|s| DiskView::of(inst, s));
-    let queue =
-        snap.status.map(|s| s.queue.iter().map(|q| QueueRow::new(q, s.queue_count)).collect()).unwrap_or_default();
     render(InstancePage {
         nav: Nav { instance: inst.id, ..nav(st, "") },
         stats: stats(st, inst, None),
         disk: disk.unwrap_or_default(),
-        queue,
+        queue: QueueList::new(inst, &snap.status.unwrap_or_default(), q),
         flash,
         add: AddView::new([inst]),
     })
@@ -171,6 +181,10 @@ pub async fn resume(State(st): State<AppState>, Controllable(inst): Controllable
 pub struct ItemForm {
     item: String,
     action: String,
+    /// What the page shows, to answer with the same.
+    #[serde(default)]
+    show: String,
+    page: Option<usize>,
 }
 
 /// Pause, resume or priority of a single download.
@@ -180,13 +194,14 @@ pub async fn queue_action(
     Form(f): Form<ItemForm>,
 ) -> Response {
     let result = act_on_item(&st, &inst, &f).await;
-    let page = instance_screen(&st, &inst, result.err().map(|e| told(&e)));
+    let shown = QueueQuery { show: f.show, page: f.page };
+    let page = instance_screen(&st, &inst, &shown, result.err().map(|e| told(&e)));
     // If the clicked row was replaced in the meantime, htmx no longer finds the queue's settings and would put the whole page there.
     ([("hx-reselect", "#queue > *"), ("hx-reswap", "innerHTML settle:0ms")], page).into_response()
 }
 
 async fn act_on_item(st: &AppState, inst: &Instance, f: &ItemForm) -> anyhow::Result<()> {
-    let state = |s: &Status| s.queue.iter().find(|q| q.id == f.item).map(|q| (q.paused, q.priority));
+    let state = |s: &Status| s.item(&f.item).map(|q| (q.paused, q.priority));
     let Some(action) = ItemAction::parse(&f.action) else { anyhow::bail!(msg!("Unknown action")) };
     let client = st.hub.client(inst)?;
     let before = snapshot_status(st, inst).and_then(|s| state(&s));

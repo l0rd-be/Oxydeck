@@ -8,9 +8,7 @@ use tokio::sync::Mutex;
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{
-    HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, host_of,
-};
+use super::{HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QueueItem, SLOW_TIMEOUT, Status, host_of};
 
 /// qBittorrent's "infinite" ETA (100 days).
 const ETA_INFINITE: u64 = 8_640_000;
@@ -68,8 +66,14 @@ pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
 
     // In queue order; without queueing, the most advanced first.
     let place = |t: &Value| if st["queueing"] == true { Some(u(&t["priority"])).filter(|p| *p > 0) } else { None };
-    let mut incomplete: Vec<(&String, &Value)> =
-        by_hash.into_iter().filter(|(_, t)| u(&t["amount_left"]) > 0).collect();
+    // A magnet still without its metadata has nothing left to download either: its state tells it apart.
+    let done = |t: &Value| {
+        let state = state(t);
+        u(&t["amount_left"]) == 0 && state != "downloading" && !state.ends_with("DL")
+    };
+    let (mut complete, mut incomplete): (Vec<_>, Vec<_>) = by_hash.into_iter().partition(|(_, t)| done(t));
+    // As in the history. Same second: any order, as long as it stays the same.
+    complete.sort_by_key(|(hash, t)| (std::cmp::Reverse(t["completion_on"].as_i64()), *hash));
     incomplete.sort_by(|(_, a), (_, b)| {
         let order = |t: &Value| place(t).unwrap_or(u64::MAX);
         order(a)
@@ -84,6 +88,27 @@ pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
         .max();
     let paused = !torrents.is_empty() && torrents.iter().all(|t| STOPPED.contains(&state(t).as_str()));
 
+    let item = |(hash, t): (&String, &Value)| {
+        let done = done(t);
+        QueueItem {
+            id: if is_hash(hash) { hash.to_string() } else { String::new() },
+            paused: STOPPED.contains(&state(t).as_str()),
+            priority: if done { Priority::Done } else { place(t).map_or(Priority::Off, Priority::Place) },
+            name: t["name"].as_str().unwrap_or("?").to_string(),
+            category: text(&t["category"]),
+            tags: tags(t),
+            percent: (t["progress"].as_f64().unwrap_or(0.0) * 100.0).floor() as u8,
+            size_bytes: u(&t["size"]),
+            left_bytes: u(&t["amount_left"]),
+            // Of a complete torrent, it is the time until its share limit.
+            eta_secs: Some(u(&t["eta"])).filter(|e| !done && *e > 0 && *e < ETA_INFINITE),
+            status: state(t),
+            source: t["tracker"].as_str().and_then(host_of),
+            ratio: t["ratio"].as_f64(),
+            up_bps: if done { u(&t["upspeed"]) } else { 0 },
+        }
+    };
+
     Ok(Status {
         speed_bps: u(&st["dl_info_speed"]),
         up_bps: Some(u(&st["up_info_speed"])),
@@ -97,24 +122,8 @@ pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
         queue_count: incomplete.len() as u32,
         total_down: st.get("alltime_dl").map(u),
         total_up: st.get("alltime_ul").map(u),
-        queue: incomplete
-            .iter()
-            .take(QUEUE_MAX)
-            .map(|(hash, t)| QueueItem {
-                id: if is_hash(hash) { hash.to_string() } else { String::new() },
-                paused: STOPPED.contains(&state(t).as_str()),
-                priority: place(t).map_or(Priority::Off, Priority::Place),
-                name: t["name"].as_str().unwrap_or("?").to_string(),
-                category: text(&t["category"]),
-                tags: tags(t),
-                percent: (t["progress"].as_f64().unwrap_or(0.0) * 100.0).floor() as u8,
-                size_bytes: u(&t["size"]),
-                left_bytes: u(&t["amount_left"]),
-                eta_secs: Some(u(&t["eta"])).filter(|e| *e > 0 && *e < ETA_INFINITE),
-                status: state(t),
-                source: t["tracker"].as_str().and_then(host_of),
-            })
-            .collect(),
+        queue: incomplete.into_iter().map(item).collect(),
+        complete: complete.into_iter().map(item).collect(),
         version: version.trim_start_matches('v').to_string(),
     })
 }
@@ -504,6 +513,33 @@ mod tests {
         assert_eq!(order(&v), [(b.clone(), Priority::Place(1)), (a.clone(), Priority::Place(2))]);
         v["server_state"]["queueing"] = false.into();
         assert_eq!(order(&v), [(a, Priority::Off), (b, Priority::Off)], "without queueing: the most advanced first");
+    }
+
+    #[test]
+    fn complete_torrents_stay_apart_from_the_queue() {
+        let (a, c, d) = ("a".repeat(40), "c".repeat(40), "d".repeat(40));
+        let mut v = maindata();
+        v["torrents"][&a]["ratio"] = 0.25.into();
+        v["torrents"][&a]["upspeed"] = 10.into();
+        for (key, value) in [("ratio", 1.5.into()), ("upspeed", 2048.into()), ("eta", 60.into())] {
+            v["torrents"][&c][key] = value;
+        }
+        // Stopped, complete, and more recent.
+        v["torrents"][&d] = v["torrents"][&c].clone();
+        v["torrents"][&d]["state"] = "stoppedUP".into();
+        v["torrents"][&d]["completion_on"] = 1_766_180_000.into();
+        // A magnet without its metadata: nothing left, as far as qBittorrent knows, but not complete.
+        for (hash, state) in [("e", "metaDL"), ("f", "stoppedDL")] {
+            v["torrents"][hash.repeat(40)] =
+                serde_json::json!({"state": state, "amount_left": 0, "size": -1, "progress": 0, "completion_on": -1});
+        }
+        let s = parse_maindata(&v, "v5").unwrap();
+        assert_eq!((s.queue_count, s.queue.len()), (4, 4));
+        assert_eq!((s.queue[0].ratio, s.queue[0].up_bps), (Some(0.25), 0));
+        let complete: Vec<_> = s.complete.iter().map(|q| (q.id.clone(), q.paused, q.priority)).collect();
+        assert_eq!(complete, [(d, true, Priority::Done), (c.clone(), false, Priority::Done)]);
+        let seeding = s.item(&c).unwrap();
+        assert_eq!((seeding.ratio, seeding.up_bps, seeding.eta_secs), (Some(1.5), 2048, None));
     }
 
     #[tokio::test]
