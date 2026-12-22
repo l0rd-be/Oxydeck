@@ -178,12 +178,13 @@ impl SabClient {
     /// Response to an already filled-in request, whether or not it reports success.
     async fn answer(&self, req: reqwest::RequestBuilder) -> Result<Value> {
         // Never let the URL (which contains the key) show up in messages.
-        let resp = req.send().await.map_err(|e| anyhow!(msg!("SABnzbd can't be reached: {0}", e.without_url())))?;
+        let resp =
+            req.send().await.map_err(|e| anyhow!(msg!("SABnzbd can't be reached: {0}", crate::clients::why(e))))?;
         let code = resp.status();
         if !code.is_success() {
             bail!(msg!("SABnzbd answered HTTP {0}", code));
         }
-        resp.json().await.map_err(|e| anyhow!(msg!("SABnzbd response can't be read: {0}", e.without_url())))
+        resp.json().await.map_err(|e| anyhow!(msg!("SABnzbd response can't be read: {0}", crate::clients::why(e))))
     }
 
     fn auth(&self) -> [(&str, &str); 2] {
@@ -540,6 +541,8 @@ mod tests {
     #[tokio::test]
     async fn unreachable_error_hides_key() {
         let err = SabClient::new(http(), "http://127.0.0.1:1", "secretkey").status().await.unwrap_err().to_string();
+        // The cause, not only "error sending request": refused, unknown name, certificate, timeout.
+        assert!(err.to_lowercase().contains("refused"), "{err}");
         assert!(!err.contains("secretkey"), "{err}");
     }
 
