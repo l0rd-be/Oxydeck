@@ -1,0 +1,104 @@
+/* The look of the Oxydeck site on the book: its fonts, its rounded blocks, and two palettes of its own.
+   "Coal" is Oxydeck dark, the default; "Light" is Oxydeck light, with the colours of the app. The menu names them so
+   (oxydeck.js). Rust, Navy and Ayu keep the colours of mdBook, with the shapes below. */
+@font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("../fonts/inter-1.woff2") format("woff2"); }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 600; font-display: swap; src: url("../fonts/bricolage-grotesque-2.woff2") format("woff2"); }
+@font-face { font-family: "Fira Code"; font-weight: 300 700; font-display: swap; src: url("../fonts/fira-code-1.woff2") format("woff2"); }
+
+/* What the rules below need, taken from the theme in use when it is not one of ours. */
+:root {
+  --ox-strong: var(--fg);
+  --ox-card: var(--quote-bg);
+  --ox-raised: var(--theme-hover);
+  --ox-border: var(--table-border-color);
+  --ox-accent: var(--sidebar-active);
+  --mono-font: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --content-max-width: 96rem;
+}
+.coal {
+  color-scheme: dark;
+  --ox-strong: oklch(0.985 0 0); --ox-card: oklch(0.205 0 0); --ox-raised: oklch(0.245 0 0); --ox-border: oklch(0.30 0 0);
+  --ox-border-strong: oklch(0.38 0 0); --ox-muted: oklch(0.708 0 0); --ox-faint: oklch(0.62 0 0);
+  --ox-accent: #e8763a; --ox-code: oklch(0.11 0 0); --ox-code-fg: oklch(0.87 0 0); --ox-hi: #f0a36b;
+  --bg: oklch(0.145 0 0); --fg: oklch(0.87 0 0); --sidebar-bg: oklch(0.175 0 0); --table-alternate-bg: oklch(0.175 0 0);
+}
+.light {
+  color-scheme: light;
+  --ox-strong: oklch(0.20 0 0); --ox-card: #fff; --ox-raised: oklch(0.955 0 0); --ox-border: oklch(0.89 0 0);
+  --ox-border-strong: oklch(0.80 0 0); --ox-muted: oklch(0.45 0 0); --ox-faint: oklch(0.52 0 0);
+  --ox-accent: #b7410e; --ox-code: oklch(0.965 0 0); --ox-code-fg: oklch(0.25 0 0); --ox-hi: #a33a0c;
+  --bg: oklch(0.985 0 0); --fg: oklch(0.27 0 0); --sidebar-bg: oklch(0.965 0 0); --table-alternate-bg: oklch(0.97 0 0);
+}
+.coal, .light {
+  --sidebar-fg: var(--ox-muted);
+  --sidebar-non-existant: var(--ox-faint);
+  --sidebar-active: var(--ox-accent);
+  --sidebar-spacer: var(--ox-border);
+  --sidebar-header-border-color: var(--ox-accent);
+  --scrollbar: var(--ox-border-strong);
+  --icons: var(--ox-faint);
+  --icons-hover: var(--ox-strong);
+  --links: var(--ox-hi);
+  --inline-code-color: var(--ox-hi);
+  --theme-popup-bg: var(--ox-card);
+  --theme-popup-border: var(--ox-border-strong);
+  --theme-hover: var(--ox-raised);
+  --quote-bg: var(--ox-card);
+  --quote-border: var(--ox-border);
+  --warning-border: var(--ox-accent);
+  --table-border-color: var(--ox-border);
+  --table-header-bg: var(--ox-raised);
+  --searchbar-border-color: var(--ox-border-strong);
+  --searchbar-bg: var(--ox-card);
+  --searchbar-fg: var(--ox-strong);
+  --searchbar-shadow-color: transparent;
+  --searchresults-header-fg: var(--ox-muted);
+  --searchresults-border-color: var(--ox-border);
+  --searchresults-li-bg: var(--ox-card);
+  --search-mark-bg: color-mix(in oklab, var(--ox-accent) 45%, transparent);
+}
+
+html { font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+body { font-size: 1.6rem; line-height: 1.65; }
+.content h1, .content h2, .content h3, .menu-title { font-family: "Bricolage Grotesque", "Inter", sans-serif; font-weight: 600; color: var(--ox-strong); letter-spacing: -0.01em; }
+.content h1 { font-size: 3.4rem; }
+.content h2 { margin-top: 2.2em; padding-bottom: 0.3em; border-bottom: 2px solid var(--ox-border); }
+.content a:hover { color: var(--ox-accent); }
+.content strong { color: var(--ox-strong); }
+/* Code: the same blocks as on the site. */
+.content pre { border: 2px solid var(--ox-border); border-radius: 0.625rem; }
+.content pre > code { padding: 1.25rem !important; font-weight: 500; }
+.content :not(pre) > code { padding: 0.1em 0.4em !important; border-radius: 0.4rem; font-size: 0.9em; font-weight: 600; }
+:is(.coal, .light) .content pre > code { background: var(--ox-code) !important; color: var(--ox-code-fg); }
+:is(.coal, .light) .content :not(pre) > code { background: var(--ox-card) !important; }
+.light .content :not(pre) > code { background: var(--ox-raised) !important; }
+:is(.coal, .light) :is(.hljs-comment, .hljs-quote) { color: var(--ox-faint); }
+:is(.coal, .light) :is(.hljs-keyword, .hljs-built_in, .hljs-name, .hljs-section) { color: var(--ox-accent); }
+:is(.coal, .light) :is(.hljs-string, .hljs-attr, .hljs-variable, .hljs-literal, .hljs-number) { color: var(--ox-hi); }
+/* Tables and pictures. */
+.content table { font-size: 0.92em; border-collapse: separate; border-spacing: 0; border: 2px solid var(--ox-border); border-radius: 0.625rem; overflow: hidden; }
+.content table td, .content table th { border: 0; border-top: 1px solid var(--ox-border); padding: 0.7rem 1.2rem; }
+.content table thead th { border-top: 0; text-align: left; color: var(--ox-strong); }
+.content img { border: 2px solid var(--ox-border); border-radius: 0.625rem; }
+/* The side menu and the bar. */
+.sidebar { border-right: 2px solid var(--ox-border); font-size: 1.45rem; }
+.chapter li.part-title { margin-top: 1.4em; font-size: 1.2rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.chapter li a { border-radius: 0.5rem; padding: 0.45rem 0.9rem; }
+.chapter li a:hover { background: var(--ox-raised); color: var(--ox-strong); }
+.chapter li a.active { background: var(--ox-raised); color: var(--ox-accent); font-weight: 600; }
+#menu-bar, .menu-bar { border-bottom: 2px solid var(--ox-border); }
+.menu-title a, .menu-title { color: var(--ox-strong); }
+/* The mark of Oxydeck before the title of the bar. */
+.menu-title::before { content: ""; display: inline-block; width: 1.3em; height: 1.3em; margin-right: 0.45em; vertical-align: -0.28em; background: url("../img/favicon.svg") center / contain no-repeat; }
+/* An icon before each page of the side menu, from the set Oxydeck itself uses (Tabler, MIT). Drawn as a mask, so
+   that it takes the colour of its link. */
+.chapter > li > span > a::before, .chapter > li > a::before { content: ""; display: inline-block; flex: none; width: 1.25em; height: 1.25em; margin-right: 0.6em; vertical-align: -0.25em; background: currentColor; mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
+.chapter a[href$="index.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 12l-2 0l9 -9l9 9l-2 0%22/%3E %3Cpath d=%22M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7%22/%3E %3Cpath d=%22M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6%22/%3E%3C/svg%3E'); }
+.chapter a[href$="deployment.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-2%22/%3E %3Cpath d=%22M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2%22/%3E %3Cpath d=%22M7 8l0 .01%22/%3E %3Cpath d=%22M7 16l0 .01%22/%3E %3Cpath d=%22M11 8h6%22/%3E %3Cpath d=%22M11 16h6%22/%3E%3C/svg%3E'); }
+.chapter a[href$="configuration.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065%22/%3E %3Cpath d=%22M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0%22/%3E%3C/svg%3E'); }
+.chapter a[href$="usage.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0%22/%3E %3Cpath d=%22M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0%22/%3E %3Cpath d=%22M13.41 10.59l2.59 -2.59%22/%3E %3Cpath d=%22M7 12a5 5 0 0 1 5 -5%22/%3E%3C/svg%3E'); }
+.chapter a[href$="accounts.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0%22/%3E %3Cpath d=%22M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2%22/%3E %3Cpath d=%22M16 3.13a4 4 0 0 1 0 7.75%22/%3E %3Cpath d=%22M21 21v-2a4 4 0 0 0 -3 -3.85%22/%3E%3C/svg%3E'); }
+.chapter a[href$="security.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3%22/%3E%3C/svg%3E'); }
+.chapter a[href$="development.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4%22/%3E %3Cpath d=%22M13.5 6.5l4 4%22/%3E%3C/svg%3E'); }
+.chapter a[href$="third-party.html"] { --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6.979 3.074a6 6 0 0 1 4.988 1.425l.037 .033l.034 -.03a6 6 0 0 1 4.733 -1.44l.246 .036a6 6 0 0 1 3.364 10.008l-.18 .185l-.048 .041l-7.45 7.379a1 1 0 0 1 -1.313 .082l-.094 -.082l-7.493 -7.422a6 6 0 0 1 3.176 -10.215z%22/%3E%3C/svg%3E'); }
+.chapter a:not([href$=".html"])::before, .chapter ol.section a::before, .chapter .on-this-page a::before { content: none; }
