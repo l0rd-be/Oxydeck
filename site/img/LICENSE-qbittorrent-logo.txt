@@ -1,0 +1,17 @@
+assets/logos/qbittorrent.svg is the logo of qBittorrent, taken unchanged from
+https://github.com/qbittorrent/qBittorrent (src/icons/qbittorrent-tray.svg).
+
+Copyright (c) The qBittorrent project, see its AUTHORS file.
+
+From the COPYING file of qBittorrent: the source code is licensed under the
+GNU General Public License, version 2 or (at your option) any later version;
+the binary distribution is licensed under the GNU General Public License,
+version 3 or (at your option) any later version, because it contains GPLv3+
+assets (eg images).
+
+The text of the GNU General Public License, version 3, is in the LICENSE file
+of Oxydeck.
+
+qBittorrent and its logo belong to the qBittorrent project. Oxydeck shows the
+logo only to name the software an instance runs, and is not affiliated with
+that project.

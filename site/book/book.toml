@@ -1,0 +1,19 @@
+# The documentation of Oxydeck as a book, in the look of the site. Built by dev/site-docs.sh, which
+# prepares the source from docs/: never run `mdbook build` here directly.
+[book]
+title = "Oxydeck documentation"
+language = "en"
+src = "../../target/book-src"
+
+[build]
+build-dir = "../docs"
+create-missing = false
+
+[output.html]
+default-theme = "coal"
+preferred-dark-theme = "coal"
+additional-css = ["oxydeck.css"]
+additional-js = ["oxydeck.js"]
+git-repository-url = "https://github.com/l0rd-be/Oxydeck"
+site-url = "/Oxydeck/docs/"
+no-section-label = true

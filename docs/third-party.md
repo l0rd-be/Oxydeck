@@ -16,3 +16,13 @@ Rust crates are listed in `Cargo.lock`, each with its own license.
 
 The two logos name the software an instance runs.
 They belong to their projects: Oxydeck is not affiliated with SABnzbd or qBittorrent.
+
+## Showcase site
+
+The site in `site/` carries a few more files, none of them in the binary.
+
+| Component | Files | License |
+|---|---|---|
+| [Fira Code](https://github.com/tonsky/FiraCode) | `site/fonts/fira-code-1.woff2` | OFL-1.1, [site/fonts/LICENSE-fira-code.txt](../site/fonts/LICENSE-fira-code.txt) |
+| Logos of Kubernetes, Docker, Keycloak and Rust, from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) | `site/img/brands/` | Apache-2.0 for the collection, each logo a trademark of its owner: [site/img/brands/NOTICE.txt](../site/img/brands/NOTICE.txt) |
+| SABnzbd and qBittorrent logos | `site/img/sabnzbd.svg`, `site/img/qbittorrent.svg` | copies of `assets/logos/`, same licenses, kept beside them in `site/img/` |

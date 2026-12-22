@@ -1,0 +1,464 @@
+/* The site of Oxydeck: the colours, fonts and borders of the application (assets/app.css), dark only. */
+@font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("fonts/inter-1.woff2") format("woff2"); }
+@font-face { font-family: "Fira Code"; font-weight: 300 700; font-display: swap; src: url("fonts/fira-code-1.woff2") format("woff2"); }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 600; font-display: swap; src: url("fonts/bricolage-grotesque-2.woff2") format("woff2"); }
+:root {
+  color-scheme: dark;
+  --bg: oklch(0.145 0 0); --card: oklch(0.205 0 0); --raised: oklch(0.245 0 0);
+  --border: oklch(0.30 0 0); --border-strong: oklch(0.38 0 0);
+  --text: oklch(0.985 0 0); --muted: oklch(0.708 0 0); --faint: oklch(0.62 0 0);
+  --accent: #e8763a; --fill: #c4521a; --on-fill: #fff;
+  --rust: #b7410e; --rust-hi: #f0a36b; --rust-deep: #5e2409; --patina: #58b0a0;
+  --radius: 0.625rem;
+  /* Parts that change with the theme and are not plain colours. */
+  --shadow: rgb(0 0 0 / 0.55); --edge-a: oklch(0.42 0 0); --edge-b: oklch(0.27 0 0); --steel: #f7f9fb 0%, #c3c9d0 28%, #7b838c 47%, #eef1f4 56%, #a4abb3 78%; --steel-end: #6d747c;
+  --font-text: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-title: "Bricolage Grotesque", var(--font-text);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+body { margin: 0; color: var(--text); background: var(--bg); font: 1rem/1.6 var(--font-text); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3 { margin: 0; font-family: var(--font-title); font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.5rem, 5.4vw, 4.25rem); }
+/* Other languages have longer words in the title: a little smaller, so that it stays in its column. */
+:root:not(:lang(en)) h1 { font-size: clamp(2rem, 4.3vw, 3.5rem); }
+h2 { font-size: clamp(1.875rem, 3.4vw, 2.75rem); }
+h3 { font-size: 1.375rem; }
+p { margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.wrap { width: min(76rem, 100% - 3rem); margin-inline: auto; }
+.eyebrow { margin-bottom: 0.875rem; color: var(--accent); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.lead { max-width: 44rem; margin-top: 1.125rem; color: var(--muted); font-size: 1.125rem; }
+
+.grid-bg { position: relative; isolation: isolate; }
+
+.top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 2px solid var(--border); }
+.top .wrap { display: flex; align-items: center; gap: 2rem; height: 4rem; }
+.brand { display: flex; align-items: center; gap: 0.5rem; color: var(--text); font: 600 1.625rem var(--font-title); text-decoration: none; }
+/* The name sits on the middle of the main circle (centre at 304 of 512), not of the whole mark with its pointer:
+   the mark goes up by 48/512 of its size. */
+.brand svg { width: 2.5rem; height: 2.5rem; translate: 0 -9.375%; color: var(--accent); }
+.top nav { position: relative; isolation: isolate; display: flex; gap: 0; margin-right: auto; margin-left: -0.75rem; }
+/* The selector of the menu, as in Oxydeck itself: one shape that slides to the entry under the pointer, a little
+   past its place and back like a spring, stretched along its way. It rests on the section being read. */
+:root { --spring: linear(0, 0.129, 0.383, 0.636, 0.83, 0.954, 1.019, 1.043, 1.044, 1.035, 1.023, 1.012, 1.005, 1, 0.998, 0.998, 1); }
+.nav-pill { position: absolute; z-index: -1; top: 0; left: 0; width: var(--w, 0); height: 100%; translate: var(--x, 0) 0; background: var(--raised); border: 2px solid var(--border-strong); border-radius: 0.5rem; opacity: 0; pointer-events: none; transition: translate .4s var(--spring), width .4s var(--spring), opacity .2s; }
+.nav-pill.on { opacity: 1; }
+.top nav a { padding: 0.4rem 0.75rem; border-radius: 0.5rem; transition: color .2s; }
+.top nav a.here { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .nav-pill { transition: opacity .2s; } }
+.top nav a { color: var(--muted); font-size: 0.9375rem; text-decoration: none; }
+.top nav a:hover { color: var(--text); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 2.75rem; padding: 0 1.25rem; border: 2px solid transparent; border-radius: var(--radius); font-weight: 600; text-decoration: none; transition: background .15s, border-color .15s, translate .15s; }
+.btn.primary { color: var(--on-fill); background: var(--fill); }
+.btn.primary:hover { background: color-mix(in oklab, var(--fill) 88%, #fff); translate: 0 -1px; }
+.btn.ghost { color: var(--text); background: var(--card); border-color: var(--border-strong); }
+.btn.ghost:hover { background: var(--raised); border-color: var(--faint); }
+.btn.small { height: 2.25rem; padding: 0 0.875rem; font-size: 0.9375rem; }
+.btn svg { width: 1.625rem; height: 1.625rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.icon { padding: 0; width: 2.375rem; height: 2.375rem; }
+.btn.icon svg { width: 1.375rem; height: 1.375rem; }
+.tools { display: flex; gap: 0.5rem; }
+.btn.sponsor { width: 2.375rem; height: 2.375rem; padding: 0; }
+.btn.sponsor svg { width: 1.25rem; height: 1.25rem; color: #ef4444; fill: currentColor; stroke: none; transition: scale .3s cubic-bezier(.3, 1.7, .5, 1); }
+.btn.sponsor:hover svg { scale: 1.25; }
+.btn.icon { cursor: pointer; }
+/* The list of languages, under its button. */
+.langs { position: fixed; inset: 4rem calc(max(1.5rem, (100vw - 76rem) / 2) - var(--bleed)) auto auto; margin: 0; padding: 0.375rem; color: var(--text); background: var(--card); border: 2px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 16px 40px var(--shadow); }
+.langs:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: 0.125rem; }
+.langs button { padding: 0.5rem 0.875rem; color: var(--muted); background: none; border: 0; border-radius: 0.375rem; font: inherit; text-align: left; cursor: pointer; }
+.langs button:hover, .langs button[aria-current="true"] { color: var(--text); background: var(--raised); }
+
+.hero { padding: 5.5rem 0 5rem; overflow: hidden; }
+.hero-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 3.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+/* The screenshot leans out of the page on wide screens, as a window half off the desk. */
+/* The window of the hero runs past the column, towards the edge of the screen, never closer to it than the page's
+   own margin. The buttons of the header go as far, so that both end on the same line. */
+:root { --bleed: clamp(0rem, (100vw - 79rem) / 2, 7rem); }
+.hero .window { width: calc(100% + var(--bleed)); }
+.tools { margin-right: calc(-1 * var(--bleed)); }
+
+.window { margin: 0; background: var(--card); border: 3px solid var(--border); border-radius: 0.875rem; box-shadow: 0 30px 80px var(--shadow), 0 0 0 1px rgb(255 255 255 / 0.03); overflow: hidden; }
+.window .bar { display: flex; align-items: center; gap: 0.4rem; height: 2.25rem; padding: 0 0.875rem; background: var(--raised); border-bottom: 2px solid var(--border); }
+.window .bar i { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--border-strong); }
+.window .bar span { margin: 0 auto; padding: 0.1rem 1.5rem; color: var(--faint); background: var(--bg); border-radius: 0.375rem; font-size: 0.75rem; translate: -1rem; }
+.window img { width: 100%; }
+
+.strip { border-block: 2px solid var(--border); background: var(--card); }
+.strip ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 2.5rem; margin-block: 0; padding: 1.5rem 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
+.strip li { display: flex; align-items: center; gap: 0.5rem; }
+.strip svg { width: 1.25rem; height: 1.25rem; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The tour. The text scrolls on the left; the window on the right stays put and changes its screenshot. */
+/* The tour starts on the same left edge as the rest and runs to the right edge of the screen: room for a large window. */
+.tour { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); grid-template-rows: 8.5rem auto; gap: 0 3rem; width: auto; margin-inline: max(1.5rem, (100% - 76rem) / 2) 2rem; padding-block: 6rem 2rem; }
+/* The title of the tour stays where it is while the steps pass under it, as the window does on the right. */
+/* It spans the whole height of the tour, less the height of the window: so it lets go at the very moment the
+   window does, and both leave together at the end. */
+.tour-head { grid-area: 1 / 1 / -1 / -1; align-self: start; height: 8.5rem; margin-bottom: calc(100vh - 13.5rem); position: sticky; top: 4rem; z-index: 1; padding-block: 2rem 1rem; background: var(--bg); }
+.steps { grid-area: 2 / 1; }
+.stage { grid-area: 2 / 2; }
+.tour-head::after { content: ""; position: absolute; inset: 100% 0 auto; height: 4rem; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+.step { display: flex; flex-direction: column; justify-content: center; min-height: 78vh; }
+.step p { margin-top: 0.875rem; color: var(--muted); }
+.step h3 { padding-left: 1rem; border-left: 3px solid var(--accent); }
+.step img { display: none; }
+.stage { position: sticky; top: 12.5rem; z-index: 2; align-self: start; height: calc(100vh - 13.5rem); display: flex; align-items: center; justify-content: center; }
+.stage .window { width: 100%; max-width: calc((100vh - 17rem) * 1.6); }
+.shots { position: relative; aspect-ratio: 1280 / 800; overflow: hidden; }
+.shots img { position: absolute; inset: 0; opacity: 0; translate: 0 6%; transition: opacity .45s ease, translate .55s cubic-bezier(.2, .7, .2, 1); }
+.shots img.on { opacity: 1; translate: 0; }
+.shots img.past { translate: 0 -6%; }
+
+.how { padding: 6rem 0; border-block: 2px solid var(--border); }
+.diagram { display: grid; grid-template-columns: auto 1fr auto 1.2fr; align-items: center; gap: 0; margin-top: 3rem; }
+.node { display: grid; justify-items: center; gap: 0.15rem; min-width: 11rem; padding: 1.125rem 1.25rem; background: var(--card); border: 3px solid var(--border); border-radius: var(--radius); text-align: center; }
+.node b { font: 600 1.125rem var(--font-title); }
+.node span { color: var(--faint); font-size: 0.8125rem; }
+/* The names lead to each project on GitHub. On a block with one name, the whole block is the link. */
+.node a { color: inherit; text-decoration: none; }
+.node b a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.node:has(b a):hover b, .node span a:hover { color: var(--accent); }
+.node span a { position: relative; z-index: 1; text-decoration: underline; text-underline-offset: 0.2em; }
+.node img, .node svg { width: 2.25rem; height: 2.25rem; margin-bottom: 0.25rem; }
+.node.core { padding-block: 1.75rem; border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
+.node.core svg { width: 3rem; height: 3rem; color: var(--accent); }
+/* A link: a line with its label above, and a light that runs along it towards the right. */
+.link { position: relative; height: 3px; min-width: 5rem; background: var(--border-strong); }
+.link span { position: absolute; bottom: 0.5rem; left: 50%; translate: -50%; color: var(--text); font-size: 0.75rem; white-space: nowrap; }
+/* Three pixels high: drawing it again each frame costs nothing. */
+.link::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat; animation: run 2.4s linear infinite; }
+.link.dashed { background: repeating-linear-gradient(90deg, var(--border-strong) 0 6px, transparent 6px 12px); }
+.link.dashed::after { display: none; }
+@keyframes run { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+/* The diagram: users on the left, Oxydeck in the middle with what it is made of, the sign-in provider above it,
+   and on the right what it calls. Everything lines up on the core. */
+.diagram { margin-top: 11.5rem; }
+.node svg.line { color: var(--muted); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.mid { position: relative; }
+.above { position: absolute; bottom: 100%; left: 50%; translate: -50%; display: grid; width: max-content; justify-items: center; }
+.link.up { width: 3px; height: 2.75rem; min-width: 0; background: repeating-linear-gradient(0deg, var(--patina) 0 6px, transparent 6px 12px); }
+.link.up span { bottom: auto; top: 50%; left: 1rem; translate: 0 -50%; }
+.node.core { min-width: 17rem; }
+/* The mark is larger here, and moved a little to the left: its ring sits right of the middle of its own box,
+   because of the electron that leaves at the top left. */
+.node.core svg.mark-live { width: 4.25rem; height: 4.25rem; translate: -0.4rem 0; }
+/* What Oxydeck is made of: two blocks of their own inside its block. */
+.parts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; width: 100%; margin-top: 1rem; }
+.parts > div { display: grid; justify-items: center; gap: 0.35rem; padding: 0.875rem 0.5rem; background: var(--raised); border: 2px solid var(--border-strong); border-radius: var(--radius); }
+.parts span { color: var(--muted); line-height: 1.3; }
+.parts img { width: auto; height: 2rem; margin: 0; }
+/* SQLite as a database drum, in its blue: its own logo is drawn for a light page. */
+.node.core .parts svg.db { width: 2rem; height: 2rem; margin: 0; color: #5aa9e6; }
+.node.soon { border-style: dashed; opacity: 0.75; }
+/* One arrow leaves the core and splits towards each backend. The three rows have the same height, so the tips of
+   the drawing, at one sixth, one half and five sixths, meet the middle of each block. */
+.fan { position: relative; display: grid; grid-template-columns: 9.5rem auto; grid-template-rows: repeat(3, 1fr); align-items: center; }
+.branch { grid-area: 1 / 1 / -1 / 2; width: 100%; height: 100%; margin: 0; overflow: visible; }
+.branch path { fill: none; stroke: var(--border-strong); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.branch .later { stroke: var(--patina); stroke-dasharray: 6; opacity: 0.7; }
+.branch .pulse { stroke: var(--accent); stroke-dasharray: 14 86; stroke-linecap: round; animation: pulse-line 2.4s linear infinite; }
+@keyframes pulse-line { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.calls { position: absolute; left: 0.5rem; top: calc(50% - 1.6rem); color: var(--muted); font-size: 0.75rem; text-align: center; white-space: nowrap; }
+.fan .node { grid-column: 2; grid-auto-flow: column; justify-items: start; grid-template-columns: auto 1fr; column-gap: 0.75rem; min-width: 15rem; margin-block: 0.5rem; text-align: left; }
+.fan .node img { grid-row: span 2; margin: 0; }
+.fan .node:not(:has(img)) { grid-template-columns: 1fr; }
+.fan .node b, .fan .node span { grid-column: -2; }
+/* A name alone sits level with its logo. */
+.fan .node b:last-child { grid-row: span 2; align-self: center; }
+.built { margin-top: 3.5rem; color: var(--muted); font: 600 0.8125rem var(--font-text); letter-spacing: 0.12em; text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.625rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.chips li { padding: 0.5rem 0.875rem; color: var(--muted); background: var(--card); border: 2px solid var(--border); border-radius: 999px; font-size: 0.9375rem; }
+/* A band of thanks before the foot of the page: the names of the projects Oxydeck stands on, as chips. */
+.thanks { padding-block: 2.5rem 3rem; border-top: 2px solid var(--border); }
+.thanks .built { margin-top: 0; color: var(--accent); }
+.thanks .chips li { padding: 0; }
+.thanks .chips a { display: block; padding: 0.4rem 0.875rem; color: var(--muted); text-decoration: none; border-radius: inherit; transition: color .2s; }
+.thanks .chips li { transition: border-color .2s; }
+.thanks .chips li:hover { border-color: var(--accent); } .thanks .chips a:hover { color: var(--text); }
+
+.run { padding-block: 6rem; }
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2.5rem; }
+.way { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem; background: var(--card); border: 3px solid var(--border); border-radius: var(--radius); }
+.way p { color: var(--muted); }
+.way .hint { font-size: 0.875rem; } .way .hint b { color: var(--text); font-weight: 600; } .way .hint code { padding: 0.1rem 0.35rem; color: var(--rust-hi); background: var(--bg); border-radius: 0.25rem; font: 600 0.8125rem "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.way > a { margin-top: auto; font-weight: 600; text-decoration: none; }
+.way > a::after { content: " →"; }
+.way > a:hover { text-decoration: underline; }
+pre { margin: 0; padding: 0.875rem 1rem; overflow-x: auto; background: var(--bg); border: 2px solid var(--border); border-radius: 0.5rem; font: 0.8125rem/1.6 "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+/* A command and its button to copy it, at the top right. */
+pre { font-weight: 600; }
+/* A little colour in the commands: the program, its flags, and what only joins lines. */
+pre .c { color: var(--accent); } pre .f { color: var(--rust-hi); } pre .o { color: var(--faint); font-weight: 400; }
+.code { position: relative; }
+.code pre { padding-right: 3.25rem; }
+.copy { position: absolute; top: 0.5rem; right: 0.5rem; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; color: var(--muted); background: var(--raised); border: 2px solid var(--border-strong); border-radius: 0.375rem; cursor: pointer; transition: color .2s, border-color .2s; }
+.copy:hover { color: var(--text); border-color: var(--faint); }
+.copy.done { color: var(--patina); border-color: var(--patina); }
+.copy svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.foot { padding: 2.5rem 0 3rem; border-top: 2px solid var(--border); color: var(--faint); font-size: 0.875rem; }
+/* The map of the site: the name and what it is, then three columns of links; the legal lines under a rule. */
+.map { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 2rem; padding-bottom: 2.5rem; margin-bottom: 1.75rem; border-bottom: 2px solid var(--border); }
+.map .about p { max-width: 20rem; margin-top: 0.875rem; color: var(--muted); font-size: 0.9375rem; }
+.map h3 { color: var(--text); font: 600 1rem var(--font-title); }
+.map ul { display: grid; gap: 0.625rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.map nav a { color: var(--muted); font-size: 0.9375rem; text-decoration: none; transition: color .2s; }
+.map nav a:hover { color: var(--accent); }
+@media (max-width: 60rem) { .map { grid-template-columns: 1fr 1fr; } .map .about { grid-column: 1 / -1; } }
+.legal p + p { margin-top: 0.375rem; }
+.sig { font-family: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; }
+.made { margin-bottom: 0.75rem; color: var(--muted); font-size: 1rem; }
+.made svg { width: 1.1em; height: 1.1em; vertical-align: -0.2em; color: #ef4444; fill: currentColor; }
+.foot a { color: var(--muted); }
+
+/* What is far below is laid out and drawn only when it comes near. */
+.how, .run, .foot { content-visibility: auto; contain-intrinsic-size: auto 60rem; }
+
+/* ---- Effects ---- */
+/* Two words of the title in the main colour, with a light passing over them. */
+.shine { color: transparent; background: linear-gradient(100deg, var(--accent) 20%, #ffd9a0 40%, var(--accent) 60%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; animation: shine 5s ease-in-out infinite; }
+@keyframes shine { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+/* The hero comes in: text first, then the window. */
+.pitch > * { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+.pitch > :nth-child(2) { animation-delay: .08s; } .pitch > :nth-child(3) { animation-delay: .16s; }
+.pitch > :nth-child(4) { animation-delay: .24s; } .pitch > :nth-child(5) { animation-delay: .32s; }
+@keyframes rise { from { opacity: 0; translate: 0 1.25rem; } }
+/* The window faces the reader, and slides in from the side once. */
+.lead-in { animation: slide-in .9s .15s cubic-bezier(.16, 1, .3, 1) both; box-shadow: 0 40px 100px var(--shadow), 0 0 80px color-mix(in oklab, var(--accent) 16%, transparent); }
+@keyframes slide-in { from { opacity: 0; translate: 9rem 0; } }
+/* A line of light turns around the core of the diagram: a wheel that spins behind a frame, not a gradient drawn again. */
+.node.core { position: relative; overflow: hidden; isolation: isolate; }
+.node.core::before { content: ""; position: absolute; z-index: -2; top: 50%; left: 50%; width: 200%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(transparent 0 78%, var(--accent) 92%, #ffe0b0 96%, transparent 100%); animation: spin 5s linear infinite; will-change: rotate; }
+.node.core::after { content: ""; position: absolute; z-index: -1; inset: 3px; border-radius: calc(var(--radius) - 3px); background: var(--card); }
+@keyframes spin { to { rotate: 1turn; } }
+.btn.primary { position: relative; }
+.btn.primary::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--fill); border-radius: inherit; animation: pulse 2.6s ease-out infinite; pointer-events: none; }
+@keyframes pulse { from { opacity: 0.7; scale: 1; } 70%, 100% { opacity: 0; scale: 1.18 1.5; } }
+/* Blocks rise the first time they are seen; their children follow one after the other. */
+.reveal { opacity: 0; translate: 0 1.5rem; transition: opacity .7s ease, translate .7s cubic-bezier(.2, .7, .2, 1); }
+.reveal.in { opacity: 1; translate: 0; }
+.ways.reveal, .strip .reveal { opacity: 1; translate: 0; }
+:is(.ways, .chips, .strip ul).reveal > * { opacity: 0; translate: 0 1.25rem; transition: opacity .6s ease, translate .6s cubic-bezier(.2, .7, .2, 1); }
+:is(.ways, .chips, .strip ul).reveal.in > * { opacity: 1; translate: 0; }
+.reveal.in > :nth-child(2) { transition-delay: .08s; } .reveal.in > :nth-child(3) { transition-delay: .16s; }
+.reveal.in > :nth-child(4) { transition-delay: .24s; } .reveal.in > :nth-child(5) { transition-delay: .32s; }
+.reveal.in > :nth-child(6) { transition-delay: .4s; }
+/* A light under the pointer, on the cards. */
+.way, .node { position: relative; background-image: radial-gradient(18rem circle at var(--x, -20rem) var(--y, -20rem), color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%); transition: border-color .2s, translate .2s; }
+.way:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--border)); translate: 0 -3px; }
+/* The mark of the core: its electron leaves the nucleus, again and again. */
+.mark-live .electron { transform-box: fill-box; transform-origin: center; animation: electron 4s cubic-bezier(.3, .7, .2, 1) infinite; }
+.mark-live .trail { stroke-dasharray: 91; animation: trail 4s ease-out infinite; }
+.mark-live .head { stroke-dasharray: 32; animation: head 4s cubic-bezier(.3, .7, .2, 1) infinite; }
+/* The mark of the header plays the same once, each time the pointer comes over the name. */
+.mark-hover .electron { transform-box: fill-box; transform-origin: center; }
+.mark-hover .trail { stroke-dasharray: 91; } .mark-hover .head { stroke-dasharray: 32; }
+.brand:is(:hover, :focus-visible) .electron { animation: electron 4s cubic-bezier(.3, .7, .2, 1); }
+.brand:is(:hover, :focus-visible) .trail { animation: trail 4s ease-out; }
+.brand:is(:hover, :focus-visible) .head { animation: head 4s cubic-bezier(.3, .7, .2, 1); }
+@keyframes electron { 0% { translate: 176px 176px; scale: 0; } 12% { scale: 1; } 30%, 100% { translate: 0 0; scale: 1; } }
+@keyframes trail { 0%, 12% { stroke-dashoffset: 91; opacity: 0; } 13% { opacity: 1; } 32%, 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes head { 0%, 30% { stroke-dashoffset: 32; opacity: 0; } 31% { opacity: 1; } 42%, 100% { stroke-dashoffset: 0; opacity: 1; } }
+/* The tour: the screenshot leaving shrinks back, the one coming rises over it; dots tell where we are. */
+.shots img { scale: 0.96; transition: opacity .5s ease, translate .65s cubic-bezier(.2, .7, .2, 1), scale .65s cubic-bezier(.2, .7, .2, 1); will-change: opacity, translate, scale; }
+.shots img.on { scale: 1; }
+.stage { gap: 1.25rem; }
+.stage .window { box-shadow: 0 30px 80px var(--shadow), 0 0 70px color-mix(in oklab, var(--accent) 12%, transparent); }
+.dots { order: 2; display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.dots li { width: 0.375rem; height: 0.375rem; border-radius: 999px; background: var(--border-strong); transition: height .4s cubic-bezier(.2, .7, .2, 1), background .3s; }
+.dots li.on { height: 1.75rem; background: var(--accent); }
+.step { opacity: 0.35; transition: opacity .4s; }
+.step:has(~ .step), .step { }
+.steps:not(:has(.step.here)) .step { opacity: 1; }
+.step.here { opacity: 1; }
+.step h3 { transition: border-color .4s; }
+
+/* Letters of a title, each in its box; the ones near the pointer are "hot". */
+.word { display: inline-block; white-space: nowrap; }
+.ch { display: inline-block; text-align: center; transition: color .35s, text-shadow .35s; }
+.ch.hot { color: var(--accent); text-shadow: 0 0 18px color-mix(in oklab, var(--accent) 80%, transparent); transition: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+/* The two words in the main colour: plain colour, the light is in their shadow. */
+.shine { color: var(--accent); background: none; animation: none; text-shadow: 0 0 36px color-mix(in oklab, var(--accent) 40%, transparent); }
+/* Logos of the projects named. */
+.way h3 { display: flex; align-items: center; gap: 0.625rem; }
+.way h3 a { display: flex; align-items: center; gap: 0.625rem; color: inherit; text-decoration: none; }
+.way h3 a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.3em; }
+.chips li { display: flex; align-items: center; }
+/* Drawn dark, for a light page: turned light here, hue kept. */
+img.inv { filter: invert(1) hue-rotate(180deg); }
+
+/* What it does: a title in the middle, then six plain blocks, each under its icon in a small tile. */
+.feats { padding-block: 6.5rem 2rem; }
+.mid { display: grid; justify-items: center; max-width: 46rem; margin-inline: auto; text-align: center; }
+.feat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem 3.5rem; margin-top: 4rem; }
+.feat-grid h3 { margin-top: 1.25rem; font-size: 1.1875rem; }
+.feat-grid p { margin-top: 0.625rem; color: var(--muted); font-size: 0.9375rem; }
+.feat-grid b { color: var(--accent); font-weight: 600; }
+.feat-grid a { display: block; margin-top: 0.5rem; font-weight: 600; }
+.ico { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--accent); background: var(--raised); border: 2px solid var(--border); border-radius: 0.625rem; transition: border-color .25s, box-shadow .25s, rotate .25s, scale .25s; }
+.ico svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.feat-grid article:hover .ico { border-color: var(--accent); box-shadow: 0 0 28px color-mix(in oklab, var(--accent) 45%, transparent); rotate: -6deg; scale: 1.08; }
+.feat-grid.reveal { opacity: 1; translate: 0; }
+.feat-grid.reveal > * { opacity: 0; translate: 0 1.25rem; transition: opacity .6s ease, translate .6s cubic-bezier(.2, .7, .2, 1); }
+.feat-grid.reveal.in > * { opacity: 1; translate: 0; }
+
+
+/* ---- Metal ----
+   Textures are small images that repeat (img/tex-*.webp, noise drawn once and saved): nothing is computed when the
+   page opens. */
+:root {
+  --pits: url("img/tex-pits.webp");
+  --grain: url("img/tex-grain.webp");
+}
+/* The grain of the metal, over everything, too faint to hinder reading. */
+body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: var(--grain); opacity: 0.05; pointer-events: none; }
+/* Behind the hero and the diagram: thin slanted beams of light, one of rust between two white ones. Gradients only. */
+.hero::before, .how::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(112deg, transparent 46%, color-mix(in oklab, var(--rust) 20%, transparent) 54%, transparent 62%), linear-gradient(112deg, transparent 63%, rgb(255 255 255 / 0.05) 67%, transparent 71%), linear-gradient(112deg, transparent 30%, rgb(255 255 255 / 0.03) 34%, transparent 38%);
+}
+/* The two words of the title are rusted through: a gradient of rust, pitted, seen through each letter. */
+.shine { text-shadow: none; }
+/* "one" is polished steel; "deck" rusts letter after letter, from a first stain on the d to the k eaten through. */
+.shine .ch:not(.hot) { color: transparent; background: linear-gradient(172deg, var(--steel), var(--steel-end) 100%); -webkit-background-clip: text; background-clip: text; }
+.shine .word:last-child .ch:not(.hot) { background: var(--pits) 30% 40% / 260px, linear-gradient(172deg, var(--steel), var(--rust) 100%); -webkit-background-clip: text; background-clip: text; }
+.shine .word:last-child .ch:nth-child(2):not(.hot) { background: var(--pits) 70% 10% / 260px, linear-gradient(172deg, #f7f9fb 0%, #c3c9d0 22%, #8a8f95 38%, var(--accent) 60%, var(--rust) 100%); -webkit-background-clip: text; background-clip: text; }
+.shine .word:last-child .ch:nth-child(3):not(.hot) { background: var(--pits) 10% 80% / 260px, linear-gradient(172deg, #b9b2ab 0%, var(--accent) 20%, var(--rust) 52%, #8f2a0a 100%); -webkit-background-clip: text; background-clip: text; }
+.shine .word:last-child .ch:nth-child(4):not(.hot) { background: var(--pits) 50% 50% / 260px, linear-gradient(172deg, #d2601f 0%, var(--rust) 32%, #8a2608 68%, #5e1a06 100%); -webkit-background-clip: text; background-clip: text; }
+/* Plates: a frame of metal whose edge has turned, lighter where the light falls, rusted at the opposite corner. */
+:is(.window, .way, .node, .ico) {
+  border-color: transparent;
+  background:
+    radial-gradient(18rem circle at var(--x, -20rem) var(--y, -20rem), color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%) padding-box,
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(140deg, var(--edge-a) 0%, var(--edge-b) 30%, var(--rust-deep) 62%, var(--rust) 82%, var(--rust-hi) 100%) border-box;
+}
+.ico { background: linear-gradient(var(--raised), var(--raised)) padding-box, linear-gradient(140deg, oklch(0.45 0 0), var(--rust) 75%, var(--rust-hi)) border-box; }
+.window .bar { background: linear-gradient(90deg, var(--raised) 55%, color-mix(in oklab, var(--rust-deep) 55%, var(--raised))); }
+/* The big plates are tread plate: bars in fives, leaning one way then the other. Drawn once, as a small tile. */
+:root {
+  --tread: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Cg fill=%22%23fff%22 fill-opacity=%22.012%22 stroke=%22%23fff%22 stroke-opacity=%22.075%22 stroke-width=%22.45%22%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3C/g%3E%3C/svg%3E");
+}
+.ways .way {
+  background:
+    radial-gradient(18rem circle at var(--x, -20rem) var(--y, -20rem), color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%) padding-box,
+    var(--tread) 0 0 / 5rem padding-box,
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(140deg, var(--edge-a) 0%, var(--edge-b) 30%, var(--rust-deep) 62%, var(--rust) 82%, var(--rust-hi) 100%) border-box;
+}
+/* Cross-head screws at the corners of the big plates, each turned its own way. */
+.way { --screw-a: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2236%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23c9ccd0%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236f747a%22/%3E%3Cstop offset=%221%22 stop-color=%22%232c2f33%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%2315171a%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213.5%22 fill=%22url%28%23g%29%22/%3E%3Cg transform=%22rotate%2818 16 16%29%22 fill=%22%2314161a%22%3E%3Crect x=%225.5%22 y=%2213.9%22 width=%2221%22 height=%224.2%22 rx=%221.6%22/%3E%3Crect x=%2213.9%22 y=%225.5%22 width=%224.2%22 height=%2221%22 rx=%221.6%22/%3E%3C/g%3E%3Cg transform=%22rotate%2818 16 16%29%22 fill=%22none%22 stroke=%22%23e6e8ea%22 stroke-opacity=%22.35%22 stroke-width=%22.8%22%3E%3Cpath d=%22M6 18.4h7.6v7.6%22/%3E%3Cpath d=%22M18.4 26v-7.6h7.6%22/%3E%3C/g%3E%3C/svg%3E"); --screw-b: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2236%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23c9ccd0%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236f747a%22/%3E%3Cstop offset=%221%22 stop-color=%22%232c2f33%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%2315171a%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213.5%22 fill=%22url%28%23g%29%22/%3E%3Cg transform=%22rotate%2863 16 16%29%22 fill=%22%2314161a%22%3E%3Crect x=%225.5%22 y=%2213.9%22 width=%2221%22 height=%224.2%22 rx=%221.6%22/%3E%3Crect x=%2213.9%22 y=%225.5%22 width=%224.2%22 height=%2221%22 rx=%221.6%22/%3E%3C/g%3E%3Cg transform=%22rotate%2863 16 16%29%22 fill=%22none%22 stroke=%22%23e6e8ea%22 stroke-opacity=%22.35%22 stroke-width=%22.8%22%3E%3Cpath d=%22M6 18.4h7.6v7.6%22/%3E%3Cpath d=%22M18.4 26v-7.6h7.6%22/%3E%3C/g%3E%3C/svg%3E"); }
+.way::before { content: ""; position: absolute; inset: 0.45rem; pointer-events: none; background: var(--screw-a) 0 0 / 0.8rem 0.8rem no-repeat, var(--screw-b) 100% 0 / 0.8rem 0.8rem no-repeat, var(--screw-b) 0 100% / 0.8rem 0.8rem no-repeat, var(--screw-a) 100% 100% / 0.8rem 0.8rem no-repeat; }
+/* With the script each screw is a thing of its own, which a click undoes (site.js). */
+.way.screwed::before { display: none; }
+/* The hole is always there, under the head: it shows once the screw is gone. */
+.screw { position: absolute; z-index: 3; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: radial-gradient(circle, #000 0 42%, #161616 46%, transparent 60%); box-shadow: inset 0 1px 2px #000, 0 1px 0 rgb(255 255 255 / 0.06); cursor: pointer; }
+.screw i { position: absolute; inset: 0; background: var(--screw-a) center / contain no-repeat; }
+.screw:empty { cursor: default; }
+.screw::after { content: ""; position: absolute; inset: -0.5rem; }
+.screw.tl { top: 0.45rem; left: 0.45rem; } .screw.tr { top: 0.45rem; right: 0.45rem; } .screw:is(.tr, .bl) i { background-image: var(--screw-b); }
+.screw.bl { bottom: 0.45rem; left: 0.45rem; } .screw.br { bottom: 0.45rem; right: 0.45rem; }
+.way { padding: 1.75rem; }
+.way:hover { border-color: transparent; }
+/* A button of rusted iron, lit from above. */
+.btn.primary { background: linear-gradient(180deg, #e06a2c, var(--rust)); border-color: color-mix(in oklab, var(--rust-hi) 55%, transparent) transparent var(--rust-deep); text-shadow: 0 1px 0 rgb(0 0 0 / 0.35); }
+.btn.primary:hover { background: linear-gradient(180deg, #ee7a3a, #c4521a); }
+/* A streak of rust runs under the hero, as where water stood. */
+.strip { border-top: 0; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--rust) 16%, transparent) 30%, color-mix(in oklab, var(--rust) 8%, transparent) 70%, transparent), var(--card); position: relative; }
+.strip::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--border), var(--rust) 20%, var(--rust-hi) 34%, var(--rust-deep) 55%, var(--patina) 78%, var(--border)); }
+.step h3 { border-image: linear-gradient(var(--rust-hi), var(--rust), var(--rust-deep)) 1; }
+.dots li.on { background: linear-gradient(var(--rust-hi), var(--rust)); }
+/* The optional link of the diagram, and what is "ok", in the green of oxidised copper. */
+.link.dashed { background: repeating-linear-gradient(90deg, var(--patina) 0 6px, transparent 6px 12px); opacity: 0.7; }
+.ch.hot { color: var(--rust-hi); text-shadow: 0 0 18px color-mix(in oklab, var(--accent) 80%, transparent); }
+
+/* Narrow screens: one column. The tour shows each screenshot under its text instead of a window that stays. */
+@media (max-width: 60rem) {
+  .top nav { display: none; }
+  .top .wrap { justify-content: space-between; }
+  .hero { padding: 3.5rem 0; }
+  .hero-in { grid-template-columns: 1fr; gap: 2.5rem; }
+  .hero .window { width: 100%; }
+  .tour { grid-template-columns: 1fr; padding-block: 4rem 0; }
+  .stage { display: none; }
+  .tour { margin-inline: 1.5rem; grid-template-rows: none; }
+  .tour-head { position: static; grid-area: auto; height: auto; margin-bottom: 0; }
+  .steps, .stage { grid-area: auto; }
+  .tour-head::after { display: none; }
+  .step { opacity: 1; }
+  .step { min-height: 0; padding-bottom: 3rem; }
+  .step img { display: block; margin-top: 1.25rem; border: 3px solid var(--border); border-radius: var(--radius); }
+  .diagram { grid-template-columns: 1fr; justify-items: center; }
+  .diagram { margin-top: 2.5rem; }
+  /* One column: the provider goes under the core, so that the users still lead to Oxydeck. */
+  .mid { display: flex; flex-direction: column-reverse; align-items: center; }
+  .above { position: static; translate: 0; display: flex; flex-direction: column-reverse; align-items: center; margin-bottom: 1rem; }
+  .link.up span { position: absolute; }
+  .diagram > .link { width: 3px; height: 3rem; min-width: 0; }
+  .diagram > .link span { bottom: auto; top: 50%; left: 1rem; translate: 0 -50%; }
+  .diagram > .link::after { display: none; }
+  /* The calls leave the core by its left side, go round the provider, and come back to the middle above the
+     clients: a bracket, then a step down. */
+  .diagram .mid::before { content: ""; position: absolute; left: -1.75rem; width: 1.75rem; top: 8.75rem; bottom: 0.25rem; border: 3px solid var(--border-strong); border-right: 0; border-radius: 0.875rem 0 0 0.875rem; }
+  .diagram .mid::after { content: ""; position: absolute; left: 0; right: calc(50% - 1.5px); top: calc(100% - 0.25rem - 3px); height: 2rem; border-top: 3px solid var(--border-strong); border-right: 3px solid var(--border-strong); border-top-right-radius: 0.875rem; }
+  /* One column: no drawing, a short line above each block. */
+  .fan { grid-template-columns: 1fr; grid-template-rows: none; justify-items: center; }
+  .branch { display: none; }
+  /* The label sits to the right of its line, as HTTPS and AuthN do. */
+  .calls { position: static; width: 3px; height: 2.8rem; margin-top: 1.75rem; background: var(--border-strong); line-height: 2.8rem; text-align: left; text-indent: 1rem; }
+  .fan .node { grid-column: 1; margin-block: 2rem 0; }
+  .fan .node::before { content: ""; position: absolute; left: 50%; top: calc(-2rem - 3px); translate: -50% 0; width: 3px; height: 2rem; background: var(--border-strong); }
+  .ways { grid-template-columns: minmax(0, 1fr); }
+  .feat-grid { grid-template-columns: 1fr; gap: 2.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; }
+  .reveal, .reveal > * { opacity: 1 !important; translate: 0 !important; transition: none !important; }
+  .shine { color: var(--accent); background: none; }
+  .shots img { transition: none; translate: 0; }
+  .link::after { animation: none; display: none; }
+  .branch .pulse { display: none; }
+}
+
+/* ---- Light ----
+   The same page on a light ground, with the colours of the app's light mode. The blocks of code keep their dark
+   look: inside them the dark values are set again. The screenshots are swapped by site.js. */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: oklch(0.985 0 0); --card: #fff; --raised: oklch(0.955 0 0);
+  --border: oklch(0.89 0 0); --border-strong: oklch(0.78 0 0);
+  --text: oklch(0.20 0 0); --muted: oklch(0.42 0 0); --faint: oklch(0.50 0 0);
+  --accent: #c2540f; --rust-hi: #b7410e;
+  --shadow: rgb(60 30 10 / 0.18); --edge-a: oklch(0.80 0 0); --edge-b: oklch(0.88 0 0);
+  --steel: #5b636c 0%, #8a929b 28%, #3f464e 47%, #99a1aa 56%, #4d555e 78%; --steel-end: #2f353c;
+}
+[data-theme="light"] pre {
+  color-scheme: dark;
+  --bg: oklch(0.145 0 0); --card: oklch(0.205 0 0); --raised: oklch(0.245 0 0);
+  --border: oklch(0.30 0 0); --border-strong: oklch(0.38 0 0);
+  --text: oklch(0.985 0 0); --muted: oklch(0.708 0 0); --faint: oklch(0.62 0 0);
+  --accent: #e8763a; --rust-hi: #f0a36b;
+  color: var(--text);
+}
+[data-theme="light"] body::after { opacity: 0.03; mix-blend-mode: multiply; }
+/* The sun shows in the dark, the moon in the light: each says where a click leads. */
+.theme .to-dark, [data-theme="light"] .theme .to-light { display: none; }
+[data-theme="light"] .theme .to-dark { display: block; }
+/* The black logos stay black on the light ground. */
+[data-theme="light"] img.inv { filter: none; }
+/* Light: the plates are brushed aluminium, with the bars of the tread shaded dark. */
+[data-theme="light"] .ways { --tread: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Cg fill=%22%23000%22 fill-opacity=%22.03%22 stroke=%22%23000%22 stroke-opacity=%22.16%22 stroke-width=%22.45%22%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 20%29 rotate%2845%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 20%29 rotate%28-45%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2820 60%29 rotate%28-45%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 -10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 -5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 0.0%29%22 d=%22M-13.5 0Q0 -2.3 13.5 0Q0 2.3 -13.5 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 5.2%29%22 d=%22M-12 0Q0 -2.3 12 0Q0 2.3 -12 0z%22/%3E%3Cpath transform=%22translate%2860 60%29 rotate%2845%29 translate%280 10.4%29%22 d=%22M-9 0Q0 -2.3 9 0Q0 2.3 -9 0z%22/%3E%3C/g%3E%3C/svg%3E"); }
+[data-theme="light"] .ways .way { --card: #e9ebee; }
+/* The mark of Oxydeck, large and faint, behind the text of the main title. */
+.title { position: relative; }
+.title h1 { position: relative; }
+/* Sized from the type of the title, not from its box: the box moves when letters are stirred by the pointer. */
+.ghost-mark { position: absolute; left: -1rem; top: -0.1em; height: 7.3em; aspect-ratio: 1; font-size: clamp(2.5rem, 5.4vw, 4.25rem); color: var(--accent); opacity: 0.1; pointer-events: none; }
+/* One column: the mark goes to the right of the text, where there is room. */
+@media (max-width: 60rem) { .ghost-mark { left: auto; right: -1rem; top: -0.9em; height: 6.4em; } }

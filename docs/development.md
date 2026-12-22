@@ -75,6 +75,7 @@ Each workflow of `.github/workflows/` says what it does in the comment at its to
    - `version` in `Cargo.toml`
    - `version` and `appVersion` in `charts/oxydeck/Chart.yaml`
    - the commands of `README.md`, `docs/deployment.md` and `charts/oxydeck/README.md`
+   - the commands of `site/index.html`
 2. Run `cargo test`: it also refreshes `Cargo.lock`, which carries the version. The release builds with `--locked`
    and fails on a stale one
 3. Commit these files and bring the commit to `main`
