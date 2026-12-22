@@ -187,6 +187,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Disk usage", "Schijfgebruik"),
     ("{0} still to receive", "Nog {0} te ontvangen"),
     ("Estimated time", "Geschatte tijd"),
+    ("{0} free", "{0} vrij"),
     ("{0} will stay free", "{0} blijft vrij"),
     ("Still to receive", "Nog te ontvangen"),
     ("{0} missing: the queue does not fit", "{0} te weinig: de wachtrij past niet"),

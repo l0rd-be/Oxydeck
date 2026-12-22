@@ -23,7 +23,7 @@ not ban its address. It asks again once the instance is saved again, even unchan
 
 ## Instance page
 
-![The page of a qBittorrent instance: speeds, limits, chart and free space](screenshots/instance.png)
+![The page of a qBittorrent instance: speeds, limits, chart and disk space](screenshots/instance.png)
 
 - **Speed limits**: download, and upload for qBittorrent, from presets or typed in; Enter in the field applies the
   typed value. A limit in force shows as a badge, whose cross removes it at once, without confirmation

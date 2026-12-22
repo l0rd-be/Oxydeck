@@ -184,6 +184,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Disk usage", "Využití disku"),
     ("{0} still to receive", "Zbývá stáhnout {0}"),
     ("Estimated time", "Odhadovaný čas"),
+    ("{0} free", "volných {0}"),
     ("{0} will stay free", "{0} zůstane volných"),
     ("Still to receive", "Zbývá stáhnout"),
     ("{0} missing: the queue does not fit", "Chybí {0}: fronta se nevejde"),

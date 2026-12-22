@@ -938,6 +938,9 @@ async fn disk_thresholds_are_checked_and_shown() {
                 "the text goes with the colour"
             );
         }
+        // On the dashboard the sign stands alone beside the name; its text is for the pointer and the screen reader.
+        assert_eq!(home.contains(r#"class="why disk-sign "#), found.is_some());
+        assert!(!home.contains("sub disk-alert"));
         found.unwrap_or("")
     };
     assert_eq!(level(15, Some(100)).await, "warning");

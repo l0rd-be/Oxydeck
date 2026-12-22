@@ -187,6 +187,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Disk usage", "Levyn käyttö"),
     ("{0} still to receive", "{0} vielä vastaanottamatta"),
     ("Estimated time", "Arvioitu aika"),
+    ("{0} free", "{0} vapaana"),
     ("{0} will stay free", "{0} jää vapaaksi"),
     ("Still to receive", "Vielä vastaanottamatta"),
     ("{0} missing: the queue does not fit", "{0} puuttuu: jono ei mahdu"),

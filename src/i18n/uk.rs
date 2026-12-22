@@ -184,6 +184,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Disk usage", "Використання диска"),
     ("{0} still to receive", "Залишилося отримати {0}"),
     ("Estimated time", "Орієнтовний час"),
+    ("{0} free", "вільно {0}"),
     ("{0} will stay free", "{0} залишиться вільними"),
     ("Still to receive", "Залишилося отримати"),
     ("{0} missing: the queue does not fit", "Бракує {0}: черга не вміститься"),

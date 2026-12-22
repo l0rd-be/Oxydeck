@@ -187,6 +187,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Disk usage", "Diskanvändning"),
     ("{0} still to receive", "{0} kvar att ta emot"),
     ("Estimated time", "Beräknad tid"),
+    ("{0} free", "{0} ledigt"),
     ("{0} will stay free", "{0} förblir ledigt"),
     ("Still to receive", "Kvar att ta emot"),
     ("{0} missing: the queue does not fit", "{0} saknas: kön får inte plats"),

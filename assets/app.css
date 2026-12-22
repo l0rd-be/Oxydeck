@@ -734,10 +734,13 @@ a.why { border-radius: 999px; cursor: pointer; }
 .disk.critical .free dd, .disk-alert.critical { color: var(--red); }
 .disk-alert { display: flex; align-items: center; gap: 0.375rem; margin: 0 0 0.625rem; font-size: calc(0.9375 * var(--size)); font-weight: 600; }
 .disk-alert .i { flex: none; width: 1.2rem; height: 1.2rem; color: inherit; stroke-width: 2.75; }
-.table .sub.disk-alert { display: flex; margin: 0.125rem 0 0; font-size: calc(0.75 * var(--size)); }
-.table .sub.disk-alert.warning { color: var(--orange); }
-.table .sub.disk-alert.critical { color: var(--red); }
-.table .sub.disk-alert .i { width: 0.95rem; height: 0.95rem; color: inherit; }
+.disk-sign { align-self: center; margin-left: 0.25rem; }
+.disk-sign.warning { color: var(--orange); }
+.disk-sign.critical { color: var(--red); }
+.disk-sign .i { width: 1.5rem; height: 1.5rem; color: inherit; stroke-width: 2.5; }
+/* Beside the sign, not under it: on the last row the card would cut it. */
+.disk-sign::after { top: 50%; left: calc(100% + 0.5rem); right: auto; translate: -0.25rem -50%; }
+.disk-sign:is(:hover, :focus-visible)::after { translate: 0 -50%; }
 /* Under the curve: the room for the scale, reserved by charts.js, stays free on the left. */
 .axis-foot { display: flex; justify-content: space-between; margin: 0.125rem 0 0 var(--axis, 0); color: var(--faint); font-size: calc(0.75 * var(--size)); }
 .u-legend { display: none; }
@@ -770,7 +773,7 @@ a.why { border-radius: 999px; cursor: pointer; }
 /* Badge column: header and badges centered on the same axis, whatever the text length. */
 .table .chips { text-align: center; white-space: nowrap; }
 .table .name { max-width: 0; width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.table .sub:not(.pair, .disk-alert) { display: block; }
+.table .sub:not(.pair) { display: block; }
 .table .sub { color: var(--faint); font-size: calc(0.75 * var(--size)); overflow: hidden; text-overflow: ellipsis; }
 .table .sub.bad { color: var(--red); }
 /* The table edge follows the blocks' margin; inside a block that already has its own, it adds none. */
