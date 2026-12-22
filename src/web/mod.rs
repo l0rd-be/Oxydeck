@@ -68,8 +68,8 @@ pub struct AppState {
     pub releases: Releases,
     /// Oxydeck's repository URL, empty if there is none.
     pub repository: String,
-    /// Issuer and its published configuration.
-    pub oidc_discovery: Arc<std::sync::Mutex<Option<(String, oidc::Discovery)>>>,
+    /// Issuer, its published configuration and until when it is used.
+    pub oidc_discovery: Arc<std::sync::Mutex<Option<(String, oidc::Discovery, std::time::Instant)>>>,
 }
 
 impl FromRef<AppState> for Key {
