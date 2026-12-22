@@ -276,7 +276,10 @@ async fn setup_wizard_creates_admin_then_closes() {
 
     // Step 2: one can skip, or add the instance with the new account's session.
     assert_eq!(send(&app, get_req("/"), &bob).await.status(), StatusCode::OK);
-    assert!(body(send(&app, get_req("/setup/instance"), &bob).await).await.contains("Passer"));
+    let page = body(send(&app, get_req("/setup/instance"), &bob).await).await;
+    assert!(page.contains("Passer"));
+    // Loaded twice, forms.js marks the form as sent then refuses to send it: "Add and finish" did nothing.
+    assert_eq!(page.matches("/assets/forms.js").count(), 1, "forms.js must be loaded once");
     assert_eq!(send(&app, form("/setup/instance", inst), &bob).await.headers()["location"], "/");
     assert_eq!(st.store.list().unwrap().len(), 1);
     assert_eq!(send(&app, get_req("/setup/instance"), &bob).await.headers()["location"], "/");
