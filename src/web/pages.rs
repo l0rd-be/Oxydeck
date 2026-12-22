@@ -107,7 +107,9 @@ pub async fn stats_fragment(State(st): State<AppState>, Viewable(inst): Viewable
 pub struct QueueQuery {
     #[serde(default)]
     pub show: String,
-    pub page: Option<usize>,
+    /// As received: anything but a number is the first page.
+    #[serde(default)]
+    pub page: String,
 }
 
 pub async fn instance_page(
@@ -184,7 +186,8 @@ pub struct ItemForm {
     /// What the page shows, to answer with the same.
     #[serde(default)]
     show: String,
-    page: Option<usize>,
+    #[serde(default)]
+    page: String,
 }
 
 /// Pause, resume or priority of a single download.
@@ -212,7 +215,7 @@ async fn act_on_item(st: &AppState, inst: &Instance, f: &ItemForm) -> anyhow::Re
 }
 
 /// Last poll of an instance.
-pub fn snapshot_status(st: &AppState, inst: &Instance) -> Option<Status> {
+pub fn snapshot_status(st: &AppState, inst: &Instance) -> Option<std::sync::Arc<Status>> {
     st.hub.snapshot(inst.id)?.status
 }
 

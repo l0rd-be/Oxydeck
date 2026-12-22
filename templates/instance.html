@@ -123,6 +123,8 @@
     <nav class="queue-filters" aria-label="{{ t!("Torrents") }}">
       {% for f in queue.filters %}<a class="btn ghost small" id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(f.show, 1)|safe }}>{{ f.label }} <span class="muted">{{ f.count }}</span></a>{% endfor %}
     </nav>
+    {% endif %}
+    {% if s.card.is_qbit %}
     {# What is shown goes with every refresh and action: they answer with the same. #}
     <input type="hidden" name="show" value="{{ queue.show }}" data-shown>
     <input type="hidden" name="page" value="{{ queue.page }}" data-shown>

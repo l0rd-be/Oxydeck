@@ -193,7 +193,7 @@ impl CardView {
 
     pub fn new(inst: &Instance, snap: Option<Snapshot>, latest: Option<Release>) -> Self {
         let snap = snap.unwrap_or_default();
-        let st = snap.status.as_ref();
+        let st = snap.status.as_deref();
         // Offline, the last polled figures no longer mean anything.
         let live = st.filter(|_| snap.online);
         let version = st.map(|s| s.version.clone()).unwrap_or_default();
@@ -369,7 +369,7 @@ pub struct QueueFilter {
 pub struct QueueList {
     /// Empty for SABnzbd, and without any torrent.
     pub filters: Vec<QueueFilter>,
-    /// One of `filters`.
+    /// The filter in force.
     pub show: &'static str,
     pub rows: Vec<QueueRow>,
     pub page: usize,
@@ -387,7 +387,9 @@ impl QueueList {
                 QueueFilter { show: "seeding", label: t!("Seeding"), count: complete },
             ];
         }
-        let show = filters.iter().map(|f| f.show).find(|show| *show == q.show).unwrap_or("all");
+        // Kept even without any torrent to show: they may be back at the next reading.
+        let known = ["downloading", "seeding"].into_iter().find(|show| *show == q.show);
+        let show = known.filter(|_| inst.kind == Kind::Qbittorrent).unwrap_or("all");
         let (queue, complete) = match show {
             "downloading" => (&s.queue[..], &[][..]),
             "seeding" => (&[][..], &s.complete[..]),
@@ -395,7 +397,7 @@ impl QueueList {
         };
         // Beyond the last page, as when its torrents are gone: the last one.
         let pages = (queue.len() + complete.len()).div_ceil(QUEUE_MAX).max(1);
-        let page = q.page.unwrap_or(1).clamp(1, pages);
+        let page = q.page.parse().unwrap_or(1).clamp(1, pages);
         let shown = queue.iter().chain(complete).skip((page - 1) * QUEUE_MAX).take(QUEUE_MAX);
         QueueList { filters, show, rows: shown.map(|q| QueueRow::new(q, s.queue_count)).collect(), page, pages }
     }
@@ -752,7 +754,7 @@ pub struct Totals {
 impl Totals {
     pub fn new(all: &[(Instance, Snapshot)]) -> Self {
         let live: Vec<&Status> =
-            all.iter().filter(|(i, s)| i.enabled && s.online).filter_map(|(_, s)| s.status.as_ref()).collect();
+            all.iter().filter(|(i, s)| i.enabled && s.online).filter_map(|(_, s)| s.status.as_deref()).collect();
         let sum = |f: fn(&Status) -> Option<u64>| live.iter().copied().filter_map(f).reduce(|a, b| a + b);
         let sent = sum(|s| s.total_up).filter(|b| *b > 0);
         let received_by_senders = sum(|s| s.total_up.and(s.total_down)).filter(|b| *b > 0);
@@ -1215,7 +1217,7 @@ mod tests {
             queue_count: 9,
             ..Default::default()
         };
-        let gone = Snapshot { at: 1, status: Some(last), ..Default::default() };
+        let gone = Snapshot { at: 1, status: Some(last.into()), ..Default::default() };
         let c = CardView::new(&all[0].0, Some(gone), None);
         assert!([&c.speed, &c.up, &c.eta, &c.free, &c.queue].into_iter().all(Value::is_none));
         let t = Totals::new(&all);
@@ -1329,17 +1331,17 @@ mod tests {
             disk_bytes: None,
         };
         let (qbit, sab) = (instance(Kind::Qbittorrent), instance(Kind::Sabnzbd));
-        let list = |inst: &Instance, s: &Status, show: &str, page| {
-            let l = QueueList::new(inst, s, &QueueQuery { show: show.into(), page });
+        let list = |inst: &Instance, s: &Status, show: &str, page: &str| {
+            let l = QueueList::new(inst, s, &QueueQuery { show: show.into(), page: page.into() });
             let name = |r: Option<&QueueRow>| r.map(|r| r.name.clone()).unwrap_or_default();
             (l.show, l.rows.len(), name(l.rows.first()), name(l.rows.last()), l.page, l.pages)
         };
         let got = |show, page| list(&qbit, &s, show, page);
-        assert_eq!(got("", None), ("all", 50, "q0".into(), "c46".into(), 1, 2));
-        assert_eq!(got("all", Some(2)), ("all", 13, "c47".into(), "c59".into(), 2, 2));
-        assert_eq!(got("downloading", Some(9)), ("downloading", 3, "q0".into(), "q2".into(), 1, 1));
-        assert_eq!(got("seeding", Some(9)), ("seeding", 10, "c50".into(), "c59".into(), 2, 2));
-        assert_eq!(got("<b>", Some(0)), ("all", 50, "q0".into(), "c46".into(), 1, 2));
+        assert_eq!(got("", ""), ("all", 50, "q0".into(), "c46".into(), 1, 2));
+        assert_eq!(got("all", "2"), ("all", 13, "c47".into(), "c59".into(), 2, 2));
+        assert_eq!(got("downloading", "9"), ("downloading", 3, "q0".into(), "q2".into(), 1, 1));
+        assert_eq!(got("seeding", "9"), ("seeding", 10, "c50".into(), "c59".into(), 2, 2));
+        assert_eq!(got("<b>", "0"), ("all", 50, "q0".into(), "c46".into(), 1, 2));
         let l = QueueList::new(&qbit, &s, &QueueQuery::default());
         assert_eq!(l.filters.iter().map(|f| f.count).collect::<Vec<_>>(), [63, 3, 60]);
         // No filter for SABnzbd, nor over an empty list.
@@ -1478,7 +1480,7 @@ mod tests {
             enabled,
             disk_bytes: None,
         };
-        (inst, Snapshot { at: 1, online: status.is_some(), last_error: None, status })
+        (inst, Snapshot { at: 1, online: status.is_some(), last_error: None, status: status.map(Into::into) })
     }
 
     #[test]

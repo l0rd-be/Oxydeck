@@ -190,7 +190,7 @@ pub async fn add_file(State(st): State<AppState>, Controllable(inst): Controllab
         let file = check_file(inst.kind, &name, data)?;
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &form.category).await?;
-        let before = snapshot_status(&st, &inst).as_ref().map(shown_ids);
+        let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
         client.add_file(&file, category).await?;
         if !form.more {
             settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
@@ -206,7 +206,7 @@ pub async fn add(State(st): State<AppState>, Controllable(inst): Controllable, F
         let link = check_link(inst.kind, &f.link)?;
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &f.category).await?;
-        let before = snapshot_status(&st, &inst).as_ref().map(shown_ids);
+        let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
         client.add(link, category).await?;
         settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
         Ok(t!("Link sent to {0}", inst.name))
