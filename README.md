@@ -49,6 +49,9 @@ Open `http://localhost:8080` and create the admin account.
   you can open, and [back it up with the database](docs/configuration.md#data-and-backup)
 - For another address, HTTPS, the hardened command or Kubernetes, see [Deploying Oxydeck](docs/deployment.md)
 
+To only look around, the [demo in containers](dev/README.md#demo-in-containers) starts Oxydeck with a fake SABnzbd and a
+fake qBittorrent already set: `docker compose -f dev/demo-compose.yml up -d` from a clone of this repository.
+
 ## Documentation
 
 | Page | Contents |
