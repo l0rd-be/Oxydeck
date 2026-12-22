@@ -74,7 +74,8 @@ pub struct Snapshot {
     pub online: bool,
     /// Kept as is: everyone reads it in their own language.
     pub last_error: Option<Arc<anyhow::Error>>,
-    pub status: Option<Status>,
+    /// Shared: each page reads it several times, and it holds every torrent.
+    pub status: Option<Arc<Status>>,
 }
 
 struct Entry {
@@ -262,7 +263,7 @@ impl Hub {
             Ok(status) => {
                 let every = u32::try_from(self.poll().as_millis()).unwrap_or(u32::MAX);
                 push(&mut e.samples, Sample { ts: at, speed_bps: status.speed_bps, up_bps: status.up_bps, every });
-                e.snapshot = Snapshot { at, online: true, last_error: None, status: Some(status) };
+                e.snapshot = Snapshot { at, online: true, last_error: None, status: Some(Arc::new(status)) };
             }
             Err(err) => {
                 tracing::warn!(instance = id, "reading failed: {err:#}");

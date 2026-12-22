@@ -113,19 +113,31 @@
 </div>
 
 {# An open menu stays open: only a failure shows on top, the rest waits for the next refresh. #}
-<section class="panel" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk-row"{% endif %}>
+<section class="panel{% if s.card.is_qbit %} foldable{% endif %}" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk-row"{% if s.card.is_qbit %} hx-include="#queue [data-shown]"{% endif %}{% endif %}>
   <div class="queue-head">
-    <h2>{{ crate::web::icon("stack") }}{{ t!("Queue") }}</h2>
-    {% if s.can_control && !s.card.is_qbit && !queue.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
+    <h2>{{ crate::web::icon("stack") }}{% if s.card.is_qbit %}{{ t!("Torrents") }}{% if let Some(all) = queue.filters.first() %} <span class="folded-count">{{ all.count }}</span>{% endif %}{% else %}{{ t!("Queue") }}{% endif %}</h2>
+    {# On a narrow page only, where the whole list is folded under its title. #}
+    {% if s.card.is_qbit %}<button type="button" class="unfold" id="fold-queue" aria-expanded="false" aria-label="{{ t!("Torrents") }}">{{ crate::web::icon("chevron-down") }}</button>{% endif %}
+    {% if s.can_control && !s.card.is_qbit && !queue.rows.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
+    {% if !queue.filters.is_empty() %}
+    <nav class="queue-filters" aria-label="{{ t!("Torrents") }}">
+      {% for f in queue.filters %}<a class="btn ghost small" id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(f.show, 1)|safe }}>{{ f.label }} <span class="muted">{{ f.count }}</span></a>{% endfor %}
+    </nav>
+    {% endif %}
+    {% if s.card.is_qbit %}
+    {# What is shown goes with every refresh and action: they answer with the same. #}
+    <input type="hidden" name="show" value="{{ queue.show }}" data-shown>
+    <input type="hidden" name="page" value="{{ queue.page }}" data-shown>
+    {% endif %}
   </div>
   {% if let Some(msg) = flash %}<p class="alert" role="alert" data-flash>{{ msg }}</p>{% endif %}
-  {% if queue.is_empty() %}
-  <p class="muted">{{ t!("Nothing queued") }}</p>
+  {% if queue.rows.is_empty() %}
+  <p class="muted">{% if s.card.is_qbit %}{{ t!("No torrent") }}{% else %}{{ t!("Nothing queued") }}{% endif %}</p>
   {% else %}
-  <table class="table">
-    <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th><th class="num">{{ t!("Time") }}</th></tr></thead>
+  <table class="table{% if s.card.is_qbit %} torrents{% endif %}">
+    <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th>{% if s.card.is_qbit %}<th class="num ratio">{{ t!("Ratio") }}</th>{% endif %}<th class="num">{{ t!("Time") }}</th></tr></thead>
     <tbody>
-      {% for q in queue %}
+      {% for q in queue.rows %}
       <tr>
         {% if s.can_control %}
         <td class="acts" hx-vals='{"item":"{{ q.id }}"}'>
@@ -135,13 +147,17 @@
           {% else %}
           <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"pause"}' title="{{ t!("[[item]] Pause") }}" aria-label="{{ t!("Pause {0}", q.name) }}">{{ crate::web::icon("pause") }}</button>
           {% endif %}
-          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ q.rank.title }}" aria-label="{{ q.rank.label }}" {% if q.rank.choices.is_empty() %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{{ crate::web::icon(q.rank.icon) }}</button>
-          {% if !q.rank.choices.is_empty() %}
-          <div class="rank-menu" id="menu-{{ q.id }}" popover role="group" aria-label="{{ q.rank.label }}">
-            {% for c in q.rank.choices %}
+          {% if let Some(rank) = q.rank %}
+          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ rank.title }}" aria-label="{{ rank.label }}" {% if rank.choices.is_empty() %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{{ crate::web::icon(rank.icon) }}</button>
+          {% if !rank.choices.is_empty() %}
+          <div class="rank-menu" id="menu-{{ q.id }}" popover role="group" aria-label="{{ rank.label }}">
+            {% for c in rank.choices %}
             <button type="button" class="account-item" popovertarget="menu-{{ q.id }}" popovertargetaction="hide" hx-post="/instances/{{ s.card.id }}/queue"{% if c.current %} aria-current="true"{% endif %} hx-vals='{"action":"{{ c.action }}"}'{% if c.disabled %} disabled{% endif %}>{{ crate::web::icon(c.icon) }}{{ c.label }}{% if c.current %}{{ crate::web::icon("check") }}{% endif %}</button>
             {% endfor %}
           </div>
+          {% endif %}
+          {% else %}
+          <span class="icon-btn spacer">{{ crate::web::icon("arrows-sort") }}</span>
           {% endif %}
           <button type="button" class="icon-btn" id="del-{{ q.id }}" data-delete="{{ q.id }}" data-url="/instances/{{ s.card.id }}/downloads/delete" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", q.name) }}">{{ crate::web::icon("trash") }}</button>
           {% endif %}
@@ -151,11 +167,21 @@
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
         <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
+        {% if s.card.is_qbit %}<td class="num ratio"><span class="ratio-label">{{ t!("Ratio") }}</span> {{ q.ratio }}{% if !q.up.is_none() %}<span class="sub up-speed" title="{{ t!("Upload") }}">{{ crate::web::icon("up") }}<span class="visually-hidden">{{ t!("Upload") }}</span> {{ q.up }}</span>{% endif %}</td>{% endif %}
         <td class="num">{{ q.eta }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  {% if queue.pages > 1 %}
+  <nav class="pager" aria-label="{{ t!("Pages") }}">
+    <span class="muted">{{ t!("Page {0} of {1}", self.queue.page, self.queue.pages) }}</span>
+    <span>
+      {% if queue.page > 1 %}<a class="btn ghost small" id="page-previous" {{ s.card.shown(queue.show, queue.page - 1)|safe }}>{{ t!("Previous") }}</a>{% endif %}
+      {% if queue.page < queue.pages %}<a class="btn ghost small" id="page-next" {{ s.card.shown(queue.show, queue.page + 1)|safe }}>{{ t!("Next") }}</a>{% endif %}
+    </span>
+  </nav>
+  {% endif %}
   {% endif %}
 </section>
 {% include "add_dialog.html" %}
