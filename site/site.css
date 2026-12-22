@@ -11,7 +11,7 @@
   --rust: #b7410e; --rust-hi: #f0a36b; --rust-deep: #5e2409; --patina: #58b0a0;
   --radius: 0.625rem;
   /* Parts that change with the theme and are not plain colours. */
-  --shadow: rgb(0 0 0 / 0.55); --edge-a: oklch(0.42 0 0); --edge-b: oklch(0.27 0 0); --steel: #f7f9fb 0%, #c3c9d0 28%, #7b838c 47%, #eef1f4 56%, #a4abb3 78%; --steel-end: #6d747c;
+  --shadow: rgb(0 0 0 / 0.55); --steel: #f7f9fb 0%, #c3c9d0 28%, #7b838c 47%, #eef1f4 56%, #a4abb3 78%; --steel-end: #6d747c;
   --font-text: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-title: "Bricolage Grotesque", var(--font-text);
 }
@@ -330,15 +330,14 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
 .shine .word:last-child .ch:nth-child(2):not(.hot) { background: var(--pits) 70% 10% / 260px, linear-gradient(172deg, #f7f9fb 0%, #c3c9d0 22%, #8a8f95 38%, var(--accent) 60%, var(--rust) 100%); -webkit-background-clip: text; background-clip: text; }
 .shine .word:last-child .ch:nth-child(3):not(.hot) { background: var(--pits) 10% 80% / 260px, linear-gradient(172deg, #b9b2ab 0%, var(--accent) 20%, var(--rust) 52%, #8f2a0a 100%); -webkit-background-clip: text; background-clip: text; }
 .shine .word:last-child .ch:nth-child(4):not(.hot) { background: var(--pits) 50% 50% / 260px, linear-gradient(172deg, #d2601f 0%, var(--rust) 32%, #8a2608 68%, #5e1a06 100%); -webkit-background-clip: text; background-clip: text; }
-/* Plates: a frame of metal whose edge has turned, lighter where the light falls, rusted at the opposite corner. */
+/* Plates: a plain frame. The light of the pointer stays inside it. */
 :is(.window, .way, .node, .ico) {
-  border-color: transparent;
+  border-color: var(--border-strong);
   background:
     radial-gradient(18rem circle at var(--x, -20rem) var(--y, -20rem), color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%) padding-box,
-    linear-gradient(var(--card), var(--card)) padding-box,
-    linear-gradient(140deg, var(--edge-a) 0%, var(--edge-b) 30%, var(--rust-deep) 62%, var(--rust) 82%, var(--rust-hi) 100%) border-box;
+    var(--card);
 }
-.ico { background: linear-gradient(var(--raised), var(--raised)) padding-box, linear-gradient(140deg, oklch(0.45 0 0), var(--rust) 75%, var(--rust-hi)) border-box; }
+.ico { background: var(--raised); border-color: var(--accent); }
 .window .bar { background: linear-gradient(90deg, var(--raised) 55%, color-mix(in oklab, var(--rust-deep) 55%, var(--raised))); }
 /* The big plates are tread plate: bars in fives, leaning one way then the other. Drawn once, as a small tile. */
 :root {
@@ -348,8 +347,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
   background:
     radial-gradient(18rem circle at var(--x, -20rem) var(--y, -20rem), color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%) padding-box,
     var(--tread) 0 0 / 5rem padding-box,
-    linear-gradient(var(--card), var(--card)) padding-box,
-    linear-gradient(140deg, var(--edge-a) 0%, var(--edge-b) 30%, var(--rust-deep) 62%, var(--rust) 82%, var(--rust-hi) 100%) border-box;
+    var(--card);
 }
 /* Cross-head screws at the corners of the big plates, each turned its own way. */
 .way { --screw-a: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2236%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23c9ccd0%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236f747a%22/%3E%3Cstop offset=%221%22 stop-color=%22%232c2f33%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%2315171a%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213.5%22 fill=%22url%28%23g%29%22/%3E%3Cg transform=%22rotate%2818 16 16%29%22 fill=%22%2314161a%22%3E%3Crect x=%225.5%22 y=%2213.9%22 width=%2221%22 height=%224.2%22 rx=%221.6%22/%3E%3Crect x=%2213.9%22 y=%225.5%22 width=%224.2%22 height=%2221%22 rx=%221.6%22/%3E%3C/g%3E%3Cg transform=%22rotate%2818 16 16%29%22 fill=%22none%22 stroke=%22%23e6e8ea%22 stroke-opacity=%22.35%22 stroke-width=%22.8%22%3E%3Cpath d=%22M6 18.4h7.6v7.6%22/%3E%3Cpath d=%22M18.4 26v-7.6h7.6%22/%3E%3C/g%3E%3C/svg%3E"); --screw-b: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2236%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23c9ccd0%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236f747a%22/%3E%3Cstop offset=%221%22 stop-color=%22%232c2f33%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%2315171a%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213.5%22 fill=%22url%28%23g%29%22/%3E%3Cg transform=%22rotate%2863 16 16%29%22 fill=%22%2314161a%22%3E%3Crect x=%225.5%22 y=%2213.9%22 width=%2221%22 height=%224.2%22 rx=%221.6%22/%3E%3Crect x=%2213.9%22 y=%225.5%22 width=%224.2%22 height=%2221%22 rx=%221.6%22/%3E%3C/g%3E%3Cg transform=%22rotate%2863 16 16%29%22 fill=%22none%22 stroke=%22%23e6e8ea%22 stroke-opacity=%22.35%22 stroke-width=%22.8%22%3E%3Cpath d=%22M6 18.4h7.6v7.6%22/%3E%3Cpath d=%22M18.4 26v-7.6h7.6%22/%3E%3C/g%3E%3C/svg%3E"); }
@@ -368,9 +366,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
 /* A button of rusted iron, lit from above. */
 .btn.primary { background: linear-gradient(180deg, #e06a2c, var(--rust)); border-color: color-mix(in oklab, var(--rust-hi) 55%, transparent) transparent var(--rust-deep); text-shadow: 0 1px 0 rgb(0 0 0 / 0.35); }
 .btn.primary:hover { background: linear-gradient(180deg, #ee7a3a, #c4521a); }
-/* A streak of rust runs under the hero, as where water stood. */
-.strip { border-top: 0; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--rust) 16%, transparent) 30%, color-mix(in oklab, var(--rust) 8%, transparent) 70%, transparent), var(--card); position: relative; }
-.strip::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--border), var(--rust) 20%, var(--rust-hi) 34%, var(--rust-deep) 55%, var(--patina) 78%, var(--border)); }
 .step h3 { border-image: linear-gradient(var(--rust-hi), var(--rust), var(--rust-deep)) 1; }
 .dots li.on { background: linear-gradient(var(--rust-hi), var(--rust)); }
 /* The optional link of the diagram, and what is "ok", in the green of oxidised copper. */
@@ -435,7 +430,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
   --border: oklch(0.89 0 0); --border-strong: oklch(0.78 0 0);
   --text: oklch(0.20 0 0); --muted: oklch(0.42 0 0); --faint: oklch(0.50 0 0);
   --accent: #c2540f; --rust-hi: #b7410e;
-  --shadow: rgb(60 30 10 / 0.18); --edge-a: oklch(0.80 0 0); --edge-b: oklch(0.88 0 0);
+  --shadow: rgb(60 30 10 / 0.18);
   --steel: #5b636c 0%, #8a929b 28%, #3f464e 47%, #99a1aa 56%, #4d555e 78%; --steel-end: #2f353c;
 }
 [data-theme="light"] pre {
