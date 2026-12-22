@@ -262,26 +262,26 @@
     <article class="way">
       <h3><a href="https://kubernetes.io/docs/"><img src="img/brands/kubernetes.svg" alt="" width="40" height="40">Kubernetes</a></h3>
       <p><span data-fr="Un chart Helm, publié comme artefact OCI et signé avec cosign.">A Helm chart, published as an OCI artifact and signed with cosign.</span></p>
-      <pre><code><span class="c">docker</span> run <span class="f">--rm</span> ghcr.io/l0rd-be/oxydeck:0.2.2 <span class="o">\</span>
+      <pre><code><span class="c">docker</span> run <span class="f">--rm</span> ghcr.io/l0rd-be/oxydeck:0.2.3 <span class="o">\</span>
   gen-key <span class="o">&gt;</span> oxydeck-key
 <span class="c">kubectl</span> create namespace oxydeck
 <span class="c">kubectl</span> <span class="f">-n</span> oxydeck create secret generic oxydeck <span class="o">\</span>
   <span class="f">--from-file</span>=secret-key=./oxydeck-key
 <span class="c">helm</span> install oxydeck oci://ghcr.io/l0rd-be/charts/oxydeck <span class="o">\</span>
-  <span class="f">--version</span> 0.2.2 <span class="f">-n</span> oxydeck <span class="f">-f</span> my-values.yaml</code></pre>
+  <span class="f">--version</span> 0.2.3 <span class="f">-n</span> oxydeck <span class="f">-f</span> my-values.yaml</code></pre>
       <p class="hint" data-fr="<code>my-values.yaml</code> désigne ce Secret et votre adresse : le README du chart en donne un exemple.">In <code>my-values.yaml</code>, name this Secret and your address: the README of the chart has an example.</p>
       <a href="https://github.com/l0rd-be/Oxydeck/blob/main/charts/oxydeck/README.md" data-fr="README du chart">README of the chart</a>
     </article>
     <article class="way">
       <h3><a href="https://docs.docker.com/"><img class="inv" src="img/brands/docker.svg" alt="" width="40" height="40">Docker</a></h3>
       <p data-fr="Une petite image sans shell, pour x86-64 et ARM64, qui tourne sans être root.">A small image without a shell, for x86-64 and ARM64, running as a non-root user.</p>
-      <pre><code><span class="c">docker</span> run <span class="f">--rm</span> ghcr.io/l0rd-be/oxydeck:0.2.2 <span class="o">\</span>
+      <pre><code><span class="c">docker</span> run <span class="f">--rm</span> ghcr.io/l0rd-be/oxydeck:0.2.3 <span class="o">\</span>
   gen-key <span class="o">&gt;</span> oxydeck-key <span class="o">&amp;&amp;</span> <span class="c">chmod</span> 644 oxydeck-key
 <span class="c">docker</span> run <span class="f">-d</span> <span class="f">--name</span> oxydeck <span class="f">-p</span> 8080:8080 <span class="o">\</span>
   <span class="f">-v</span> oxydeck-data:/data <span class="o">\</span>
   <span class="f">-v</span> ./oxydeck-key:/run/secrets/oxydeck-key:ro <span class="o">\</span>
   <span class="f">-e</span> OXYDECK_SECRET_KEY_FILE=/run/secrets/oxydeck-key <span class="o">\</span>
-  ghcr.io/l0rd-be/oxydeck:0.2.2</code></pre>
+  ghcr.io/l0rd-be/oxydeck:0.2.3</code></pre>
       <p class="hint" data-fr="La première commande crée <code>oxydeck-key</code>, la clé qui chiffre les secrets de la base (clés d'API, mots de passe) et les sessions.<br><b>Conservez-la et sauvegardez-la avec la base</b> : sans elle, il faut ressaisir le secret de chaque instance et les réglages OpenID Connect.">The first command creates <code>oxydeck-key</code>, the key that encrypts the secrets of the database (API keys, passwords) and the sessions.<br><b>Keep it, and back it up with the database</b>: without it, the secret of each instance and the OpenID Connect settings have to be entered again.</p>
       <a href="docs/deployment.html" data-fr="Déployer Oxydeck">Deploying Oxydeck</a>
     </article>
