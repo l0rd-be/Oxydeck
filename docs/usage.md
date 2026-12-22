@@ -35,10 +35,7 @@ not ban its address. It asks again once the instance is saved again, even unchan
 - **Chart**: drag over it to zoom on a stretch of time. The chart stops refreshing while zoomed; double-click to come
   back
 - **Queue**, for SABnzbd: the first 50 downloads, and "Clear queue"
-- **Torrents**, for qBittorrent: every torrent, 50 per page, with its ratio. Those to download come first, in the order
-  of qBittorrent, then the complete ones, most recent first, with their upload speed. "Seeding" shows the complete
-  ones, stopped or not. "Queued", here and on the dashboard, only counts what is still to download.
-  On a narrow screen, the list is folded under its title: touch it to open the list
+- **Torrents**, for qBittorrent: every torrent it holds, complete or not. See [Torrents](#torrents)
 
 | | SABnzbd | qBittorrent |
 |---|---|---|
@@ -46,6 +43,17 @@ not ban its address. It asks again once the instance is saved again, even unchan
 | Requirement | none | queueing enabled in qBittorrent, torrent not complete |
 
 SABnzbd resumes on its own a paused download whose priority changes.
+
+### Torrents
+
+- Torrents to download come first, in the order of qBittorrent, then the complete ones, most recent first. A complete
+  torrent stays in the list until it is removed from qBittorrent
+- Each one shows its ratio, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
+- The buttons above the list show all of them, those to download ("Downloading") or the complete ones ("Seeding",
+  stopped or not), 50 per page
+- A complete torrent can be paused, resumed and deleted, but has no priority
+- "Queued", here and on the dashboard, only counts what is still to download
+- On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it
 
 ## Adding a download
 
@@ -69,8 +77,8 @@ time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says w
 
 ![The history of every instance, with the host each download came from under its name](screenshots/history.png)
 
-- For qBittorrent, the history is the completed torrents still present
-- Under the name, the host a download came from: the tracker for qBittorrent, in the queue too, and the indexer for
+- For qBittorrent, the history is the completed torrents still present, which its page lists too
+- Under the name, the host a download came from: the tracker for qBittorrent, on its page too, and the indexer for
   SABnzbd. Only the host is shown, never the rest of the address, which often holds a personal key. SABnzbd knows no
   origin for a queued download, nor for an NZB sent as a file, as Sonarr and Radarr often do
 - A SABnzbd failure keeps its reason and a "Retry" button. On success the download goes back to the queue and leaves
@@ -144,7 +152,7 @@ Tell us in an issue if one does not.
 
 - OpenID Connect groups are read at sign-in: leaving a group takes effect at the next sign-in
 - Turning OpenID Connect off does not end open sessions
-- The state of a queued download is the software's raw word, in English
+- The state of a download or a torrent on the page of an instance is the software's raw word, in English
 - After a change of units or interval, an open page keeps the old one until it reloads
 - The two fonts have no Cyrillic: Ukrainian uses the system font, titles included
 - Deleting and retrying go one at a time, except SABnzbd's "Clear queue"
