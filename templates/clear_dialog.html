@@ -2,7 +2,8 @@
 {# The script fills in what the queue holds when the dialog opens: only those downloads are deleted. #}
 <dialog class="modal" id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-target">
   <form class="form">
-    <h2 id="clear-title">{{ t!("Clear queue") }}</h2>
+    <h2 id="clear-title" class="danger">{{ crate::web::icon("alert-triangle") }}{{ t!("Clear queue") }}</h2>
+    <p class="danger-note">{{ t!("This can't be undone") }}</p>
     <p class="target" id="clear-target"><b>{{ s.card.name }}</b><span class="sub" data-count></span></p>
     <input type="hidden" name="items">
     <label class="check"><input type="checkbox" name="data" value="true">{{ t!("Delete the files already downloaded too") }}</label>

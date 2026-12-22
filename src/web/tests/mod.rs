@@ -439,6 +439,24 @@ async fn the_sign_in_form_can_say_it_was_sent() {
     assert!(js.contains(r#"closest(".login")"#) && css.contains(".login .form[aria-busy] .btn"));
 }
 
+/// A setting sent at once would reload the page under its own move: the script waits, the style sheet moves.
+#[test]
+fn a_setting_is_seen_changing_before_it_is_sent() {
+    let (js, css) = (include_str!("../../../assets/forms.js"), include_str!("../../../assets/app.css"));
+    assert!(
+        js.contains(r#"closest?.("button.choice[aria-pressed]")"#)
+            && js.contains("startViewTransition(pick).finished.finally(send)")
+    );
+    // The two settings with nothing to show once saved are sent behind the page: no reload, no icon blinking.
+    assert!(js.contains(r#"if (!("quiet" in form.dataset)) return form.requestSubmit(button);"#));
+    let page = include_str!("../../../templates/settings.html");
+    assert!(
+        page.contains(r#"action="/settings/refresh" data-quiet"#)
+            && page.contains(r#"action="/settings/updates" class="form" data-quiet"#)
+    );
+    assert!(css.contains(".modal[open] { opacity: 1; scale: 1; }") && css.contains("[open]::details-content"));
+}
+
 /// The Content-Security-Policy would silently refuse them.
 #[test]
 fn no_script_is_written_in_the_pages() {
@@ -856,6 +874,49 @@ async fn without_update_checks_nothing_is_announced() {
     assert_eq!(marks("5.2.0").await, [true, false, true]);
 }
 
+/// A dialog that deletes says so before it is read: a warning sign in its title, as red as its button.
+#[test]
+fn a_dialog_that_deletes_wears_a_warning_sign() {
+    for page in [
+        include_str!("../../../templates/delete_dialog.html"),
+        include_str!("../../../templates/clear_dialog.html"),
+        include_str!("../../../templates/instances.html"),
+        include_str!("../../../templates/users.html"),
+    ] {
+        let title = page.split("<h2").find(|h| h.contains("Delete a") || h.contains("Clear queue")).unwrap();
+        assert!(title.contains(r#"class="danger""#) && title.contains(r#"icon("alert-triangle")"#), "{title}");
+        assert!(title.contains(r#"<p class="danger-note">{{ t!("This can't be undone") }}</p>"#), "{title}");
+    }
+    assert!(include_str!("../../../assets/app.css").contains(".modal .btn.danger { background: var(--red);"));
+}
+
+/// Beside its name, an instance wears the logo of the software it runs; each logo ships with its licence.
+#[tokio::test]
+async fn an_instance_wears_the_logo_of_its_software() {
+    let (app, st) = app(true);
+    for kind in ["sabnzbd", "qbittorrent"] {
+        let new = format!("kind={kind}&name={kind}-1&base_url=http://127.0.0.1:9&secret=k&username=u&enabled=on");
+        app.clone().oneshot(form("/instances", &new)).await.unwrap();
+        let id = st.store.list().unwrap().iter().find(|i| i.name == format!("{kind}-1")).unwrap().id;
+        let page = body(app.clone().oneshot(get_req(&format!("/instances/{id}"))).await.unwrap()).await;
+        assert!(page.contains(&format!(r#"<img class="kind-logo" src="/assets/logos/{kind}.svg"#)), "{kind}");
+        for file in [format!("/assets/logos/{kind}.svg"), format!("/assets/LICENSE-{kind}-logo.txt")] {
+            assert_eq!(app.clone().oneshot(get_req(&file)).await.unwrap().status(), StatusCode::OK, "{file}");
+        }
+    }
+}
+
+/// The main colour is chosen with the other preferences, not from the account menu of every page.
+#[tokio::test]
+async fn the_main_colour_is_chosen_in_the_preferences() {
+    let (app, _st) = app(true);
+    let html = async |uri: &str| body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
+    let account = html("/account").await;
+    assert!(account.contains("data-colours") && account.contains(r#"popovertarget="colour-panel""#));
+    assert!(account.find("theme-title").unwrap() < account.find("data-colours").unwrap(), "under the theme");
+    assert!(!html("/").await.contains("colour-panel"));
+}
+
 #[tokio::test]
 async fn disk_thresholds_are_checked_and_shown() {
     let (app, st) = app(true);
@@ -900,7 +961,11 @@ async fn disk_thresholds_are_checked_and_shown() {
     assert_eq!(level(15, Some(100)).await, "critical");
     save("14", "5").await;
     assert_eq!(level(15, Some(100)).await, "");
-    assert!(html("/settings?saved=disk").await.contains(r#"name="warning" type="number" value="14""#));
+    let page = html("/settings?saved=disk").await;
+    assert!(page.contains(r#"name="warning" type="number" value="14""#));
+    // The bar under the two fields is drawn by the script from what they hold: nothing typed goes into a style.
+    assert!(page.contains(r#"<div class="zones" aria-hidden="true">"#) && !page.contains("--warning"), "{page}");
+    assert!(include_str!("../../../assets/forms.js").contains(r#"querySelectorAll(".zones")"#));
 }
 
 #[tokio::test]
@@ -1129,8 +1194,9 @@ async fn theme_belongs_to_each_account() {
     for uri in ["/", "/history", "/account"] {
         let page = body(send(&app, get_req(uri), &alice).await).await;
         assert!(page.contains(r##"data-theme="dark" data-accent="custom" style="--pick: #ffee00">"##), "{uri}");
+        // The picker itself is on the page of the preferences only.
         assert!(
-            page.contains(r##"<input value="#ffee00" maxlength="7""##)
+            page.contains(r##"<input value="#ffee00" maxlength="7""##) == (uri == "/account")
                 && !page.contains("type=\"color\"")
                 && !page.contains(r#"" checked><span class="swatch""#)
         );

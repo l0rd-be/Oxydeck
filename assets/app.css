@@ -88,7 +88,9 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 /* Two pieces of information on one line: the space separates them. */
 .pair { display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Rounded a little where nothing else rounds it: a field or a button keeps its own corners under the focus. */
+:where(:focus-visible) { border-radius: 4px; }
 
 /* ---- Sidebar ---- */
 .app { --side: 17rem; display: grid; grid-template: auto 1fr / var(--side) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .18s ease; }
@@ -201,25 +203,24 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 }
 .account-menu form:not(.apart) { margin: 0; }
 .account-menu .apart { margin: 0.375rem 0 0; }
-.account-who { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem; }
+.account-who { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.375rem; padding: 0.5rem 0.5rem 0.75rem; border-bottom: var(--bw) solid var(--border); }
 .account-who p { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .account-who p span { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
 .account-who .badge { flex: none; }
-.account-colour { padding: 0.375rem 0; border-bottom: var(--bw) solid var(--border); }
-.account-who + .account-colour { border-top: var(--bw) solid var(--border); }
 .swatches { display: flex; justify-content: space-between; margin: 0; padding: 0; border: 0; }
 .swatches label { position: relative; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border: var(--bw) solid transparent; border-radius: 50%; cursor: pointer; }
 .swatches input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .swatch { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--pick); }
 .swatches label:has(:checked) { border-color: var(--text); }
 .swatches label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.account-colour > .account-item .swatch { margin-left: -0.125rem; border: 1px solid var(--border-strong); }
+.account-colour { margin-top: 1rem; }
+.account-colour > .btn .swatch { width: 1.125rem; height: 1.125rem; border: 1px solid var(--border-strong); }
 .colour-panel {
   width: min(17.5rem, calc(100vw - 2rem)); padding: 0.75rem;
   color: var(--text); background: var(--popover); border: var(--bw) solid var(--border-strong); border-radius: var(--radius);
   box-shadow: 0 10px 30px light-dark(rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.45));
 }
-@supports (position-area: bottom) { .colour-panel { inset: auto; margin: 0.25rem 0; position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline, left span-bottom; } }
+@supports (position-area: bottom) { .colour-panel { inset: auto; margin: 0.25rem 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; } }
 /* Phone in landscape: the whole panel fits in the height. */
 @media (max-height: 480px) {
   .colour-panel { position-area: none; inset: 0.5rem 1rem auto auto; margin: 0; max-height: calc(100dvh - 1rem); overflow-y: auto; }
@@ -325,6 +326,9 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: var(--gap); }
 /* The height of a button, whether or not there is one beside the title. */
 .page-head { min-height: 2.25rem; }
+/* Sat on the line of the letters and as tall as a capital, a little more: centred on the word, not on its line box. */
+.with-logo { display: flex; align-items: baseline; gap: 0.875rem; min-width: 0; }
+.kind-logo { flex: none; width: 1.2cap; height: 1.2cap; translate: 0 0.2cap; }
 /* Side by side, the buttons share the width of the longest one. */
 .head-actions { display: grid; flex: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
 .head-actions > .btn { justify-content: center; }
@@ -333,12 +337,33 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .add-btn.round { width: 2.75rem; height: 2.75rem; justify-content: center; padding: 0; }
 .add-btn.round .i { width: 1.5rem; height: 1.5rem; }
 .add-btn.round span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* A menu comes down from its button and fades in, and leaves the same way. */
+[popover] {
+  opacity: 0; translate: 0 -0.375rem;
+  transition: opacity .15s ease, translate .15s ease, display .15s allow-discrete, overlay .15s allow-discrete;
+}
+[popover]:popover-open { opacity: 1; translate: 0; }
+@starting-style { [popover]:popover-open { opacity: 0; translate: 0 -0.375rem; } }
+@media (prefers-reduced-motion: reduce) { [popover] { transition: none; } }
 /* ---- Dialogs ---- */
 .modal {
   width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; overflow-y: auto;
   color: var(--text); background: var(--popover); border: var(--block) solid var(--border-strong); border-radius: var(--radius);
 }
-.modal::backdrop { background: rgb(0 0 0 / 0.6); }
+/* Opening: the window grows into place, fast, while the page darkens behind it. Closing: the same, backwards.
+   display and overlay wait for the end, so the window is still there to shrink. */
+.modal {
+  opacity: 0; scale: 0.88;
+  transition: opacity .2s cubic-bezier(.4, 0, .2, 1), scale .2s cubic-bezier(.4, 0, .2, 1), display .2s allow-discrete, overlay .2s allow-discrete;
+}
+.modal[open] { opacity: 1; scale: 1; }
+.modal::backdrop { background: rgb(0 0 0 / 0); transition: background .2s ease-out, display .2s allow-discrete, overlay .2s allow-discrete; }
+.modal[open]::backdrop { background: rgb(0 0 0 / 0.6); }
+@starting-style {
+  .modal[open] { opacity: 0; scale: 0.88; }
+  .modal[open]::backdrop { background: rgb(0 0 0 / 0); }
+}
+@media (prefers-reduced-motion: reduce) { .modal, .modal::backdrop { transition: none; } }
 .modal p { margin: 0; }
 .modal [hidden] { display: none; }
 .modal .target { overflow-wrap: anywhere; }
@@ -382,13 +407,21 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .btn.small { height: 1.875rem; padding: 0 0.7rem; font-size: calc(0.8125 * var(--size)); }
 .btn.primary { background: var(--fill); color: var(--on-fill); border-color: var(--fill); }
 .btn.primary:hover { background: var(--fill-hover); border-color: var(--fill-hover); }
-.btn.ghost { background: transparent; border-color: var(--border); color: var(--muted); }
-.btn.ghost:hover { color: var(--text); border-color: var(--border-strong); }
+/* Second to a filled button, not switched off: the text and the outline stay plain to see, only the fill is left out. */
+.btn.ghost { background: transparent; border-color: var(--border-strong); color: color-mix(in oklab, var(--text) 88%, var(--muted)); }
+.btn.ghost:hover { color: var(--text); background: color-mix(in oklab, var(--text) 8%, transparent); }
 /* Beside a filled button: with no fill of its own, it looks shorter. */
 .page-head .btn.ghost { background: var(--raised); border-color: var(--border-strong); }
 .page-head .btn.ghost:hover { background: color-mix(in oklab, var(--text) 6%, var(--raised)); }
 .btn.danger { background: transparent; border-color: color-mix(in oklab, var(--red) 40%, var(--border)); color: var(--red); }
 .btn.danger:hover { background: color-mix(in oklab, var(--red) 12%, transparent); }
+/* In a dialog, the last step before something is lost: the title warns, the button is full red. */
+.modal h2.danger { display: flex; align-items: center; gap: 0.5rem; color: var(--red); }
+.modal h2.danger .i { flex: none; width: 1.5rem; height: 1.5rem; color: inherit; stroke-width: 2.5; }
+.modal .btn.danger { background: var(--red); border-color: var(--red); color: light-dark(#fff, oklch(0.18 0 0)); font-weight: 600; }
+.modal .btn.danger:hover { background: color-mix(in oklab, var(--red) 88%, var(--text)); }
+/* Close under its title, lined up with its words: the form spaces its rows itself. */
+.modal .form .danger-note { margin: -0.75rem 0 0 2rem; color: var(--red); font-size: calc(0.8125 * var(--size)); }
 .btn.htmx-request { opacity: 0.6; pointer-events: none; }
 
 /* ---- Dashboard ---- */
@@ -410,7 +443,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .big.up-speed .i { color: var(--up); }
 /* Wide enough for both speeds side by side. */
 @container (min-width: 45rem) { .big { font-size: min(3.36cqi, calc(1.8 * var(--size))); } }
-.total .plot { position: relative; height: clamp(11rem, 30vh, 20rem); margin-top: 0.75rem; }
+.total .plot { position: relative; height: clamp(11rem, 30vh, 20rem); margin-top: 1.375rem; }
 /* Fixed columns: nothing moves when a value becomes a dash, or the reverse. */
 :is(.fleet, #queue) .table { table-layout: fixed; }
 .fleet th.num { width: calc(6.75 * var(--size)); }
@@ -422,7 +455,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .fleet .release { padding-left: 1rem; }
 .fleet .sub { white-space: normal; overflow-wrap: anywhere; }
 #queue th.acts { width: 7.5rem; }
-.queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.875rem; margin-bottom: 0.5rem; }
+.queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.875rem; margin-bottom: 0.875rem; }
 .queue-head h2 { margin: 0; }
 #queue td.acts { padding-block: 0; white-space: nowrap; }
 /* The icon, not the button's edge, lines up with the title. */
@@ -552,15 +585,26 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 }
 .panel { padding: 1.125rem; }
 .panel.flush { padding: 0; overflow: hidden; }
-.panel > h2 { margin-bottom: 0.75rem; }
+/* The title of a block: a size above the text of the page, and room before what it names. */
+.panel h2:not(.limit-label) { font-size: calc(1.375 * var(--size)); }
+.panel h2:not(.limit-label) .i { width: 1.375rem; height: 1.375rem; }
+.panel > h2 { margin-bottom: 1.125rem; }
 /* A section that folds: its title opens it, the chevron says which way. */
 .fold > summary { display: flex; align-items: center; gap: 0.5rem; list-style: none; cursor: pointer; border-radius: 0.375rem; }
 .fold > summary::-webkit-details-marker { display: none; }
 .fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.fold[open] > summary { margin-bottom: 0.75rem; }
+.fold[open] > summary { margin-bottom: 1.125rem; }
 .fold > summary .chev { flex: none; margin-left: auto; color: var(--muted); transition: rotate 0.2s; }
 .fold[open] > summary .chev { rotate: 180deg; }
 .fold > summary:hover .chev { color: var(--text); }
+/* What a fold holds slides open and shut, where the browser can animate a height to "auto". */
+:is(.fold, .more) { interpolate-size: allow-keywords; }
+:is(.fold, .more)::details-content {
+  block-size: 0; opacity: 0; overflow: clip; overflow-clip-margin: 0.375rem;
+  transition: block-size .25s ease, opacity .25s ease, content-visibility .25s allow-discrete;
+}
+:is(.fold, .more)[open]::details-content { block-size: auto; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { :is(.fold, .more)::details-content { transition: none; } }
 /* Alone on its line: upload stays below, whether download is a number or a dash. */
 .control-panel .speed { flex: 1 0 100%; font-size: calc(2.25 * var(--size)); }
 
@@ -577,10 +621,22 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .custom input { width: calc(6 * var(--size)); }
 .unit { color: var(--faint); font-size: calc(0.8125 * var(--size)); }
 
-.charts-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.charts-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.875rem; }
 .pills { flex: none; display: inline-flex; padding: 0.15rem; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; }
 .pills button { height: 1.625rem; padding: 0 0.8rem; font: inherit; font-size: calc(0.8125 * var(--size)); color: var(--muted); background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
-.pills button[aria-selected="true"] { color: var(--text); background: var(--raised); }
+.pills button[aria-selected="true"] { color: var(--on-fill); background: var(--fill); }
+/* The fill slides from one choice to the other: drawn once behind them, held to the chosen one. */
+@supports (anchor-scope: --chosen) {
+  .pills { position: relative; isolation: isolate; anchor-scope: --chosen; }
+  .pills button { transition: color .22s; }
+  .pills button[aria-selected="true"] { background: none; anchor-name: --chosen; }
+  .pills::before {
+    content: ""; position: absolute; z-index: -1; position-anchor: --chosen;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    background: var(--fill); border-radius: 999px; transition: inset .22s cubic-bezier(.4, 0, .2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) { .pills::before, .pills button { transition: none; } }
+}
 
 .charts { display: flex; flex-direction: column; }
 .charts .plot { position: relative; flex: 1; min-height: 12rem; margin-top: 0.75rem; }
@@ -595,7 +651,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .legend dd { min-width: calc(5.5 * var(--size)); margin: 0; font-weight: 600; white-space: nowrap; }
 
 /* Room above the pie: the figure of a thin slice is written just outside it. */
-.disk-body { margin-top: 0.625rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
+.disk-body { margin-top: 1.125rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
 .pie { flex: none; width: 8rem; height: 8rem; }
 .pie circle { fill: var(--used); }
 /* The outline, in the panel's color, separates the two slices without relying on their color. */
@@ -617,10 +673,61 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .disk dt { color: var(--muted); font-size: calc(0.8125 * var(--size)); }
 .disk dd { margin: 0; font-weight: 600; white-space: nowrap; }
 /* Without the pie chart, the figure alone. */
-.disk-legend:only-child dl div { display: flex; gap: 0.75rem; }
-.disk-legend:only-child dl div::before { display: none; }
-.disk-legend:only-child dl dd { font-size: calc(1.5 * var(--size)); font-weight: 620; letter-spacing: -0.02em; line-height: 1.2; }
+.disk-legend:first-child dl div { display: flex; gap: 0.75rem; }
+.disk-legend:first-child dl div::before { display: none; }
+.disk-legend:first-child dl dd { font-size: calc(1.5 * var(--size)); font-weight: 620; letter-spacing: -0.02em; line-height: 1.2; }
 .disk-size { display: inline-block; margin-top: 0.625rem; color: var(--link); font-size: calc(0.8125 * var(--size)); }
+/* Beside the disk, in a block of its own: how full the disk will be once the queue is received. */
+.disk-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+/* Side by side, half each; too narrow for that, one under the other, each filling its row. */
+.disk-row > .panel { flex: 1 1 0; min-width: min(20rem, 100%); }
+.disk-queue p { margin: 0; }
+.disk-queue .what { color: var(--text); font-size: calc(0.9375 * var(--size)); font-weight: 600; }
+.disk-queue .much { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0.875rem; font-size: calc(2 * var(--size)); font-weight: 620; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; }
+.disk-queue .heads { display: flex; flex-wrap: wrap; align-items: start; gap: 0.75rem 1.5rem; }
+/* The row in thirds: the shares hold the first, the time starts the second. Shares wider than a third push it along. */
+.disk-queue .heads > :first-child { flex: none; min-width: calc((100% - 3rem) / 3); }
+/* Shares and time at one size, a little under the lone figure of a card: both have to share a row. */
+.disk-queue .heads .much { font-size: calc(1.75 * var(--size)); }
+/* The time, set apart from the shares on their row, or under them when the row is too short. Its small name stands before it, on two lines when it
+   has two words, centred on the figure: beside the shares and an alert sign, a row has little room. */
+.disk-queue .when { align-items: center; gap: 0.5rem; }
+.disk-queue .when .said { width: min-content; line-height: 1.2; text-align: right; white-space: normal; }
+.disk-queue .when .said { color: var(--muted); font-size: calc(0.9375 * var(--size)); font-weight: 500; letter-spacing: 0; }
+.disk-queue .much .from { color: var(--muted); font-weight: 500; }
+/* From now to then: a light runs along the arrow, left to right, the way the disk fills. */
+.disk-queue .much .flow {
+  color: transparent; background: linear-gradient(90deg, var(--muted) 35%, var(--text) 50%, var(--muted) 65%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text; animation: flow 1.8s linear infinite;
+}
+@keyframes flow { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .disk-queue .much .flow { animation: none; color: var(--muted); background: none; } }
+.disk-queue .much .warning { color: var(--orange); }
+.disk-queue .much .critical { color: var(--red); }
+/* The sign of an alert: its reason in a bubble under it, for the pointer and for the keyboard. */
+.why { position: relative; display: inline-flex; border-radius: 50%; cursor: help; }
+/* On a link, here the badge of a newer version: it keeps its own shape and pointer. */
+a.why { border-radius: 999px; cursor: pointer; }
+.disk-queue .why .i { width: 1.625rem; height: 1.625rem; color: inherit; stroke-width: 2.5; }
+.why::after {
+  content: attr(data-why); position: absolute; z-index: 5; top: calc(100% + 0.5rem); right: -0.5rem; width: max-content; max-width: 16rem; padding: 0.4rem 0.6rem;
+  color: inherit; background: var(--popover); border: var(--bw) solid currentColor; border-radius: 0.5rem; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
+  font-size: calc(0.8125 * var(--size)); font-style: italic; font-weight: 500; letter-spacing: 0; line-height: 1.35; white-space: normal;
+  opacity: 0; visibility: hidden; translate: 0 -0.25rem; transition: opacity .12s, translate .12s, visibility .12s; pointer-events: none;
+}
+.why:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; translate: 0; }
+@media (prefers-reduced-motion: reduce) { .why::after { transition: none; } }
+/* In the block of the queue, the bubble lines up with the figures: a long reason stays inside the block. */
+.disk-queue .much { position: relative; }
+.disk-queue .why { position: static; }
+.disk-queue .why::after { left: 0; right: auto; }
+.disk-queue .fill { height: 0.375rem; margin-bottom: 0.5rem; border-radius: 999px; background: linear-gradient(90deg, var(--link) var(--p), var(--raised) var(--p)); }
+.disk-queue .fit { font-style: italic; display: flex; align-items: center; gap: 0.3rem; margin-top: 0.375rem; color: var(--muted); font-size: calc(1 * var(--size)); }
+.disk-queue .fit { gap: 0.45rem; }
+.disk-queue .fit .i { flex: none; width: 1.2rem; height: 1.2rem; }
+.disk-queue .fit.bad .i { stroke-width: 2.75; }
+.disk-queue.over .fill { background: var(--orange); }
+.disk-queue .fit.bad { color: var(--orange); font-weight: 600; }
 /* Almost full: the pie keeps its colors, the main one may be orange or red too. The figure that matters changes color,
    under a thick danger sign. */
 .disk.warning .free dd, .disk-alert.warning { color: var(--orange); }
@@ -642,6 +749,11 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
   box-shadow: 0 6px 20px light-dark(rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.35));
   font-size: calc(0.75 * var(--size)); line-height: 1.35; white-space: nowrap;
 }
+/* Fades in and out, quickly: charts.js only switches its display. */
+.tip { transition: opacity .09s ease-out, display .09s allow-discrete; }
+.tip[style*="display: none"] { opacity: 0; }
+@starting-style { .tip { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 .tip .t { color: var(--muted); }
 .tip .v { font-weight: 600; }
 
@@ -778,12 +890,19 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 /* Switch: the knob's position conveys the state as much as the color. */
 .form label.check input[role="switch"] {
   flex: none; appearance: none; width: 2.5rem; height: 1.5rem; margin: 0; padding: 0.1875rem; border: var(--bw) solid var(--border-strong); border-radius: 1rem;
-  background: var(--raised); cursor: pointer; transition: background 0.15s, border-color 0.15s;
+  background: var(--raised); cursor: pointer; transition: background 0.2s, border-color 0.2s;
 }
-input[role="switch"]::before { content: ""; display: block; width: 0.875rem; height: 0.875rem; border-radius: 50%; background: var(--muted); transition: translate 0.15s; }
-.form label.check input[role="switch"]:checked { background: var(--fill); border-color: var(--fill); }
+input[role="switch"]::before { content: ""; display: block; width: 0.875rem; height: 0.875rem; border-radius: 50%; background: var(--muted); transition: translate 0.2s, background 0.2s; }
+/* On: a thin line of the page, white or dark with the theme, between the edge and the fill. */
+.form label.check input[role="switch"]:checked { background: var(--fill); border-color: var(--fill); box-shadow: inset 0 0 0 1.5px var(--card); }
 input[role="switch"]:checked::before { translate: 1rem; background: var(--on-fill); }
 input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Where the alerts of the disk start, on the free space from 0 to 100%: critical, then warning, then nothing to say. */
+.zones {
+  display: flex; justify-content: space-between; padding-top: 0.875rem; color: var(--muted); font-size: calc(0.75 * var(--size)); font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg, var(--red) 0 calc(var(--critical, 5) * 1%), var(--orange) 0 calc(var(--warning, 15) * 1%), var(--green) 0) top / 100% 0.5rem no-repeat;
+  border-radius: 0.25rem;
+}
 .pair-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
 .form .sized :is(label, input) { min-width: 0; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -805,6 +924,9 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 }
 /* Centred on its big circle, not on its box: in the 512 viewBox the circle is centred at x 304, 48 (9.375 %) right of the middle. */
 .login-logo { display: block; width: 7rem; height: 7rem; margin: 0 auto 0.75rem; color: var(--accent); translate: -9.375% 0; }
+/* The form grows into place when the page comes, not again when it comes back to refuse a password. */
+.login:not(:has(.alert)) { animation: login-in .25s cubic-bezier(.4, 0, .2, 1); }
+@keyframes login-in { from { scale: 0.92; opacity: 0; } }
 .login h1 { font-size: 3rem; line-height: 1.1; letter-spacing: -0.03em; text-align: center; margin-bottom: 2rem; }
 .login .alert { margin: 0 0 1rem; }
 .login .form label { gap: 0.5rem; color: var(--text); font-size: calc(0.9375 * var(--size)); }
@@ -837,7 +959,7 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 }
 @keyframes spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) {
-  .login::before, .login-logo :is(.electron, .trail, .head), .login .alert ~ .form input:not([type="checkbox"]), .login .form[aria-busy] .btn::after { animation: none; }
+  .login, .login::before, .login-logo :is(.electron, .trail, .head), .login .alert ~ .form input:not([type="checkbox"]), .login .form[aria-busy] .btn::after { animation: none; }
 }
 
 @container (max-width: 52rem) {
@@ -874,6 +996,27 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 /* uPlot: thin vertical cursor in the border color */
 .u-cursor-x { border-right: 1px dashed var(--border-strong) !important; }
 .u-cursor-y { display: none; }
+/* The stretch of time being dragged over, to zoom into it. Zoomed, the chart says a double click goes back. */
+.u-select { background: color-mix(in oklab, var(--accent) 18%, transparent); }
+.plot.held .u-over { cursor: zoom-out; }
+/* Waiting for its script: faint lines where the grid will be. Then for its first readings: the grid is there, empty.
+   Both times a light passes over, to say that something is coming. */
+.plot:is(:empty, .loading)::before {
+  content: ""; position: absolute; inset: 0 0 0 var(--axis, 0px); pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--text) 7%, transparent) 50%, transparent) -150% 0 / 40% 100% no-repeat;
+  animation: plot-wait 1.4s linear infinite;
+}
+.plot:empty { background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 33.33%); }
+@keyframes plot-wait { to { background-position: 250% 0; } }
+.plot:is(:empty, .loading)::after { content: none; }
+@media (prefers-reduced-motion: reduce) { .plot:is(:empty, .loading)::before { animation: none; } }
+/* How to zoom, then how to come back: just above the chart, on the right, clear of the curve and of its figures. */
+.plot::after {
+  content: attr(data-zoom); position: absolute; bottom: 100%; right: 0; pointer-events: none; line-height: 1.1;
+  color: var(--muted); font-size: calc(0.6875 * var(--size)); opacity: 0.8;
+}
+.plot.held::after { content: attr(data-unzoom); color: var(--text); opacity: 1; }
+@media (hover: none) { .plot::after { content: none; } }
 .u-over, .u-under { overflow: visible; }
 .uplot { font-family: inherit; }
 
@@ -921,10 +1064,26 @@ input:is([readonly], :disabled) { color: var(--muted); background: var(--raised)
 .choice {
   position: relative; display: flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.85rem;
   color: var(--text); font: inherit; font-weight: 500; background: none; border: var(--bw) solid var(--border-strong); border-radius: 0.5rem; cursor: pointer;
+  transition: background .2s, border-color .2s;
 }
 .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choice:hover { background: var(--raised); }
-.choice:is(:has(:checked), [aria-pressed="true"]) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
+.choice:has(:checked) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
+/* A choice sent by its button carries its highlight as a layer of its own, which can leave it for another button. */
+button.choice { isolation: isolate; }
+button.choice[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--bw)); z-index: -1; pointer-events: none;
+  border: var(--bw) solid var(--accent); border-radius: inherit; background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+/* forms.js moves it inside a transition of the page: it slides to the button chosen, and only it. The menu
+   keeps out, or its own highlight would flinch in place. */
+.picking button.choice[aria-pressed="true"]::before { view-transition-name: picked; }
+.picking .side-nav a[aria-current="page"], .picking .side-nav a[aria-current="page"]::before { view-transition-name: none; }
+/* A plain slide: an outline that stretched or went past its button was seen twice as it landed. */
+::view-transition-group(picked) { animation-duration: .22s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+/* Filled: buttons are not all as wide, and a picture kept in proportion is too short on the way. */
+::view-transition-old(picked), ::view-transition-new(picked) { animation: none; height: 100%; }
+::view-transition-old(picked) { display: none; }
 .choice:is(:has(:focus-visible), :focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* OpenID Connect lists: the free field shows once "Other…" is chosen. */
 /* The claim fields are a fragment of their own, laid out as if they were in the form itself. */
@@ -968,7 +1127,8 @@ input:is([readonly], :disabled) { color: var(--muted); background: var(--raised)
 ::view-transition-old(open-name) { display: none; }
 /* It keeps the color of a plain entry until the highlight is under it, then takes its own at once: fading from
    one to the other passes through the color of the highlight, and the name vanished for a frame. */
-:root:active-view-transition .side-nav a[aria-current="page"] { animation: open-page-name 150ms step-end; }
+/* Not while a choice of a form slides (.picking): the menu has not moved, and its open name went blank for a moment. */
+:root:active-view-transition:not(.picking) .side-nav a[aria-current="page"] { animation: open-page-name 150ms step-end; }
 @keyframes open-page-name { from { color: var(--text); } }
 /* Only the highlight takes part. With the whole page in it, its picture lies over the page while the transition
    runs and takes the clicks: a second click made at once was lost. Both lines are needed. */

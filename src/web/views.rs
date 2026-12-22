@@ -198,7 +198,7 @@ impl CardView {
             state,
             state_label,
             speed: Value::new(live.map(|s| s.speed_bps), fmt_speed),
-            eta: Value::new(live.and_then(|s| s.eta_secs), fmt_duration),
+            eta: Value::new(live.and_then(time_left), fmt_duration),
             free: Value::with_zero(live.and_then(|s| s.free_bytes), fmt_bytes),
             disk_alert: live.and_then(|s| DiskView::of(inst, s).alert),
             queue: Value::new(live.map(|s| s.queue_count.into()), count),
@@ -410,6 +410,19 @@ pub struct LoginPage {
     pub sso_error: Option<String>,
 }
 
+/// Seconds until the queue is received, at the speed of the moment. The software's own figure is not used when the
+/// whole queue is known: qBittorrent's only counts the torrents being received, not those that wait.
+pub fn time_left(s: &Status) -> Option<u64> {
+    if s.paused || s.speed_bps == 0 {
+        return None;
+    }
+    if s.queue.len() < s.queue_count as usize {
+        return s.eta_secs.filter(|secs| *secs > 0);
+    }
+    let left: u64 = s.queue.iter().map(|q| q.left_bytes).sum();
+    (left > 0).then(|| left.div_ceil(s.speed_bps))
+}
+
 /// Disk nearly full, according to the settings' thresholds. The text and icon say so as much as the colour.
 #[derive(Debug, PartialEq)]
 pub struct DiskAlert {
@@ -443,6 +456,63 @@ pub struct DiskView {
     pub pie: Option<Pie>,
     /// No pie for lack of a typed size, or because it is wrong: what the link to the setting offers.
     pub size_link: Option<String>,
+    /// Only on the page of the instance, and only when the whole queue is known.
+    pub queue: Option<QueueFit>,
+}
+
+/// What the queue still has to receive, against the free space: does it fit?
+pub struct QueueFit {
+    pub left: Value,
+    /// Share of the free space it takes, 100 at most.
+    pub percent: u64,
+    pub over: bool,
+    /// What stays free if it fits.
+    pub stays: Value,
+    /// The disk will cross a threshold, or will not hold it all: said on the figure, in its colour.
+    pub alert: Option<DiskAlert>,
+    /// Used share of the disk, in percent: now, then once everything is received. Only with a pie of the disk.
+    pub used: Option<(u64, u64)>,
+}
+
+impl QueueFit {
+    fn new(free: Option<u64>, left: u64) -> Option<Self> {
+        let free = free.filter(|_| left > 0)?;
+        let percent = if left >= free { 100 } else { (left * 100).div_ceil(free) };
+        Some(QueueFit {
+            left: Value::new(left, fmt_bytes),
+            percent,
+            over: left > free,
+            stays: Value::NONE,
+            alert: None,
+            used: None,
+        })
+    }
+
+    /// On a disk of a known size. The same test as the pie of the disk: no size, or a wrong one, no share.
+    fn on(self, free: u64, left: u64, total: u64) -> Self {
+        if total == 0 || free > total {
+            return self;
+        }
+        let stays = free.saturating_sub(left);
+        let then = Pie::new(stays, total);
+        let alert = if left > free {
+            let label = t!("{0} missing: the queue does not fit", fmt_bytes(left - free));
+            Some(DiskAlert { level: "critical", icon: "alert-octagon", label })
+        } else {
+            // The name of the alert alone would say less than the figures beside it: what will be left comes with it.
+            DiskAlert::new(then.free_percent).map(|a| {
+                let left =
+                    format!("{} ({})", t!("{0} will stay free", fmt_bytes(stays)), t!("{0}%", then.free_percent));
+                DiskAlert { label: t!("{0}: {1}", a.label, left), ..a }
+            })
+        };
+        QueueFit {
+            stays: Value::new(stays, fmt_bytes),
+            alert,
+            used: Some((Pie::new(free, total).used_percent, then.used_percent)),
+            ..self
+        }
+    }
 }
 
 pub struct Pie {
@@ -526,15 +596,25 @@ impl DiskView {
             .filter(|(free, total)| *total > 0 && free <= total)
             .map(|(free, total)| Pie::new(free, total));
         let alert = pie.as_ref().and_then(|p| DiskAlert::new(p.free_percent));
-        DiskView { free: Value::with_zero(free, fmt_bytes), alert, pie, size_link: None }
+        DiskView { free: Value::with_zero(free, fmt_bytes), alert, pie, size_link: None, queue: None }
     }
 
     /// Disk of an instance, from its last poll.
     pub fn of(inst: &Instance, s: &Status) -> Self {
-        match inst.kind {
-            Kind::Sabnzbd => Self::new(s.free_bytes, s.disk_bytes),
-            Kind::Qbittorrent => Self::typed(s.free_bytes, inst.disk_bytes),
-        }
+        let total = match inst.kind {
+            Kind::Sabnzbd => s.disk_bytes,
+            Kind::Qbittorrent => inst.disk_bytes,
+        };
+        let view = match inst.kind {
+            Kind::Sabnzbd => Self::new(s.free_bytes, total),
+            Kind::Qbittorrent => Self::typed(s.free_bytes, total),
+        };
+        // A queue longer than what was read would be counted short, and said to fit when it may not.
+        let whole = s.queue.len() >= s.queue_count as usize;
+        let left = s.queue.iter().map(|q| q.left_bytes).sum();
+        let fit = whole.then(|| QueueFit::new(s.free_bytes, left)).flatten();
+        let queue = fit.map(|f| f.on(s.free_bytes.unwrap_or(0), left, total.unwrap_or(0)));
+        DiskView { queue, ..view }
     }
 
     /// Disk of a qBittorrent, whose size is typed by hand.
@@ -598,6 +678,8 @@ pub struct Totals {
     /// Absent without qBittorrent: SABnzbd sends nothing.
     pub up: Option<Value>,
     pub queue: u32,
+    /// Until every queue is done: the instances work side by side, so the longest estimate.
+    pub eta: Value,
     pub received: Value,
     pub sent: Value,
     /// Sent / received, over the instances that send only.
@@ -617,6 +699,7 @@ impl Totals {
             down: Value::new(sum(|s| Some(s.speed_bps)), fmt_speed),
             up: sum(|s| s.up_bps).map(|b| Value::new(b, fmt_speed)),
             queue: live.iter().map(|s| s.queue_count).sum(),
+            eta: Value::new(live.iter().copied().filter_map(time_left).max(), fmt_duration),
             received: Value::new(sum(|s| s.total_down), fmt_bytes),
             sent: Value::new(sent, fmt_bytes),
             ratio: sent.zip(received_by_senders).map(|(up, down)| decimal(up as f64 / down as f64)),
@@ -1058,6 +1141,60 @@ mod tests {
         assert_eq!((t.up, t.queue, t.ratio), (Some(Value::NONE), 0, None));
     }
 
+    /// Time left: what is still to receive at the speed of the moment, the same sum for both kinds of software.
+    /// qBittorrent's own figure only counts the torrents being received, not those that wait.
+    #[test]
+    fn time_left_is_what_remains_at_the_current_speed() {
+        let item = |left_bytes| crate::clients::QueueItem {
+            id: String::new(),
+            name: String::new(),
+            paused: false,
+            priority: crate::clients::Priority::Level(crate::clients::Level::Normal),
+            category: None,
+            tags: vec![],
+            percent: 0,
+            size_bytes: left_bytes,
+            left_bytes,
+            eta_secs: None,
+            status: String::new(),
+            source: None,
+        };
+        let busy = |speed_bps, eta_secs| Status {
+            speed_bps,
+            eta_secs,
+            queue_count: 2,
+            queue: vec![item(6000), item(4000)],
+            ..Default::default()
+        };
+        assert_eq!(time_left(&busy(10, Some(67))), Some(1000), "not the software's own figure");
+        // Not moving: no end in sight, whatever the software says.
+        assert_eq!(
+            (time_left(&busy(0, Some(67))), time_left(&Status { paused: true, ..busy(10, None) })),
+            (None, None)
+        );
+        assert_eq!(time_left(&Status { speed_bps: 10, ..Default::default() }), None, "nothing queued");
+        // A queue longer than what was read would be counted short: the software's figure then.
+        assert_eq!(time_left(&Status { queue_count: 500, ..busy(10, Some(67)) }), Some(67));
+        // Rounded up: a second is not announced as none.
+        assert_eq!(time_left(&Status { queue: vec![item(1)], queue_count: 1, ..busy(10, None) }), Some(1));
+    }
+
+    /// The instances work side by side: everything is done when the slowest one is.
+    #[test]
+    fn the_dashboard_waits_for_the_slowest_instance() {
+        let _fr = crate::i18n::french();
+        // Nothing read of the queue: the software's own figure stands.
+        let with = |eta_secs| Some(Status { speed_bps: 1, queue_count: 1, eta_secs, ..Default::default() });
+        let all = [
+            fleet(Kind::Sabnzbd, true, with(Some(760))),
+            fleet(Kind::Qbittorrent, true, with(Some(1200))),
+            fleet(Kind::Qbittorrent, true, with(None)),
+            fleet(Kind::Sabnzbd, false, with(Some(99_999))),
+        ];
+        assert_eq!(Totals::new(&all).eta, Value::new(1200, fmt_duration));
+        assert!(Totals::new(&all[2..]).eta.is_none(), "nothing estimated, nothing said");
+    }
+
     /// The queue shows what is received beside the size, like the progress bar, not what is left.
     #[test]
     fn a_queue_row_counts_what_is_received() {
@@ -1078,6 +1215,44 @@ mod tests {
         assert_eq!(QueueRow::new(&item(3000, 1000), 1).done, Value::new(2000, fmt_bytes));
         // Nothing received yet is a figure, not a missing value.
         assert_eq!(QueueRow::new(&item(3000, 3000), 1).done, Value::with_zero(Some(0), fmt_bytes));
+    }
+
+    /// Beside the disk: what the queue still has to receive, and whether the free space takes it.
+    #[test]
+    fn the_queue_is_weighed_against_the_free_space() {
+        let fit = |free, left| QueueFit::new(free, left).map(|f| (f.left, f.percent, f.over));
+        assert_eq!(fit(Some(20_000), 5_000), Some((Value::new(5_000, fmt_bytes), 25, false)));
+        assert_eq!(fit(Some(19_000), 38_000), Some((Value::new(38_000, fmt_bytes), 100, true)));
+        assert_eq!(fit(Some(0), 1), Some((Value::new(1, fmt_bytes), 100, true)), "full disk");
+        assert_eq!(fit(Some(1000), 1000).map(|f| f.2), Some(false), "just fits");
+        // Nothing to say of an empty queue, or without the free space.
+        assert_eq!((fit(Some(20_000), 0), fit(None, 5_000)), (None, None));
+    }
+
+    /// With the size of the disk: how full it is now, and how full once the queue is received.
+    #[test]
+    fn the_queue_tells_how_full_the_disk_will_be() {
+        let _fr = crate::i18n::french();
+        let after = |free, left, total| QueueFit::new(Some(free), left).unwrap().on(free, left, total);
+        let level = |f: &QueueFit| f.alert.as_ref().map(|a| a.level);
+        let f = after(500, 250, 1000);
+        assert_eq!((f.used, level(&f), f.stays.clone()), (Some((50, 75)), None, Value::new(250, fmt_bytes)));
+        // What will be left crosses a threshold of the disk: the same alert as the disk would give then.
+        assert_eq!(level(&after(500, 420, 1000)), Some("warning"));
+        // The reason comes with what will be left, not just the name of the alert.
+        assert_eq!(
+            after(500, 420, 1000).alert.unwrap().label,
+            format!("Espace disque faible : {} resteront libres (8\u{202f}%)", fmt_bytes(80))
+        );
+        assert_eq!(level(&after(500, 480, 1000)), Some("critical"));
+        // Too much: full, and what is missing is told.
+        let f = after(500, 800, 1000);
+        assert_eq!((f.used, level(&f)), (Some((50, 100)), Some("critical")));
+        assert_eq!(f.alert.unwrap().label, format!("Il manque {} : la file ne tient pas", fmt_bytes(300)));
+        // Not "100 %" while something stays free, as on the pie.
+        assert_eq!(after(500_000, 499_999, 1_000_000).used, Some((50, 99)));
+        // No pie of the disk (size unknown or wrong), no share to give.
+        assert_eq!((after(500, 250, 0).used, after(500, 250, 400).used), (None, None));
     }
 
     #[test]

@@ -20,7 +20,10 @@
   // change of page: nothing moves.
   addEventListener("pagereveal", (e) => {
     const from = window.navigation?.activation?.from?.url;
-    if (e.viewTransition && from && new URL(from).pathname === location.pathname) e.viewTransition.skipTransition();
+    if (!e.viewTransition || !from || new URL(from).pathname !== location.pathname) return;
+    // Skipping rejects its promise, which nobody waits for: without this, an error in the console at each form sent.
+    e.viewTransition.ready.catch(() => {});
+    e.viewTransition.skipTransition();
   });
 
   const hexOf = ([h, s, v]) => "#" + [5, 3, 1].map((n) => {
@@ -43,7 +46,7 @@
     let hsv = hsvOf(hex.value), colour = hex.value, unsaved = false;
     const draw = () => {
       const [h, s, v] = hsv;
-      $(".account-item .swatch").style.setProperty("--pick", colour);
+      $("[popovertarget] .swatch").style.setProperty("--pick", colour);
       panel.style.setProperty("--hue", h);
       knob.style.cssText = `left: ${s * 100}%; top: ${(1 - v) * 100}%; background: ${colour}`;
       const [sat, bright] = [s, v].map((x) => Math.round(x * 100));
@@ -117,7 +120,9 @@
       htmx.ajax("POST", "/account/look", { source: themeButton, target: "#messages", values: { theme } });
     });
 
-    colourPicker(document.querySelector("[data-colours]"));
+    // Only on the page of the preferences.
+    const colours = document.querySelector("[data-colours]");
+    if (colours) colourPicker(colours);
 
     const scroll = document.querySelector(".side-scroll");
     scroll.addEventListener("scroll", () => scroll.style.setProperty("--scrolled", scroll.scrollTop), { passive: true });

@@ -27,7 +27,7 @@
         <button role="tab" aria-selected="true" data-range="900000" data-ago="{{ t!("15 min ago") }}">{{ t!("15 min") }}</button>
       </div>
     </div>
-    <div class="plot"></div>
+    <div class="plot" data-zoom="{{ t!("Drag to zoom") }}" data-unzoom="{{ t!("Double-click to zoom out") }}"></div>
     <div class="axis-foot"><span data-start>{{ t!("15 min ago") }}</span><span>{{ t!("now") }}</span></div>
   </section>
 
@@ -57,6 +57,7 @@
     <h2>{{ t!("Overview") }}</h2>
     <dl class="figures">
       <div><dd>{{ totals.queue }}</dd><dt>{{ t!("Queued") }}</dt></div>
+      <div><dd>{{ totals.eta }}</dd><dt>{{ t!("Time left") }}</dt></div>
       <div><dd>{{ totals.online }}/{{ totals.enabled }}</dd><dt>{{ t!("Instances connected") }}</dt></div>
       <div><dd>{{ totals.received }}</dd><dt>{{ t!("Total downloaded") }}</dt></div>
       <div><dd>{{ totals.sent }}</dd><dt>{{ t!("Total uploaded") }}</dt></div>

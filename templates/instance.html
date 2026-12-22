@@ -4,10 +4,11 @@
 {% let s = stats %}
 {% let unit = crate::units::current().speed_unit() %}
 <div class="page-head">
-  <h1>{{ s.card.name }}</h1>
+  {# The logo of the software, beside the name: it says which one at a glance. Its name is already in the block below. #}
+  <h1 class="with-logo">{{ s.card.name }}<img class="kind-logo" src="/assets/logos/{% if s.card.is_qbit %}qbittorrent{% else %}sabnzbd{% endif %}.svg?v={{ crate::web::asset_v() }}" alt="{{ s.card.kind }}" title="{{ s.card.kind }}" width="32" height="32"></h1>
   <div class="head-actions">
   {% include "add_button.html" %}
-  {% if nav.me.can(Action::ManageInstances) %}<a class="btn ghost" href="/instances/{{ s.card.id }}/edit">{{ crate::web::icon("pencil") }}{{ t!("Edit") }}</a>{% endif %}
+  {% if nav.me.can(Action::ManageInstances) %}<a class="btn ghost" id="edit-instance" href="/instances/{{ s.card.id }}/edit" data-dialog="instance-dialog" data-src="/instances/{{ s.card.id }}/edit">{{ crate::web::icon("pencil") }}{{ t!("Edit") }}</a>{% endif %}
   </div>
 </div>
 
@@ -54,10 +55,12 @@
         {% if s.card.is_qbit %}<div class="sent"><dt>{{ crate::web::icon("up") }}{{ t!("Upload") }}</dt><dd>{{ s.card.up }}</dd></div>{% endif %}
       </dl>
     </div>
-    <div class="plot"></div>
+    <div class="plot" data-zoom="{{ t!("Drag to zoom") }}" data-unzoom="{{ t!("Double-click to zoom out") }}"></div>
     <div class="axis-foot"><span data-start>{{ t!("15 min ago") }}</span><span>{{ t!("now") }}</span></div>
   </section>
 
+  {# Refreshed as a whole with the queue: its second block comes and goes with it. #}
+  <div class="disk-row" id="disk-row">
   <section class="panel disk{% if let Some(a) = disk.alert %} {{ a.level }}{% endif %}" id="disk">
     <h2>{{ crate::web::icon("disk") }}{{ t!("Disk space") }}</h2>
     <div class="disk-body">
@@ -75,12 +78,42 @@
       </dl>
       </div>
     </div>
-    {% if let Some(label) = disk.size_link %}{% if nav.me.can(Action::ManageInstances) %}<a class="disk-size" href="/instances/{{ s.card.id }}/edit#disk-size">{{ label }}</a>{% endif %}{% endif %}
+    {% if let Some(label) = disk.size_link %}{% if nav.me.can(Action::ManageInstances) %}<a class="disk-size" id="edit-disk-size" href="/instances/{{ s.card.id }}/edit#disk-size" data-dialog="instance-dialog" data-src="/instances/{{ s.card.id }}/edit">{{ label }}</a>{% endif %}{% endif %}
   </section>
+  {% if let Some(f) = disk.queue %}
+  {# Its own block beside the disk: how full the disk will be once the queue is received. #}
+  <section class="panel disk-queue{% if f.over %} over{% endif %}">
+    <h2>{{ crate::web::icon("forward") }}{{ t!("After the queue") }}</h2>
+    {% if let Some((now, then)) = f.used %}
+    {# Its name is said only to a screen reader: the figures speak for themselves on screen. An alert colours the
+       figure to come; its sign tells why, under the pointer or the focus. #}
+    {# Two figures side by side: how full the disk will be, and when. No time while nothing moves. #}
+    <div class="heads">
+    <div>
+    <p class="much"><span class="visually-hidden">{{ t!("Disk usage") }}</span><span class="from">{{ t!("{0}%", now) }}</span><span class="from flow" aria-hidden="true">→</span><span{% if let Some(a) = f.alert %} class="{{ a.level }}"{% endif %}>{{ t!("{0}%", then) }}</span>{% if let Some(a) = f.alert %}<span class="why {{ a.level }}" tabindex="0" role="img" aria-label="{{ a.label }}" data-why="{{ a.label }}">{{ crate::web::icon(a.icon) }}</span>{% endif %}</p>
+    <p class="fit">{{ crate::web::icon("down") }}{{ t!("{0} still to receive", f.left) }}</p>
+    {% if !f.over %}<p class="fit">{{ crate::web::icon("disk") }}{{ t!("{0} will stay free", f.stays) }}</p>{% endif %}
+    </div>
+    {# When, and at what speed: the one of the moment, which the estimate is made from. #}
+    {% if !s.card.eta.is_none() %}<div>
+    <p class="much when"><span class="said">{{ t!("Estimated time") }}</span><span class="from flow" aria-hidden="true">→</span>{{ s.card.eta }}</p>
+    <p class="fit">{{ crate::web::icon("gauge") }}{{ s.card.speed }}</p>
+    </div>{% endif %}
+    </div>
+    {% else %}
+    {# No disk size: what is still to come, as a share of the free space. #}
+    <p class="what">{{ t!("Still to receive") }}</p>
+    <p class="much">{{ f.left }}</p>
+    <div class="fill" style="--p: {{ f.percent }}%"></div>
+    <p class="fit{% if f.over %} bad{% endif %}">{% if f.over %}{{ crate::web::icon("alert-triangle") }}{{ t!("More than the free space") }}{% else %}{{ t!("{0}% of the free space", f.percent) }}{% endif %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+  </div>
 </div>
 
 {# An open menu stays open: only a failure shows on top, the rest waits for the next refresh. #}
-<section class="panel" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk"{% endif %}>
+<section class="panel" id="queue"{% if s.card.state != "off" %} hx-get="/instances/{{ s.card.id }}" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="innerHTML settle:0ms" hx-select="#queue > *" hx-select-oob="#legend,#disk-row"{% endif %}>
   <div class="queue-head">
     <h2>{{ crate::web::icon("stack") }}{{ t!("Queue") }}</h2>
     {% if s.can_control && !s.card.is_qbit && !queue.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
@@ -126,5 +159,7 @@
   {% endif %}
 </section>
 {% include "add_dialog.html" %}
+{# Filled in by dialogs.js when the instance is edited. #}
+{% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% endif %}
 {% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% if !s.card.is_qbit %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
 {% endblock %}

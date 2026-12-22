@@ -5,7 +5,7 @@
   {% include "instance_fields.html" %}
   <label class="check"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}> {{ t!("Enable this instance") }}</label>
   <div class="test-row">
-    <button class="btn ghost small" type="button" hx-post="/instances/test" hx-include="#instance-form" hx-target="#test-result">{{ crate::web::icon("plug") }}{{ t!("Test connection") }}</button>
+    <button class="btn ghost" type="button" hx-post="/instances/test" hx-include="#instance-form" hx-target="#test-result">{{ crate::web::icon("plug") }}{{ t!("Test connection") }}</button>
     <div id="test-result" aria-live="polite"></div>
   </div>
   {% if form.id.is_some() %}{% call m::dialog_end(t!("Save"), false) %}{% endcall %}{% else %}{% call m::dialog_end(t!("Add"), false) %}{% endcall %}{% endif %}

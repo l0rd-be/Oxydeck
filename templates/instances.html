@@ -40,7 +40,8 @@
 {% include "instance_add.html" %}
 <dialog class="modal" id="instance-remove-dialog" aria-labelledby="instance-remove-title" aria-describedby="instance-remove-target">
   <form class="form">
-    <h2 id="instance-remove-title">{{ t!("Delete an instance") }}</h2>
+    <h2 id="instance-remove-title" class="danger">{{ crate::web::icon("alert-triangle") }}{{ t!("Delete an instance") }}</h2>
+    <p class="danger-note">{{ t!("This can't be undone") }}</p>
     <p class="target" id="instance-remove-target"><b data-name></b>{{ t!("Its graph history will be lost") }}</p>
     {% call m::dialog_end(t!("Delete"), true) %}{% endcall %}
   </form>

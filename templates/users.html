@@ -69,7 +69,8 @@
 </dialog>
 <dialog class="modal" id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-target">
   <form class="form">
-    <h2 id="remove-title">{{ t!("Delete an account") }}</h2>
+    <h2 id="remove-title" class="danger">{{ crate::web::icon("alert-triangle") }}{{ t!("Delete an account") }}</h2>
+    <p class="danger-note">{{ t!("This can't be undone") }}</p>
     <p class="target" id="remove-target"><b data-name></b>{{ t!("Logged out immediately") }}</p>
     {% call m::dialog_end(t!("Delete"), true) %}{% endcall %}
   </form>

@@ -185,6 +185,8 @@
 
   // Sets up a chart and returns the function that draws it: `fresh` recomputes the scale ignoring the old one.
   function makePlot(el, keys, width) {
+    // Until the first readings are in, app.css draws a placeholder in the empty chart.
+    el.classList.add("loading");
     const colors = keys.map((k) => COLORS[k]);
     let marks = [], steps = 0;
     // Size and font from the stylesheet; in whole pixels, since uPlot does not read decimals.
@@ -206,8 +208,7 @@
       // Room for half the stroke, and half of the top and bottom labels.
       padding: [8, Math.ceil(width / 2) + 1, 8, 0],
       legend: { show: false },
-      cursor: { y: false, drag: { x: false, y: false }, points: { size: 2 * width + 3, width: 2, fill: () => css("--card"), stroke: (u, s) => css(colors[s - 1]) } },
-      select: { show: false },
+      cursor: { y: false, drag: { x: true, y: false, dist: 8 }, points: { size: 2 * width + 3, width: 2, fill: () => css("--card"), stroke: (u, s) => css(colors[s - 1]) } },
       scales: {
         x: { time: true },
         y: { range: () => [0, marks.at(-1).at] },
@@ -228,6 +229,29 @@
         ...colors.map((name) => ({ stroke: () => css(name), fill: () => tint(name), width, cap: "round", paths: curve, points: { show: false } })),
       ],
       plugins: [tooltipPlugin()],
+      // A stretch of time dragged over is zoomed into: any span that is not the one drawn last comes from the pointer.
+      hooks: { setScale: [(u, key) => { const { min, max } = u.scales.x; if (key === "x" && live && min != null && (min !== live.min || max !== live.max)) hold({ min, max }); }] },
+    };
+    // Zoomed in, the chart holds still: the readings keep coming but wait for a double click, or for the other
+    // range, to be drawn. Under it, the two ends say which stretch is shown.
+    let live, held = false, last;
+    const ends = [...el.parentElement.querySelectorAll(".axis-foot span")], said = [];
+    const hold = ({ min, max }) => {
+      if (!held) ends.forEach((end, i) => { said[i] = end.textContent; });
+      held = true;
+      ends.forEach((end, i) => { end.textContent = clock.format((i ? max : min) * 1000); });
+      el.classList.add("held");
+      // The scale fits what is left in view: its highest point decides, not a peak left outside.
+      const seen = u.data[0].flatMap((t, i) => (t >= min && t <= max ? u.data.slice(1).map((ys) => ys[i] ?? 0) : []));
+      rescale(Math.max(0, ...seen), true);
+      // Once uPlot is done with the span being set: asked for from inside it, the new height is dropped.
+      queueMicrotask(() => u.setScale("y", { min: 0, max: marks.at(-1).at }));
+    };
+    // `from`: only the end that says "now" is put back, the range just chosen has already renamed the start.
+    const release = (from) => {
+      if (held) ends.slice(from).forEach((end, i) => { end.textContent = said[from + i]; });
+      held = false;
+      el.classList.remove("held");
     };
     rescale(0, true);
     const u = new uPlot(opts, [[], ...colors.map(() => [])], el);
@@ -247,11 +271,18 @@
       }
       steps = wanted;
     }
-    return (shaped, fresh = false) => {
+    const draw = (shaped, fresh = false) => {
+      el.classList.remove("loading");
+      last = shaped;
+      if (fresh) release(1);
+      if (held) return;
       rescale(Math.max(0, ...shaped.data.slice(1).flat()), fresh);
       u.setData(shaped.data, false);
-      u.setScale("x", { min: shaped.from, max: shaped.to });
+      live = { min: shaped.from, max: shaped.to };
+      u.setScale("x", live);
     };
+    el.addEventListener("dblclick", () => { release(0); if (last) draw(last, true); });
+    return draw;
   }
 
   // ---- 15 min / 2 h toggle, shared by both screens ----

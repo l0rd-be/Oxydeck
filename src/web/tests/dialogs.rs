@@ -49,6 +49,16 @@ async fn an_instance_is_added_edited_and_deleted_in_a_dialog() {
     ] {
         assert!(list.contains(&part), "{part}");
     }
+    // The page of the instance edits it in the same dialog, and holds it.
+    let (_, page) = go(get_req(&format!("/instances/{id}"))).await;
+    for part in [
+        format!(
+            r#"id="edit-instance" href="/instances/{id}/edit" data-dialog="instance-dialog" data-src="/instances/{id}/edit""#
+        ),
+        r#"<dialog class="modal sheet" id="instance-dialog""#.to_string(),
+    ] {
+        assert!(page.contains(&part), "{part}");
+    }
 
     // Editing: the form filled in, sent to the instance; an empty secret keeps the saved one.
     let (_, f) = go(in_dialog(get_req(&format!("/instances/{id}/edit")))).await;
