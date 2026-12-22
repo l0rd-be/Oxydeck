@@ -65,4 +65,20 @@
       e.detail.shouldSwap = false;
     }
   });
+
+  // On a narrow page, a row of the queue unfolds at a touch. It stays so when the list is replaced by an update.
+  const unfolded = new Set();
+  const fold = (button) => {
+    const open = unfolded.has(button.dataset.unfold);
+    button.ariaExpanded = String(open);
+    button.closest("tr").classList.toggle("unfolded", open);
+  };
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest?.("[data-unfold]");
+    if (!button) return;
+    const key = button.dataset.unfold;
+    if (!unfolded.delete(key)) unfolded.add(key);
+    fold(button);
+  });
+  document.addEventListener("htmx:afterSwap", () => { for (const button of document.querySelectorAll("[data-unfold]")) fold(button); });
 })();

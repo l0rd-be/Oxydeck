@@ -201,6 +201,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("[[torrents]] All", "Усі"),
     ("Downloading", "Отримуються"),
     ("Seeding", "Роздаються"),
+    ("Details of {0}", "Подробиці: {0}"),
     ("Priority: {0}", "Пріоритет: {0}"),
     ("Priority of {0}: {1}", "Пріоритет {0}: {1}"),
     ("Force", "Примусовий"),

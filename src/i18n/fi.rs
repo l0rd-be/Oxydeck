@@ -204,6 +204,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("[[torrents]] All", "Kaikki"),
     ("Downloading", "Ladataan"),
     ("Seeding", "Jaetaan"),
+    ("Details of {0}", "Tiedot: {0}"),
     ("Priority: {0}", "Prioriteetti: {0}"),
     ("Priority of {0}: {1}", "Kohteen {0} prioriteetti: {1}"),
     ("Force", "Pakotettu"),
