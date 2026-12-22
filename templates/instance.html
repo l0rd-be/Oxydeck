@@ -42,7 +42,7 @@
 
   <section class="panel charts" data-chart="{{ s.card.id }}" data-keys="speed{% if s.card.is_qbit %} up{% endif %}">
     <div class="charts-head">
-      <h2>{{ t!("Speed") }}</h2>
+      <h2>{{ crate::web::icon("gauge") }}{{ t!("Speed") }}</h2>
       <div class="pills" role="tablist" aria-label="{{ t!("Time range") }}">
         <button role="tab" aria-selected="true" data-range="900000" data-ago="{{ t!("15 min ago") }}">{{ t!("15 min") }}</button>
         <button role="tab" aria-selected="false" data-range="7200000" data-ago="{{ t!("2 h ago") }}">{{ t!("2 h") }}</button>
@@ -59,12 +59,13 @@
   </section>
 
   <section class="panel disk{% if let Some(a) = disk.alert %} {{ a.level }}{% endif %}" id="disk">
-    <h2>{{ t!("Disk space") }}</h2>
-    {% if let Some(a) = disk.alert %}<p class="disk-alert {{ a.level }}">{{ crate::web::icon(a.icon) }}{{ a.label }}</p>{% endif %}
+    <h2>{{ crate::web::icon("disk") }}{{ t!("Disk space") }}</h2>
     <div class="disk-body">
       {% if let Some(p) = disk.pie %}
       <svg class="pie" viewBox="0 0 32 32" role="img" aria-label="{{ t!("{0}% used, {1}% free", p.used_percent, p.free_percent) }}"><title>{{ t!("{0}% used, {1}% free", p.used_percent, p.free_percent) }}</title><circle cx="16" cy="16" r="15"/><path d="{{ p.slice }}"/>{% for l in p.labels %}<text class="on-{{ l.on }}" x="{{ l.x }}" y="{{ l.y }}">{{ l.text }}</text>{% endfor %}</svg>
       {% endif %}
+      <div class="disk-legend">
+      {% if let Some(a) = disk.alert %}<p class="disk-alert {{ a.level }}">{{ crate::web::icon(a.icon) }}{{ a.label }}{% if let Some(p) = disk.pie %} ({{ t!("{0}%", p.used_percent) }}){% endif %}</p>{% endif %}
       <dl>
         <div class="free"><dt>{{ t!("Free") }}</dt><dd>{{ disk.free }}</dd></div>
         {% if let Some(p) = disk.pie %}
@@ -72,6 +73,7 @@
         <div><dt>{{ t!("Total") }}</dt><dd>{{ p.total }}</dd></div>
         {% endif %}
       </dl>
+      </div>
     </div>
     {% if let Some(label) = disk.size_link %}{% if nav.me.can(Action::ManageInstances) %}<a class="disk-size" href="/instances/{{ s.card.id }}/edit#disk-size">{{ label }}</a>{% endif %}{% endif %}
   </section>
