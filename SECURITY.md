@@ -10,6 +10,9 @@ Please report it privately, not in a public issue:
 Say which version you use (at the bottom of the menu), what an attacker needs, and the steps to reproduce it. Leave out
 API keys, passwords, download links and the contents of `.torrent` or `.nzb` files: they often hold a personal key.
 
+A finding that comes from an AI tool or a scanner must be reproduced on a real build before you report it: see the
+[AI policy](AI_POLICY.md).
+
 Oxydeck is maintained in spare time. You will get an answer as soon as possible, and credit in the release notes if you
 wish.
 

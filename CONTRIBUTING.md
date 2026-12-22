@@ -126,6 +126,12 @@ docs: add an Ingress example
 feat(chart)!: require an existing Secret
 ```
 
+## Use of AI tools
+
+AI tools are allowed, unreviewed machine output is not: read the [AI policy](AI_POLICY.md) before sending a change
+written with one.
+A contribution that does not follow it is closed without a detailed review.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the GPL-3.0-or-later, like the rest of Oxydeck.
