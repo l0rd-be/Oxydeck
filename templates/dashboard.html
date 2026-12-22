@@ -27,7 +27,7 @@
         <button role="tab" aria-selected="true" data-range="900000" data-ago="{{ t!("15 min ago") }}">{{ t!("15 min") }}</button>
       </div>
     </div>
-    <div class="plot"></div>
+    <div class="plot" data-zoom="{{ t!("Drag to zoom") }}" data-unzoom="{{ t!("Double-click to zoom out") }}"></div>
     <div class="axis-foot"><span data-start>{{ t!("15 min ago") }}</span><span>{{ t!("now") }}</span></div>
   </section>
 
@@ -39,7 +39,9 @@
         <tr data-state="{{ c.state }}">
           <td><div class="who">
             {{ crate::web::icon("server-2") }}
-            <span><a id="name-{{ c.id }}" href="/instances/{{ c.id }}">{{ c.name }}</a><span class="sub pair">{% include "kind.html" %}</span>{% if let Some(a) = c.disk_alert %}<span class="sub disk-alert {{ a.level }}">{{ crate::web::icon(a.icon) }}{{ a.label }}</span>{% endif %}{% if let Some(err) = c.error %}<span class="sub bad">{{ err }}</span>{% endif %}</span>
+            <span><a id="name-{{ c.id }}" href="/instances/{{ c.id }}">{{ c.name }}</a><span class="sub pair">{% include "kind.html" %}</span>{% if let Some(err) = c.error %}<span class="sub bad">{{ err }}</span>{% endif %}</span>
+            {# A disk running out: the sign alone beside the name, what is wrong under the pointer. #}
+            {% if let Some(a) = c.disk_alert %}<span class="why disk-sign {{ a.level }}" tabindex="0" role="img" aria-label="{{ a.label }}" data-why="{{ t!("{0}: {1}", a.label, t!("{0} free", c.free)) }}">{{ crate::web::icon(a.icon) }}</span>{% endif %}
           </div></td>
           <td class="num">{{ c.speed }}{% if c.limited %}<span class="sub limited">{{ t!("DL limit") }} {% call m::limit_badge(c.id, "down", c.limit, c.can_control && c.state != "off", t!("Remove DL limit")) %}{% endcall %}</span>{% endif %}</td>
           <td class="num wide">{{ c.up }}{% if c.up_limited %}<span class="sub limited">{{ t!("UP limit") }} {% call m::limit_badge(c.id, "up", c.up_limit, c.can_control && c.state != "off", t!("Remove UP limit")) %}{% endcall %}</span>{% endif %}</td>
@@ -57,6 +59,7 @@
     <h2>{{ t!("Overview") }}</h2>
     <dl class="figures">
       <div><dd>{{ totals.queue }}</dd><dt>{{ t!("Queued") }}</dt></div>
+      <div><dd>{{ totals.eta }}</dd><dt>{{ t!("Time left") }}</dt></div>
       <div><dd>{{ totals.online }}/{{ totals.enabled }}</dd><dt>{{ t!("Instances connected") }}</dt></div>
       <div><dd>{{ totals.received }}</dd><dt>{{ t!("Total downloaded") }}</dt></div>
       <div><dd>{{ totals.sent }}</dd><dt>{{ t!("Total uploaded") }}</dt></div>

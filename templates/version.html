@@ -1,4 +1,4 @@
 <span class="version">{% if c.version.is_empty() %}{{ crate::web::views::Value::NONE }}{% else %}{{ c.version }}{% endif %}
-  {% if let Some(r) = c.update %}<a class="badge update" href="{{ r.url }}" target="_blank" rel="noopener noreferrer" title="{{ t!("Version {0} available", r.version) }}" aria-label="{{ t!("Version {0} available", r.version) }}">{{ crate::web::icon("circle-arrow-up") }}{{ r.version }}</a>
+  {% if let Some(r) = c.update %}<a class="badge update why" href="{{ r.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ t!("Version {0} available", r.version) }}" data-why="{{ t!("A new version is available") }}">{{ crate::web::icon("circle-arrow-up") }}{{ r.version }}</a>
   {% else if c.up_to_date %}<span class="fresh" role="img" aria-label="{{ t!("Up to date") }}" title="{{ t!("Up to date") }}">{{ crate::web::icon("check") }}</span>{% endif %}
 </span>

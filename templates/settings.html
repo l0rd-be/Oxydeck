@@ -5,7 +5,7 @@
 
 <section class="panel form-panel">
   <h2>{{ crate::web::icon("ruler") }}{{ t!("Display") }}</h2>
-  <form method="post" action="/settings/refresh">
+  <form method="post" action="/settings/refresh" data-quiet>
     <fieldset class="choices">
       <legend>{{ t!("Refresh interval") }}</legend>
       {% for secs in refresh %}
@@ -17,7 +17,7 @@
 
 <section class="panel form-panel">
   <h2>{{ crate::web::icon("circle-arrow-up") }}{{ t!("Updates") }}</h2>
-  <form method="post" action="/settings/updates" class="form">
+  <form method="post" action="/settings/updates" class="form" data-quiet>
     <label class="check"><input type="checkbox" role="switch" name="updates" data-change="submit" {% if crate::options::current().updates %}checked{% endif %}> {{ t!("Check GitHub for new versions") }}</label>
   </form>
 </section>
@@ -35,6 +35,8 @@
         <input name="critical" type="number" value="{{ disk.1 }}" min="1" max="99" step="1" required{% if disk_error.is_some() %} aria-invalid="true"{% endif %}>
       </label>
     </div>
+    {# The free space from none to all of it, and where the two alerts start. Drawn by forms.js from the fields. #}
+    <div class="zones" aria-hidden="true"><span>{{ t!("{0}%", 0) }}</span><span>{{ t!("{0}%", 100) }}</span></div>
     <div class="form-actions"><button class="btn primary">{{ t!("Save") }}</button></div>
   </form>
 </section>
@@ -46,7 +48,7 @@
   {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
   {% if saved == "oidc" %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
   <form method="post" action="/settings/oidc" class="form" id="oidc-form">
-    <label class="check"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}> {{ t!("Offer OpenID Connect sign-in") }}</label>
+    <label class="check"><input type="checkbox" role="switch" name="enabled" {% if form.enabled %}checked{% endif %}> {{ t!("Enabled") }}</label>
     <label>{{ t!("Name shown on the sign-in button") }}
       <input name="name" value="{{ form.name }}" maxlength="40" autocomplete="off" placeholder="{{ crate::config::OidcConfig::NAME }}">
     </label>

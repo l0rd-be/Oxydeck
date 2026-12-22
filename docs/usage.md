@@ -23,12 +23,17 @@ not ban its address. It asks again once the instance is saved again, even unchan
 
 ## Instance page
 
-![The page of a qBittorrent instance: speeds, limits, chart and free space](screenshots/instance.png)
+![The page of a qBittorrent instance: speeds, limits, chart and disk space](screenshots/instance.png)
 
 - **Speed limits**: download, and upload for qBittorrent, from presets or typed in; Enter in the field applies the
   typed value. A limit in force shows as a badge, whose cross removes it at once, without confirmation
 - **Disk space**: SABnzbd gives the disk size; qBittorrent does not, so type it under "Edit", otherwise only the free
   space shows, without alerts
+- **After the queue**: how full the disk will be once the queue is received, and when, at the speed of the moment.
+  The figure turns amber or red when what will be left crosses a disk threshold, or when the queue does not fit; its
+  sign says why under the pointer
+- **Chart**: drag over it to zoom on a stretch of time. The chart stops refreshing while zoomed; double-click to come
+  back
 - **Queue**: the first 50 downloads. "Clear queue" exists for SABnzbd only
 
 | | SABnzbd | qBittorrent |
@@ -70,6 +75,7 @@ time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says w
 ## Language and units
 
 Theme, main colour, language, units and rows per page belong to each account.
+They are set under "My preferences", in the account menu.
 
 - **Language**: Czech, Dutch, English, Finnish, French, German, Italian, Norwegian Bokmål, Polish, Spanish, Swedish
   and Ukrainian. "Automatic" takes the first of them among the browser's languages, otherwise English

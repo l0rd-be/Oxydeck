@@ -33,6 +33,16 @@ It is one Rust binary with its pages, styles and scripts built in, and a SQLite 
 - Local accounts and OpenID Connect sign-in, with three roles
 - Browser notifications, twelve languages, light and dark themes, phones included
 
+## Demo
+
+To only look around, the [demo in containers](dev/README.md#demo-in-containers) starts Oxydeck with a fake SABnzbd and a
+fake qBittorrent already set.
+From a clone of this repository:
+
+```sh
+docker compose -f dev/demo-compose.yml up -d
+```
+
 ## Quick start
 
 ```sh

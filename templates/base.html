@@ -37,23 +37,6 @@
       {% if nav.me.is_sso() %}<span class="badge">OpenID Connect</span>{% endif %}
     </div>
     {% endif %}
-    {# Instant preview in nav.js; saved when a suggested color is picked, or when the panel closes. #}
-    <div class="account-colour" data-colours>
-      <button class="account-item" type="button" popovertarget="colour-panel"><span class="swatch" style="--pick: {{ nav.look.accent.pick }}"></span>{{ t!("Main colour") }}</button>
-      <div class="colour-panel" id="colour-panel" popover role="dialog" aria-label="{{ t!("Main colour") }}">
-        <form hx-post="/account/look" hx-trigger="change" hx-target="#messages">
-          <fieldset class="swatches">
-            <legend class="visually-hidden">{{ t!("Suggested colours") }}</legend>
-            {% for (value, pick, label) in crate::web::account::accents() %}
-            <label title="{{ label }}"><input type="radio" name="accent" value="{{ value }}" data-pick="{{ pick }}" aria-label="{{ label }}" {% if value == nav.look.accent.name %}checked{% endif %}><span class="swatch" style="--pick: {{ pick }}"></span></label>
-            {% endfor %}
-          </fieldset>
-        </form>
-        <div class="shade"><span role="slider" tabindex="0" aria-label="{{ t!("Saturation and brightness") }}" aria-valuemin="0" aria-valuemax="100"></span></div>
-        <input class="hue" type="range" min="0" max="359" aria-label="{{ t!("Hue") }}">
-        <label class="hex">{{ t!("Colour code") }} <input value="{{ nav.look.accent.pick }}" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      </div>
-    </div>
     <a class="account-item" href="/account" {% if nav.active == "account" %}aria-current="page"{% endif %}>{{ crate::web::icon("user-cog") }}{{ t!("My preferences") }}</a>
     {% if !nav.me.is_open() %}
     <form class="apart" method="post" action="/logout"><button class="account-item">{{ crate::web::icon("logout") }}{{ t!("Log out") }}</button></form>
