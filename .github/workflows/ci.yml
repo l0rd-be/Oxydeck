@@ -91,7 +91,7 @@ jobs:
       matrix:
         # Same runners as release.yml, both architectures on each.
         include:
-          - { name: macOS, os: macos-15, arm: aarch64-apple-darwin, intel: x86_64-apple-darwin }
+          - { name: macOS, os: macos-15-intel, arm: aarch64-apple-darwin, intel: x86_64-apple-darwin }
           - { name: Windows, os: windows-2025, arm: aarch64-pc-windows-msvc, intel: x86_64-pc-windows-msvc }
     defaults:
       run:
