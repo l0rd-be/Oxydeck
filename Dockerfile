@@ -15,7 +15,7 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 
 # ---------------------------------------------------------------- build
 # The workflows in .github/workflows read their Rust version from the tag of this image.
-FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.100.0-alpine3.24@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS build
+FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.100.1-alpine3.24@sha256:8dff9d92dbf2ec89a5f1dca2cc9f1e8fff245268023e8697a1c219c5c175f31d AS build
 # zig: cross linker with its own musl; cmake, make, perl, clang: aws-lc (rustls' crypto) and the bundled SQLite.
 # No package versions: Alpine keeps only the latest of each, so a pin breaks the build at its next update.
 # The digest of the image above already fixes the Alpine release.
