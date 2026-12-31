@@ -33,8 +33,9 @@ Oxydeck refuses to start, and says why, rather than run with less protection tha
 
 ## Data and backup
 
-Everything is in `oxydeck.db`: instances, accounts, preferences and settings. Charts live in memory and start empty at
-each start. The history is asked from the software at each display.
+Everything is in `oxydeck.db`: instances, accounts, preferences, settings, and the last two hours of the charts. These
+are written once a minute and when Oxydeck stops, so a restart only leaves a gap in the curves: the time it was stopped,
+and up to a minute more if it was killed. The history is asked from the software at each display.
 
 - Back up the database together with `OXYDECK_SECRET_KEY`. With another key, Oxydeck still starts, but:
   - every session ends

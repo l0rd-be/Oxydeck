@@ -63,16 +63,23 @@ async fn main() -> Result<()> {
         if inst.secret.is_empty() {
             tracing::warn!("{}: the saved API key or password can't be decrypted, enter it again", inst.name);
         }
+        let id = inst.id;
         app_state.hub.upsert(inst);
+        // Charts only: without them, Oxydeck works all the same.
+        if let Err(e) = app_state.hub.restore(id, &app_state.store) {
+            tracing::warn!(instance = id, "the readings of the charts can't be read again: {e:#}");
+        }
     }
     tokio::spawn(app_state.releases.clone().watch(app_state.store.clone(), app_state.repository.clone()));
+    let (hub, store) = (app_state.hub.clone(), app_state.store.clone());
+    tokio::spawn(hub.clone().keep_saving(store.clone()));
     let listen = cfg.listen;
     let public = cfg.public_url.clone();
     let app = web::router(app_state);
     let listener = tokio::net::TcpListener::bind(listen).await?;
     tracing::info!("{APP_NAME} {VERSION} listening on {listen} (public URL {public})");
     axum::serve(listener, app).with_graceful_shutdown(stopped()).await?;
-    Ok(())
+    hub.save(&store)
 }
 
 /// Ctrl-C, or SIGTERM: what Docker and Kubernetes send. As PID 1, a signal without a handler is ignored.
