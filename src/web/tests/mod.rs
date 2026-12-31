@@ -964,7 +964,7 @@ async fn disk_thresholds_are_checked_and_shown() {
 
 #[tokio::test]
 async fn units_apply_to_every_page_and_to_limits() {
-    use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate, matchers::body_string_contains};
     const GIB: u64 = 1 << 30;
     let (app, st) = app(true);
     let sab = MockServer::start().await;
@@ -973,7 +973,7 @@ async fn units_apply_to_every_page_and_to_limits() {
             "slots": [{"filename": "a", "mb": "2048", "mbleft": "1024", "percentage": "50"}]},
         "history": {"noofslots": 1, "slots": [{"name": "b", "bytes": 3 * GIB, "completed": 1, "status": "Completed"}]},
     });
-    Mock::given(query_param("apikey", "k"))
+    Mock::given(body_string_contains("apikey=k"))
         .respond_with(ResponseTemplate::new(200).set_body_json(answer))
         .mount(&sab)
         .await;
@@ -1013,14 +1013,9 @@ async fn units_apply_to_every_page_and_to_limits() {
         let part =
             body(app.clone().oneshot(form(&format!("/instances/{id}/limit"), "custom=12,5")).await.unwrap()).await;
         assert!(part.contains(speed) && part.contains(free), "{choice} : {part}");
-        let last = sab
-            .received_requests()
-            .await
-            .unwrap()
-            .into_iter()
-            .rfind(|r| r.url.query().unwrap().contains("speedlimit"))
-            .unwrap();
-        assert!(last.url.query().unwrap().ends_with(&format!("value={sent}")), "{choice} : {}", last.url);
+        let last =
+            sab.received_requests().await.unwrap().into_iter().rfind(|r| sent_by(r).contains("speedlimit")).unwrap();
+        assert!(sent_by(&last).ends_with(&format!("value={sent}")), "{choice} : {}", sent_by(&last));
         let dash = html("/").await;
         assert!(dash.contains(speed) && dash.contains(free), "{choice}");
         let page = html(&format!("/instances/{id}")).await;
@@ -1384,9 +1379,14 @@ async fn language_follows_the_browser_until_the_user_chooses() {
     assert!(st.store.setting(&account::local_key("bob")).unwrap().is_none());
 }
 
+/// The form sent to a fake server.
+fn sent_by(req: &wiremock::Request) -> &str {
+    std::str::from_utf8(&req.body).unwrap()
+}
+
 /// Fake SABnzbd with `n` completed downloads, at seconds `first`, `first + 10`…
 async fn fake_sab(prefix: &str, n: i64, first: i64) -> wiremock::MockServer {
-    use wiremock::{Mock, MockServer, Request, ResponseTemplate, matchers::query_param};
+    use wiremock::{Mock, MockServer, Request, ResponseTemplate, matchers::body_string_contains};
     let server = MockServer::start().await;
     let all: Vec<_> = (0..n)
         .rev()
@@ -1394,13 +1394,16 @@ async fn fake_sab(prefix: &str, n: i64, first: i64) -> wiremock::MockServer {
         .collect();
     let answer = move |req: &Request| {
         let arg = |k: &str| {
-            req.url.query_pairs().find(|(q, _)| q == k).and_then(|(_, v)| v.parse::<usize>().ok()).unwrap_or(0)
+            sent_by(req)
+                .split('&')
+                .find_map(|pair| pair.strip_prefix(k)?.strip_prefix('=')?.parse::<usize>().ok())
+                .unwrap_or(0)
         };
         let slots: Vec<_> = all.iter().skip(arg("start")).take(arg("limit")).collect();
         ResponseTemplate::new(200)
             .set_body_json(serde_json::json!({"history": {"noofslots": all.len(), "slots": slots}}))
     };
-    Mock::given(query_param("mode", "history")).respond_with(answer).mount(&server).await;
+    Mock::given(body_string_contains("mode=history")).respond_with(answer).mount(&server).await;
     server
 }
 
@@ -1543,29 +1546,25 @@ async fn the_queue_refreshes_itself_unless_the_instance_is_off() {
 
 #[tokio::test]
 async fn queue_items_are_paused_and_prioritised_from_the_page() {
-    use wiremock::matchers::{path, query_param, query_param_is_missing};
+    use wiremock::matchers::{body_string_contains, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
     let srv = MockServer::start().await;
     let item = "SABnzbd_nzo_aaaa";
     let slot = serde_json::json!({"nzo_id": item, "filename": "Distro", "status": "Paused", "priority": "High"});
     let queue = serde_json::json!({"queue": {"paused": false, "noofslots": 1, "slots": [slot]}});
     let on = |name: &str| {
-        Mock::given(path("/api"))
-            .and(query_param("mode", "queue"))
-            .and(query_param("name", name))
-            .and(query_param("value", item))
+        Mock::given(path("/api")).and(body_string_contains(format!("mode=queue&name={name}&value={item}")))
     };
     let json = |v: serde_json::Value| ResponseTemplate::new(200).set_body_json(v);
     on("pause").respond_with(json(serde_json::json!({"status": true, "nzo_ids": [item]}))).expect(1).mount(&srv).await;
     on("priority")
-        .and(query_param("value2", "1"))
+        .and(body_string_contains("value2=1"))
         .respond_with(json(serde_json::json!({"position": -1})))
         .expect(1)
         .mount(&srv)
         .await;
     Mock::given(path("/api"))
-        .and(query_param("mode", "queue"))
-        .and(query_param_is_missing("name"))
+        .and(body_string_contains("mode=queue&limit="))
         .respond_with(json(queue))
         .mount(&srv)
         .await;

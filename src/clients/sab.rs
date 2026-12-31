@@ -1,4 +1,5 @@
-//! Client for the SABnzbd API (`/api?output=json&apikey=…`).
+//! Client for the SABnzbd API (`/api`). Every call is a form: an address, with the API key in it, would end up in
+//! the access logs of SABnzbd and of the proxies on the way.
 use anyhow::{Context, Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::Value;
@@ -193,7 +194,6 @@ impl SabClient {
 
     /// Response to an already filled-in request, whether or not it reports success.
     async fn answer(&self, req: reqwest::RequestBuilder) -> Result<Value> {
-        // Never let the URL (which contains the key) show up in messages.
         let resp =
             req.send().await.map_err(|e| anyhow!(msg!("SABnzbd can't be reached: {0}", crate::clients::why(e))))?;
         let code = resp.status();
@@ -207,12 +207,12 @@ impl SabClient {
         [("output", "json"), ("apikey", self.apikey.as_str())]
     }
 
-    async fn get(&self, params: &[(&str, &str)]) -> Result<Value> {
-        self.answer(self.http.get(format!("{}/api", self.base)).query(&self.auth()).query(params)).await
+    fn form(&self, params: &[(&str, &str)]) -> reqwest::RequestBuilder {
+        self.http.post(format!("{}/api", self.base)).form(&[&self.auth(), params].concat())
     }
 
     async fn call(&self, params: &[(&str, &str)]) -> Result<Value> {
-        let body = self.get(params).await?;
+        let body = self.answer(self.form(params)).await?;
         if body.get("status") == Some(&Value::Bool(false)) {
             bail!(msg!("SABnzbd: {0}", body["error"].as_str().unwrap_or("?")));
         }
@@ -307,20 +307,19 @@ impl SabClient {
         Ok(slots.iter().filter_map(|s| s["nzo_id"].as_str()).filter(|id| is_nzo_id(id)).map(str::to_string).collect())
     }
 
-    /// Those really removed, as SABnzbd says: an unknown one is no error for it. In a form, since the list can be long.
+    /// Those really removed, as SABnzbd says: an unknown one is no error for it.
     async fn remove(&self, ids: &[String], with_files: bool) -> Result<Vec<String>> {
         if ids.is_empty() || !ids.iter().all(|id| is_nzo_id(id)) {
             bail!(msg!("Invalid download identifier"));
         }
         let value = ids.join(",");
-        let mut form = vec![
+        let form = [
             ("mode", "queue"),
             ("name", "delete"),
             ("value", value.as_str()),
             ("del_files", if with_files { "1" } else { "0" }),
         ];
-        form.extend(self.auth());
-        let body = self.answer(self.http.post(format!("{}/api", self.base)).timeout(SLOW_TIMEOUT).form(&form)).await?;
+        let body = self.answer(self.form(&form).timeout(SLOW_TIMEOUT)).await?;
         if let Some(e) = body["error"].as_str() {
             bail!(msg!("SABnzbd: {0}", e));
         }
@@ -350,7 +349,7 @@ impl SabClient {
         if !is_nzo_id(id) {
             bail!(msg!("Invalid download identifier"));
         }
-        let body = self.get(&[("mode", "retry"), ("value", id)]).await?;
+        let body = self.answer(self.form(&[("mode", "retry"), ("value", id)])).await?;
         match body["error"].as_str() {
             _ if body["status"] == true && body["nzo_id"].as_str().is_some_and(|n| !n.is_empty()) => Ok(()),
             // Row erased from the history, or incomplete files gone from the disk.
@@ -365,12 +364,10 @@ impl SabClient {
         Ok(body["categories"].as_array().map(|l| l.iter().filter_map(text).collect()).unwrap_or_default())
     }
 
-    /// By form: the link and its personal key never go into any address.
     pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
         let mut form = vec![("mode", "addurl"), ("name", link)];
-        form.extend(self.auth());
         form.extend(category.map(|c| ("cat", c)));
-        let body = self.answer(self.http.post(format!("{}/api", self.base)).form(&form)).await?;
+        let body = self.answer(self.form(&form)).await?;
         match body["error"].as_str() {
             _ if body["status"] == true => Ok(()),
             Some(e) if !e.contains(link) => bail!(msg!("SABnzbd: {0}", e)),
@@ -378,7 +375,6 @@ impl SabClient {
         }
     }
 
-    /// The key travels in the form, as for a link.
     pub async fn add_file(&self, file: &Upload, category: Option<&str>) -> Result<()> {
         let mut form = reqwest::multipart::Form::new().text("mode", "addfile").part("name", file.part());
         for (name, value) in self.auth().into_iter().chain(category.map(|c| ("cat", c))) {
@@ -414,7 +410,7 @@ impl SabClient {
 mod tests {
     use super::super::http;
     use super::*;
-    use wiremock::matchers::{method, path, query_param};
+    use wiremock::matchers::{body_string_contains, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     fn queue_fixture() -> Value {
@@ -467,11 +463,11 @@ mod tests {
         let id = "SABnzbd_nzo_aaaa";
         let expect = async |name: &str, level: Option<&str>, answer: Value| {
             let mut m = Mock::given(path("/api"))
-                .and(query_param("mode", "queue"))
-                .and(query_param("name", name))
-                .and(query_param("value", id));
+                .and(body_string_contains("mode=queue"))
+                .and(body_string_contains(format!("name={name}")))
+                .and(body_string_contains(format!("value={id}")));
             if let Some(level) = level {
-                m = m.and(query_param("value2", level));
+                m = m.and(body_string_contains(format!("value2={level}")));
             }
             m.respond_with(ResponseTemplate::new(200).set_body_json(answer)).expect(1).mount(&srv).await;
         };
@@ -536,10 +532,10 @@ mod tests {
     #[tokio::test]
     async fn status_over_http() {
         let srv = MockServer::start().await;
-        Mock::given(method("GET"))
+        Mock::given(method("POST"))
             .and(path("/api"))
-            .and(query_param("mode", "queue"))
-            .and(query_param("apikey", "k"))
+            .and(body_string_contains("mode=queue"))
+            .and(body_string_contains("apikey=k"))
             .respond_with(ResponseTemplate::new(200).set_body_json(queue_fixture()))
             .mount(&srv)
             .await;
@@ -549,8 +545,8 @@ mod tests {
         let now = crate::hub::now_ms() / 1000;
         let slot = |status: &str, hours: i64| serde_json::json!({"name": "a", "status": status, "completed": now - hours * 3600});
         let slots = [slot("Failed", 1), slot("Failed", 23), slot("Failed", 25), slot("Completed", 1)];
-        Mock::given(query_param("mode", "history"))
-            .and(query_param("failed_only", "1"))
+        Mock::given(body_string_contains("mode=history"))
+            .and(body_string_contains("failed_only=1"))
             .respond_with(
                 ResponseTemplate::new(200)
                     .set_body_json(serde_json::json!({"history": {"noofslots": 4, "slots": slots}})),
@@ -561,6 +557,8 @@ mod tests {
         let c = SabClient::new(http(), &srv.uri(), "k");
         assert_eq!(c.status().await.unwrap().failures, Some(2), "those of the last day only");
         assert_eq!(c.status().await.unwrap().failures, Some(2), "kept a while: the history is asked for once");
+        let asked = srv.received_requests().await.unwrap();
+        assert!(asked.iter().all(|r| r.url.query().is_none()), "the key goes in no address");
     }
 
     #[tokio::test]
@@ -591,16 +589,16 @@ mod tests {
         let srv = MockServer::start().await;
         for (name, value) in [("speedlimit", "10240K"), ("set_pause", "30")] {
             Mock::given(path("/api"))
-                .and(query_param("mode", "config"))
-                .and(query_param("name", name))
-                .and(query_param("value", value))
+                .and(body_string_contains("mode=config"))
+                .and(body_string_contains(format!("name={name}")))
+                .and(body_string_contains(format!("value={value}")))
                 .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"status": true})))
                 .expect(1)
                 .mount(&srv)
                 .await;
         }
         Mock::given(path("/api"))
-            .and(query_param("mode", "resume"))
+            .and(body_string_contains("mode=resume"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"status": true})))
             .expect(1)
             .mount(&srv)
