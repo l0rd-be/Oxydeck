@@ -16,6 +16,93 @@
   const save = (v) => { try { localStorage.setItem(KEY, v); } catch { /* without memory */ } };
   root.classList.toggle("nav-collapsed", load() === "collapsed");
 
+  // ---- Theme ----
+  // The page comes with the theme of the account. One made before the last change (fetched ahead by the browser, or
+  // found again with Back) has the old one: the last choice is kept here, with the time the server saved it.
+  const THEME = "oxydeck-theme";
+  const chosen = () => { try { return JSON.parse(localStorage.getItem(THEME)) ?? {}; } catch { return {}; } };
+  const keep = (choice) => { try { localStorage.setItem(THEME, JSON.stringify(choice)); } catch { /* without memory */ } };
+  const show = (theme) => {
+    root.dataset.theme = theme;
+    for (const radio of document.getElementsByName("theme")) radio.checked = radio.value === theme;
+  };
+  // One request at a time, always for the last choice: sent together, the older one could be saved last.
+  let sending = false;
+  const send = async (theme) => {
+    // Not confirmed yet: the next page, if it comes first, shows it and sends it again.
+    keep({ theme, until: Date.now() + 10000 });
+    if (sending) return;
+    sending = true;
+    let said = "", ok = false;
+    try {
+      const r = await fetch("/account/look", { method: "POST", body: new URLSearchParams({ theme }), headers: { "HX-Request": "true" }, keepalive: true });
+      if (r.status === 401) return location.reload();
+      const at = Number(r.headers.get("x-at"));
+      ok = at > 0;
+      if (ok && chosen().theme === theme) keep({ theme, at });
+      said = r.status < 500 ? await r.text() : text.textFailed;
+    } catch {
+      said = text.textDown;
+    } finally {
+      sending = false;
+    }
+    const last = chosen();
+    if (last.theme !== theme && last.until) return send(last.theme);
+    if (ok) return;
+    keep({});
+    const box = document.getElementById("messages");
+    // The server answers with its message ready to show; the texts of the page are plain.
+    if (box && said.startsWith("<")) box.innerHTML = said;
+    else box?.replaceChildren(Object.assign(document.createElement("p"), { className: "result alert", role: "alert", textContent: said }));
+  };
+  const catchUp = () => {
+    const { theme, at, until } = chosen();
+    // Only the pages of an account say when they were made.
+    if (!theme || !text.at) return;
+    if (at > Number(text.at)) return show(theme);
+    if (until > Date.now()) { show(theme); send(theme); }
+  };
+  catchUp();
+  addEventListener("pageshow", (e) => { if (e.persisted) catchUp(); });
+  // "The slash", by TheUncoder: the new theme is cut into the page along a diagonal, from the corner of the button.
+  // At once where the browser has no such transition, or for those who prefer less motion.
+  const SLASH = 900;
+  const eased = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  const cut = Array.from({ length: 49 }, (_, i) => ({ "--p1": `${eased(i / 48) * 101}%`, offset: i / 48 }));
+  let slash;
+  const play = (apply) => {
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+    root.classList.add("vt-slash");
+    const run = slash = document.startViewTransition(apply);
+    run.ready.then(() => root.animate(cut, { duration: SLASH, easing: "linear", fill: "both", pseudoElement: "::view-transition-new(root)" }), () => {});
+    const done = () => { if (slash === run) { slash = null; root.classList.remove("vt-slash"); } };
+    run.finished.then(done, done);
+  };
+  // While the page is being cut, nothing in it takes a click: the cut ends at once, and the click goes where it was meant.
+  document.addEventListener("click", (e) => {
+    if (!slash || !e.isTrusted || !e.detail) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const aim = () => document.elementFromPoint(e.clientX, e.clientY)?.closest("a, button, input, select, textarea, label, summary");
+    slash.finished.finally(() => { const to = aim(); to?.focus(); to?.click(); });
+    slash.skipTransition();
+  }, true);
+
+  // Heard from the first moment, not once every script is there: a click made before was lost.
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.("[data-theme-toggle]")) return;
+    let shown = root.dataset.theme;
+    if (shown === "system") shown = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const theme = shown === "dark" ? "light" : "dark";
+    play(() => show(theme));
+    send(theme);
+  });
+  // Chosen in the preferences, whose form sends it.
+  document.addEventListener("htmx:afterRequest", ({ detail }) => {
+    const at = Number(detail.xhr.getResponseHeader("x-at")), { theme } = detail.requestConfig.parameters;
+    if (at && theme) keep({ theme, at });
+  });
+
   // Page transitions (app.css). Loading the page already open, a form sent or the logo on the dashboard, is not a
   // change of page: nothing moves.
   addEventListener("pagereveal", (e) => {
@@ -110,15 +197,8 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    const themeButton = document.querySelector("[data-theme-toggle]");
-    themeButton.addEventListener("click", () => {
-      let shown = root.dataset.theme;
-      if (shown === "system") shown = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      const theme = shown === "dark" ? "light" : "dark";
-      root.dataset.theme = theme;
-      for (const radio of document.getElementsByName("theme")) radio.checked = radio.value === theme;
-      htmx.ajax("POST", "/account/look", { source: themeButton, target: "#messages", values: { theme } });
-    });
+    // The script ran before the body was there: only now can the choice of the preferences follow.
+    for (const radio of document.getElementsByName("theme")) radio.checked = radio.value === root.dataset.theme;
 
     // Only on the page of the preferences.
     const colours = document.querySelector("[data-colours]");
