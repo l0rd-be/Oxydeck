@@ -22,15 +22,15 @@ dev/run.sh demo
 ```
 
 It starts the fake servers, then Oxydeck from source with its database in `data/dev`.
-Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: the two fake instances are already there.
+Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: two fake SABnzbd and two fake qBittorrent are already there.
 
 The script sets that admin through the environment and adds the instances on the first run.
 To add one by hand:
 
 | Software | Address | Username | API key or password |
 |---|---|---|---|
-| SABnzbd | `http://127.0.0.1:8085` | | `demo-sab` |
-| qBittorrent | `http://127.0.0.1:8086` | `demo` | `demo-qbit` |
+| SABnzbd | `http://127.0.0.1:8085` or `http://127.0.0.1:8087` | | `demo-sab` |
+| qBittorrent | `http://127.0.0.1:8086` or `http://127.0.0.1:8088` | `demo` | `demo-qbit` |
 
 `OXYDECK_AUTH=none dev/run.sh demo` skips signing in.
 With `OXYDECK_ADMIN_USER` set, the script keeps your admin and adds no instance.
@@ -52,7 +52,7 @@ It needs Docker Compose or podman-compose, and port 8080 free on 127.0.0.1.
 docker compose -f dev/demo-compose.yml up -d
 ```
 
-Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: both fake instances are there.
+Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: the four fake instances are there.
 The file alone is enough, the repository does not have to be cloned.
 
 To remove it, volumes included:
