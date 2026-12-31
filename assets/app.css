@@ -284,7 +284,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
   transition: background-size .35s cubic-bezier(.3, 1.3, .5, 1);
 }
 .track::after {
-  content: ""; position: absolute; top: calc(50% - 11px); left: calc((100% - 22px) * var(--k)); width: 22px; height: 22px;
+  content: ""; position: absolute; top: calc(50% - 11px); left: calc((100% - 22px) * var(--k)); width: 22px; height: 22px; box-sizing: border-box;
   background: var(--popover); border: 3px solid var(--accent); border-radius: 50%;
   transition: left .35s cubic-bezier(.3, 1.3, .5, 1), box-shadow .2s ease;
 }
@@ -302,7 +302,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
   .rank-menu { inset: auto; margin: 0.25rem 0; position-area: bottom span-right; position-try-fallbacks: flip-block; }
   .row-menu { position-area: bottom span-left; }
   /* As wide as a phone: centered under its button, and pushed back inside the screen. */
-  @media (max-width: 600px) { .gauge { position-area: bottom; } }
+  @media (max-width: 600px) { .gauge { margin-inline: 0.75rem; position-area: bottom; } }
   .side-icons .lang-menu { position-area: top span-right; position-try-fallbacks: flip-block, flip-inline; }
 }
 
