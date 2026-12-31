@@ -16,13 +16,12 @@ if (lang !== "en") {
     }
   }
 }
-// The screenshots of the app exist in both themes: x.webp and x-light.webp (demo-dark.webp and demo-light.webp).
-// ponytail: swapped here, not in the HTML; a light first visit may start the dark hero image before this runs.
+// The screenshots of the app exist in both themes: x.webp and x-light.webp.
 const themedShots = () => {
   const light = document.documentElement.dataset.theme === "light";
   for (const img of document.querySelectorAll("img[data-shot]")) {
-    const src = img.getAttribute("src").replace(/(-dark|-light)?\.webp$/, "");
-    const next = src.endsWith("demo") ? `${src}-${light ? "light" : "dark"}.webp` : `${src}${light ? "-light" : ""}.webp`;
+    const src = img.getAttribute("src").replace(/(-light)?\.webp$/, "");
+    const next = `${src}${light ? "-light" : ""}.webp`;
     if (img.getAttribute("src") !== next) img.src = next;
   }
 };

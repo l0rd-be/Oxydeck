@@ -9,6 +9,7 @@
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/bricolage-grotesque-2.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="img/clip.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="site.css">
   <!-- The language, before anything is drawn: the one chosen, else the browser's. English is in the page, French
        beside each text (data-fr), the ten others in lang/<code>.js, read only when wanted. -->
@@ -98,9 +99,12 @@
         <a class="btn ghost" href="https://github.com/l0rd-be/Oxydeck" data-fr="Voir sur GitHub">View on GitHub</a>
       </p>
     </div>
-    <figure class="window lead-in">
-      <div class="bar"><i></i><i></i><i></i><span>oxydeck.example.org</span></div>
-      <img data-shot src="img/demo-dark.webp" width="1200" height="750" decoding="async" fetchpriority="high" data-fr-alt="Connexion à Oxydeck, puis le tableau de bord avec ses instances et leur graphique de vitesse, puis un torrent mis en tête avec la jauge de priorité" alt="Signing in to Oxydeck, then the dashboard with its instances and their speed chart, then a torrent moved to the top with the priority gauge">
+    <figure class="window lead-in clip">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="screen">
+        <video src="img/clip.mp4" poster="img/clip.webp" width="1920" height="1080" preload="none" controls playsinline data-fr-label="Oxydeck présenté en un clip de 20 secondes, avec de la musique" aria-label="Oxydeck shown in a 20-second clip, with music"></video>
+        <button type="button" class="btn primary play" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4v16l13 -8z"/></svg><span data-fr="Voir le clip">Watch the clip</span></button>
+      </div>
     </figure>
   </div>
 </section>
@@ -111,16 +115,6 @@
     <li><svg aria-hidden="true"><use href="#fingerprint"/></svg><span data-fr="Intégration OpenID Connect">OpenID Connect integration</span></li>
     <li><svg aria-hidden="true"><use href="#world"/></svg><span data-fr="Disponible en 12 langues">Available in 12 languages</span></li>
   </ul>
-</section>
-
-<section class="clip wrap">
-  <figure class="window reveal">
-    <div class="bar"><i></i><i></i><i></i></div>
-    <div class="screen">
-      <video src="img/clip.mp4" poster="img/clip.webp" width="1920" height="1080" preload="none" controls playsinline data-fr-label="Oxydeck présenté en un clip de 20 secondes, avec de la musique" aria-label="Oxydeck shown in a 20-second clip, with music"></video>
-      <button type="button" class="btn primary play" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4v16l13 -8z"/></svg><span data-fr="Voir le clip">Watch the clip</span></button>
-    </div>
-  </figure>
 </section>
 
 <section class="feats wrap" id="features">

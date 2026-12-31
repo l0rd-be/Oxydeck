@@ -54,7 +54,6 @@ window.T = {
  "Sponsor": "Podpořit",
  "Oxydeck on GitHub": "Oxydeck na GitHubu",
  "Language": "Jazyk",
- "Signing in to Oxydeck, then the dashboard with its instances and their speed chart, then a torrent moved to the top with the priority gauge": "Přihlášení do Oxydecku, poté přehled s instancemi a jejich grafem rychlosti, poté torrent přesunutý na začátek pomocí stupnice priority",
  "Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and history. Open source, self-hosted, one Rust binary.": "Oxydeck sleduje více instancí SABnzbd a qBittorrent na jedné stránce: rychlost, volné místo, zbývající čas, fronta a historie. Open source, na vlastním serveru, jediná binárka v Rustu.",
  "One dashboard for SABnzbd and qBittorrent, open source and self-hosted.": "Jeden přehled pro SABnzbd a qBittorrent, open source a na vlastním serveru.",
  "Special thanks to": "Zvláštní poděkování",
