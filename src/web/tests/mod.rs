@@ -1103,6 +1103,43 @@ async fn oidc_settings_are_checked_then_saved() {
     assert!(body(app.clone().oneshot(get_req("/settings")).await.unwrap()).await.contains(&issuer));
 }
 
+/// A provider that moves its endpoints under the same address needs no restart: a test or a save reads them again,
+/// and so does the passing of time.
+#[tokio::test]
+async fn oidc_follows_a_provider_that_moves_its_endpoints() {
+    use wiremock::matchers::path;
+    use wiremock::{Mock, ResponseTemplate};
+    let (idp, issuer) = fake_idp().await;
+    let (app, st) = app(true);
+    let send = |uri| app.clone().oneshot(form(uri, &oidc_form(&issuer, "s3cret")));
+    let sign_in = || async {
+        let r = app.clone().oneshot(get_req("/auth/login")).await.unwrap();
+        r.headers()["location"].to_str().unwrap().split('?').next().unwrap().to_string()
+    };
+    let moved = async |to: &str| {
+        let at = format!("{issuer}/{to}");
+        let d = serde_json::json!({"issuer": issuer, "authorization_endpoint": at, "token_endpoint": format!("{issuer}/token")});
+        Mock::given(path("/realms/master/.well-known/openid-configuration"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(d))
+            .with_priority(if to == "second" { 2 } else { 1 })
+            .mount(&idp)
+            .await;
+        at
+    };
+    assert_eq!(send("/settings/oidc").await.unwrap().status(), StatusCode::SEE_OTHER);
+    let first = format!("{issuer}/auth");
+    assert_eq!(sign_in().await, first);
+
+    let second = moved("second").await;
+    assert_eq!(sign_in().await, first, "still in memory");
+    assert_eq!(send("/settings/oidc/test").await.unwrap().status(), StatusCode::OK);
+    assert_eq!(sign_in().await, second);
+
+    let third = moved("third").await;
+    st.oidc_discovery.lock().unwrap().as_mut().unwrap().2 = std::time::Instant::now();
+    assert_eq!(sign_in().await, third);
+}
+
 #[tokio::test]
 async fn oidc_works_with_another_provider() {
     let (_idp, issuer) = fake_idp().await;

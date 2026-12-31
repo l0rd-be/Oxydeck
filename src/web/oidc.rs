@@ -3,7 +3,7 @@
 //! The ID token comes straight from the token endpoint over HTTPS: the OIDC spec
 //! (Core §3.1.3.7) then allows relying on TLS instead of the signature. We still check
 //! the issuer, audience, expiry, nonce and group.
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use axum::{
@@ -46,6 +46,8 @@ pub struct Discovery {
 
 /// The settings page waits for the lists: a provider that is slow to answer gets free text instead.
 const LISTS_WAIT: Duration = Duration::from_secs(4);
+/// A provider may move its endpoints without changing its address: its configuration is read again after a while.
+const DISCOVERY_KEPT: Duration = Duration::from_secs(3600);
 
 fn random_token() -> String {
     let mut b = [0u8; 32];
@@ -72,8 +74,11 @@ fn require_tls(raw: &str) -> Result<()> {
     Ok(())
 }
 
+/// Always asks the issuer; the sign-ins that follow use this answer.
 async fn fetch_discovery(st: &AppState, issuer: &str) -> Result<Discovery> {
-    fetch_discovery_within(st, issuer, None).await
+    let d = fetch_discovery_within(st, issuer, None).await?;
+    *st.oidc_discovery.lock().unwrap() = Some((issuer.to_string(), d.clone(), Instant::now() + DISCOVERY_KEPT));
+    Ok(d)
 }
 
 /// Claims the issuer offers, for the settings form.
@@ -102,17 +107,16 @@ async fn fetch_discovery_within(st: &AppState, issuer: &str, wait: Option<Durati
     Ok(d)
 }
 
-/// Configuration published by the issuer, kept in memory as long as it doesn't change.
+/// Configuration published by the issuer, kept in memory for `DISCOVERY_KEPT`.
 async fn discovery(st: &AppState, oidc: &OidcConfig) -> Result<Discovery> {
     let cached = st.oidc_discovery.lock().unwrap().clone();
-    if let Some((issuer, d)) = cached
+    if let Some((issuer, d, until)) = cached
         && issuer == oidc.issuer
+        && Instant::now() < until
     {
         return Ok(d);
     }
-    let d = fetch_discovery(st, &oidc.issuer).await?;
-    *st.oidc_discovery.lock().unwrap() = Some((oidc.issuer.clone(), d.clone()));
-    Ok(d)
+    fetch_discovery(st, &oidc.issuer).await
 }
 
 /// The `client_secret_basic` method encodes both values before joining them (RFC 6749 §2.3.1).

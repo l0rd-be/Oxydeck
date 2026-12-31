@@ -52,19 +52,30 @@ struct Ends {
     list: VecDeque<End>,
 }
 
+/// What the previous list of ended downloads said.
+struct Seen {
+    ids: HashSet<String>,
+    /// End of the oldest one, when the list was full: older ones exist, and take the place of those deleted.
+    oldest: Option<i64>,
+}
+
 /// Downloads that reached their end since the previous list, as (name, succeeded).
 /// The first list only sets the starting point: what had already ended is never announced.
-fn newly_ended(known: &mut Option<HashSet<String>>, items: &[HistoryItem]) -> Vec<(String, bool)> {
+fn newly_ended(seen: &mut Option<Seen>, items: &[HistoryItem]) -> Vec<(String, bool)> {
     let ended: Vec<&HistoryItem> = items.iter().filter(|i| !i.id.is_empty() && i.outcome().is_some()).collect();
-    let new = match known {
+    let new = match seen {
         Some(seen) => ended
             .iter()
-            .filter(|i| !seen.contains(&i.id))
+            .filter(|i| !seen.ids.contains(&i.id) && seen.oldest.is_none_or(|t| i.completed_at > t))
             .map(|i| (i.name.clone(), i.outcome() == Some(true)))
             .collect(),
         None => Vec::new(),
     };
-    *known = Some(ended.iter().map(|i| i.id.clone()).collect());
+    let full = items.len() as u64 >= RECENT;
+    *seen = Some(Seen {
+        ids: ended.iter().map(|i| i.id.clone()).collect(),
+        oldest: ended.iter().map(|i| i.completed_at).min().filter(|_| full),
+    });
     new
 }
 
@@ -190,6 +201,8 @@ impl Hub {
 
     pub fn remove(&self, id: i64) {
         self.inner.write().unwrap().remove(&id);
+        // The next instance may get the same id, and be shown to other accounts.
+        self.ends.lock().unwrap().list.retain(|e| e.instance != id);
     }
 
     fn spawn(&self, id: i64, client: Arc<Client>) -> JoinHandle<()> {
@@ -202,7 +215,7 @@ impl Hub {
                 tick
             };
             let mut tick = every(*poll.borrow_and_update());
-            let mut known = None;
+            let mut seen = None;
             loop {
                 tokio::select! {
                     _ = tick.tick() => {}
@@ -216,9 +229,9 @@ impl Hub {
                 }
                 // Ends are read only while a page wants them; afterwards, a new starting point.
                 if !hub.watched() {
-                    known = None;
+                    seen = None;
                 } else if let Ok(items) = client.recent(RECENT).await {
-                    let new = newly_ended(&mut known, &items);
+                    let new = newly_ended(&mut seen, &items);
                     hub.announce(id, new);
                 }
             }
@@ -448,6 +461,33 @@ mod tests {
         // The same list again: no duplicate. An item without a usable id is never announced.
         assert!(newly_ended(&mut known, &next).is_empty());
         assert!(newly_ended(&mut known, &[ended("", "Completed")]).is_empty());
+    }
+
+    #[test]
+    fn an_old_end_that_takes_the_place_of_a_deleted_one_is_not_announced() {
+        let at = |n: i64| HistoryItem { completed_at: n, ..ended(&n.to_string(), "Completed") };
+        let list = |newest: i64, without: &[i64]| -> Vec<HistoryItem> {
+            (1..=newest).rev().filter(|n| !without.contains(n)).take(RECENT as usize).map(at).collect()
+        };
+        let mut seen = None;
+        newly_ended(&mut seen, &list(30, &[]));
+        assert!(newly_ended(&mut seen, &list(30, &[28, 29])).is_empty());
+        // At the same time as a real end: only that one.
+        assert_eq!(newly_ended(&mut seen, &list(31, &[27, 28, 29])), [("Demo.31".to_string(), true)]);
+        // A list that is not full hides nothing: whatever its date, what comes is new.
+        let mut seen = None;
+        newly_ended(&mut seen, &[at(5)]);
+        assert_eq!(newly_ended(&mut seen, &[at(5), at(4)]).len(), 1);
+    }
+
+    #[test]
+    fn a_removed_instance_takes_its_ends_with_it() {
+        let hub = Hub::new(Duration::from_secs(5));
+        hub.announce(1, vec![("Demo.Gone".into(), true)]);
+        hub.announce(2, vec![("Demo.Kept".into(), true)]);
+        hub.remove(1);
+        let (last, list) = hub.ends_after(Some(0));
+        assert_eq!((last, list.len(), list[0].name.as_str()), (2, 1, "Demo.Kept"));
     }
 
     #[test]
