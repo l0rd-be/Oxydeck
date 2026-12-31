@@ -1,0 +1,11 @@
+{% import "macros.html" as m %}
+{# Nothing is lost, but a large torrent keeps the disk busy for a long time: asked first. #}
+<dialog class="modal" id="recheck-dialog" aria-labelledby="recheck-title" aria-describedby="recheck-target recheck-what">
+  <form class="form">
+    <h2 id="recheck-title">{{ t!("Check a torrent again") }}</h2>
+    <p class="target" id="recheck-target"><b data-name></b><span class="sub" data-instance></span></p>
+    <p class="muted" id="recheck-what">{{ t!("qBittorrent reads all of its data again from the disk. For a large torrent, this takes a long time, and nothing is received or sent meanwhile") }}</p>
+    <input type="hidden" name="item">
+    {% call m::dialog_end(t!("Check again"), false) %}{% endcall %}
+  </form>
+</dialog>

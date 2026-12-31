@@ -114,17 +114,44 @@ pub async fn clear_queue(
 }
 
 #[derive(Deserialize)]
-pub struct RetryForm {
+pub struct ItemForm {
     #[serde(default)]
     item: String,
 }
 
-pub async fn retry(State(st): State<AppState>, Controllable(inst): Controllable, Form(f): Form<RetryForm>) -> Response {
+pub async fn retry(State(st): State<AppState>, Controllable(inst): Controllable, Form(f): Form<ItemForm>) -> Response {
     let run = async {
         let client = st.hub.client(&inst)?;
         client.retry(&f.item).await?;
         settle(&st, &inst, &client, |_| true).await;
         Ok(t!("Download restarted"))
+    };
+    answer(run.await)
+}
+
+/// The state of a torrent follows a moment later: waited for, so that the list shows the check.
+pub async fn recheck(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<ItemForm>,
+) -> Response {
+    let run = async {
+        let client = st.hub.client(&inst)?;
+        client.recheck(&f.item).await?;
+        settle(&st, &inst, &client, |s| s.item(&f.item).is_none_or(|q| q.status.starts_with("checking"))).await;
+        Ok(t!("Check started"))
+    };
+    answer(run.await)
+}
+
+pub async fn contact_trackers(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<ItemForm>,
+) -> Response {
+    let run = async {
+        st.hub.client(&inst)?.reannounce(&f.item).await?;
+        Ok(t!("Request sent to the trackers"))
     };
     answer(run.await)
 }
