@@ -295,6 +295,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This account's password is not kept by Oxydeck", "Le mot de passe de ce compte n'est pas conservé par Oxydeck"),
     ("can't delete the account in use", "impossible de supprimer le compte connecté"),
     ("the password must have at least {0} characters", "le mot de passe doit avoir au moins {0} caractères"),
+    ("the password must have at most {0} characters", "le mot de passe doit avoir au plus {0} caractères"),
     ("the username must be 1 to 64 characters long", "l'identifiant doit faire entre 1 et 64 caractères"),
     ("the username can't contain spaces or “|”", "l'identifiant ne doit contenir ni espace ni « | »"),
     ("the account “{0}” already exists", "le compte « {0} » existe déjà"),

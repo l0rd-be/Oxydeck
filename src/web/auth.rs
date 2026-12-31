@@ -39,6 +39,12 @@ const REMEMBER_MS: i64 = 30 * 24 * 3600 * 1000;
 
 /// Shortest password accepted for a new one.
 pub const PASSWORD_MIN: usize = 10;
+/// Longest one: the sign-in page is open to everyone, and each password waits in memory for its turn to be checked.
+pub const PASSWORD_MAX: usize = 1024;
+
+fn too_long(password: &str) -> bool {
+    password.chars().count() > PASSWORD_MAX
+}
 
 /// Argon2 takes 19 MB and a core for each password: a flood of sign-ins gets no more than this at a time.
 static HASHING: Semaphore = Semaphore::const_new(3);
@@ -59,9 +65,14 @@ pub async fn hash_new(password: String) -> Result<String> {
     hashing(move || hash_password(&password)).await?
 }
 
-/// Checks a password against a hash; a wrong one costs a wait.
+/// Checks a password against a hash; a wrong one costs a wait. One too long to be saved is wrong without being checked.
 pub async fn check(password: String, hash: String) -> Result<bool> {
-    let ok = hashing(move || verify_password(&password, &hash)).await?;
+    let ok = if too_long(&password) {
+        drop(password);
+        false
+    } else {
+        hashing(move || verify_password(&password, &hash)).await?
+    };
     if !ok {
         tokio::time::sleep(REFUSED_WAIT).await;
     }
@@ -69,6 +80,9 @@ pub async fn check(password: String, hash: String) -> Result<bool> {
 }
 
 pub fn hash_password(password: &str) -> Result<String> {
+    if too_long(password) {
+        bail!(msg!("the password must have at most {0} characters", PASSWORD_MAX));
+    }
     Ok(Argon2::default().hash_password(password.as_bytes()).map_err(|e| anyhow!("{e}"))?.to_string())
 }
 
