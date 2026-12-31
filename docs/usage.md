@@ -77,6 +77,7 @@ SABnzbd resumes on its own a paused download whose priority changes.
 - The magnifier finds a torrent by a part of its name. "Filters" chooses a category, a tag, a tracker or a status, among
   those that the torrents have, and stays open to choose another. The filters add up, the counts and the pages follow, and the
   address of the page keeps them. Those in force are under the title: touch one to remove it
+- A tag is cut at 15 characters. Its whole name shows on hover, and in the list behind "+2"
 - A complete torrent can be paused, resumed and deleted, but has no priority
 - "Queued", here and on the dashboard, only counts what is still to download
 - On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it

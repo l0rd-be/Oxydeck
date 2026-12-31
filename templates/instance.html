@@ -159,14 +159,14 @@
       {% for c in queue.columns %}
       <p id="by-{{ c.key }}">{{ c.label }}</p>
       <div role="group" aria-labelledby="by-{{ c.key }}">
-        {% for o in c.choices %}<a class="option" id="by-{{ c.key }}-{{ loop.index }}"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.toggled()))|safe }}>{{ o.label }}</a>
+        {% for o in c.choices %}<a class="option" id="by-{{ c.key }}-{{ loop.index }}"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.toggled()))|safe }}>{{ c.short(o.label) }}</a>
         {% endfor %}
       </div>
       {% endfor %}
     </div>
     {% if queue.chosen() > 0 %}
     <div class="chosen">
-      {% for c in queue.columns %}{% if let Some(name) = c.chosen %}<a class="option" id="drop-{{ c.key }}" aria-current="true" title="{{ t!("{0}: {1}", c.label, name) }}" aria-label="{{ t!("Remove {0}", name) }}" {{ s.card.shown(queue.choose(c.key, ""))|safe }}><span>{{ name }}</span>{{ crate::web::icon("x") }}</a>{% endif %}{% endfor %}
+      {% for c in queue.columns %}{% if let Some(name) = c.chosen %}<a class="option" id="drop-{{ c.key }}" aria-current="true" title="{{ t!("{0}: {1}", c.label, name) }}" aria-label="{{ t!("Remove {0}", name) }}" {{ s.card.shown(queue.choose(c.key, ""))|safe }}><span>{{ c.short(name) }}</span>{{ crate::web::icon("x") }}</a>{% endif %}{% endfor %}
       <a class="unfilter" id="unfilter" {{ s.card.shown(queue.unfiltered())|safe }}>{{ t!("Clear filters") }}</a>
     </div>
     {% endif %}

@@ -331,6 +331,16 @@ pub struct Labels {
     pub tags: Vec<String>,
 }
 
+/// A tag as written in the page: 15 characters at most. Its whole name is in its tooltip.
+pub fn short_tag(tag: &str) -> String {
+    const MAX: usize = 15;
+    if tag.chars().count() <= MAX {
+        return tag.to_string();
+    }
+    let start: String = tag.chars().take(MAX - 1).collect();
+    format!("{}…", start.trim_end())
+}
+
 impl Labels {
     const SHOWN: usize = 2;
 
@@ -439,6 +449,13 @@ pub struct ColumnFilter {
     pub choices: Vec<Choice>,
     /// The choice in force.
     pub chosen: Option<String>,
+}
+
+impl ColumnFilter {
+    /// A choice as written in the page.
+    pub fn short(&self, label: &str) -> String {
+        if self.key == "tag" && label != t!("No tag") { short_tag(label) } else { label.to_string() }
+    }
 }
 
 pub struct Choice {
@@ -1600,6 +1617,15 @@ mod tests {
         // No filter for SABnzbd, nor over an empty list.
         assert!(QueueList::new(&sab, &s, &QueueQuery::default()).filters.is_empty());
         assert!(QueueList::new(&qbit, &Status::default(), &QueueQuery::default()).filters.is_empty());
+    }
+
+    #[test]
+    fn a_long_tag_is_cut() {
+        assert_eq!(short_tag("fifteen-letters"), "fifteen-letters");
+        assert_eq!(short_tag("sixteen-letters!"), "sixteen-letter…");
+        // Characters, not bytes; and no space left before the dots.
+        assert_eq!(short_tag("ééééééééééééééé"), "ééééééééééééééé");
+        assert_eq!(short_tag("fourteen char and more"), "fourteen char…");
     }
 
     #[test]

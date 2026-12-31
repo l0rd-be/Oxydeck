@@ -301,6 +301,9 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 @supports (position-area: bottom) {
   .rank-menu { inset: auto; margin: 0.25rem 0; position-area: bottom span-right; position-try-fallbacks: flip-block; }
   .row-menu, .filters-menu { position-area: bottom span-left; }
+  /* Named: opened again by a script, a menu does not know its button. */
+  #filter-by { anchor-name: --filters; }
+  .filters-menu { position-anchor: --filters; }
   /* As wide as a phone: centered under its button, and pushed back inside the screen. */
   @media (max-width: 600px) { :is(.gauge, .filters-menu) { margin-inline: 0.75rem; position-area: bottom; } }
   .side-icons .lang-menu { position-area: top span-right; position-try-fallbacks: flip-block, flip-inline; }
@@ -959,6 +962,8 @@ a.why { border-radius: 999px; cursor: pointer; }
 /* Category with a solid background, tags outlined: their name comes from elsewhere, it picks neither a color nor a class. */
 .labels > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
 .labels .tag { max-width: calc(8 * var(--size)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Cut at 15 characters already. */
+.labels .tag.own { max-width: 100%; }
 .tag.own { padding-block: calc(0.05rem - 1px); background: none; border: 1px solid var(--border-strong); }
 button.tag { font: inherit; font-size: calc(0.75 * var(--size)); cursor: pointer; }
 button.tag:hover { color: var(--text); border-color: var(--text); }

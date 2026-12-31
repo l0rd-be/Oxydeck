@@ -165,7 +165,7 @@
     if (left && lists()) lists().scrollLeft = left;
     if (!menu || !now) return;
     now.style.transition = "none";
-    now.showPopover();
+    now.showPopover({ source: document.getElementById("filter-by") });
     now.scrollTop = menu.top;
     if (menu.focus) document.getElementById(menu.focus)?.focus({ preventScroll: true });
   });
