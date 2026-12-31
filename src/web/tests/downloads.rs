@@ -125,6 +125,12 @@ async fn a_connection_test_names_the_software_and_its_version() {
             && !page.contains("mauvaise"),
         "{page}"
     );
+
+    // Spaces that came with a copy are dropped, as when saving.
+    use crate::clients::mock_tests::mock::{QBIT_PASSWORD, QBIT_USER};
+    let url = st.store.get(2).unwrap().unwrap().base_url.replace(':', "%3A").replace('/', "%2F");
+    let page = test(format!("kind=qbittorrent&base_url={url}&username=+{QBIT_USER}+&secret=+{QBIT_PASSWORD}+")).await;
+    assert!(page.contains("Connexion réussie"), "{page}");
 }
 
 #[tokio::test]
