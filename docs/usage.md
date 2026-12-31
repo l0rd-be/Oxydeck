@@ -74,6 +74,10 @@ SABnzbd resumes on its own a paused download whose priority changes.
 Files stay on disk by default; "Delete the files already downloaded too" erases them for good, and is unticked each
 time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says what stayed queued, if anything did.
 
+Tick several rows, or "Select all", then "Delete selection" to delete them together. "Select all" takes the rows shown,
+50 at most, and what leaves the list, by a filter or another page, is no longer ticked. The history of SABnzbd has no
+such boxes.
+
 ## History
 
 On the page of a SABnzbd instance, under its queue. qBittorrent has none: its complete torrents are in its list.

@@ -119,6 +119,13 @@
     {# On a narrow page only, where the whole list is folded under its title. #}
     {% if s.card.is_qbit %}<button type="button" class="unfold" id="fold-queue" aria-expanded="false" aria-label="{{ t!("Torrents") }}">{{ crate::web::icon("chevron-down") }}</button>{% endif %}
     {% if s.can_control && !s.card.is_qbit && !queue.rows.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
+    {% if s.can_control && !queue.rows.is_empty() %}
+    {# What is ticked is kept by dialogs.js, which ticks it again after each refresh. #}
+    <div class="bulk">
+      <label class="check"><input type="checkbox" id="pick-all">{{ t!("Select all") }}</label>
+      <button type="button" class="btn ghost small" id="delete-picked" data-picked="/instances/{{ s.card.id }}/queue/clear" hidden>{{ crate::web::icon("trash") }}{{ t!("Delete selection") }} <span class="muted" data-count></span></button>
+    </div>
+    {% endif %}
     {% if !queue.filters.is_empty() %}
     <nav class="queue-filters" aria-label="{{ t!("Torrents") }}">
       {% for f in queue.filters %}<a class="btn ghost small" id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(f.show, 1)|safe }}>{{ f.label }} <span class="muted">{{ f.count }}</span></a>{% endfor %}
@@ -142,6 +149,7 @@
         {% if s.can_control %}
         <td class="acts" hx-vals='{"item":"{{ q.id }}"}'>
           {% if !q.id.is_empty() %}
+          <label class="icon-btn pick"><input type="checkbox" id="pick-{{ q.id }}" data-pick="{{ q.id }}" data-name="{{ q.name }}" aria-label="{{ t!("Select {0}", q.name) }}"></label>
           {% if q.paused %}
           <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"resume"}' title="{{ t!("Resume") }}" aria-label="{{ t!("Resume {0}", q.name) }}">{{ crate::web::icon("play") }}</button>
           {% else %}
@@ -207,5 +215,5 @@
 {% include "add_dialog.html" %}
 {# Filled in by dialogs.js when the instance is edited. #}
 {% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% endif %}
-{% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% if !s.card.is_qbit %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
+{% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if !s.card.is_qbit %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
 {% endblock %}
