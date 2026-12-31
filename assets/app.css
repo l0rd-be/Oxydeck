@@ -868,6 +868,11 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
   .stack tr:has(td[data-label]) { row-gap: 0.375rem; }
   .stack .account-name { font-weight: 600; }
   .stack .account-name :is(.sub, .tag) { font-weight: 400; }
+  /* State of an instance: its icon at the left of the row, as on the dashboard. Only what is not normal is spelled out. */
+  .stack tr:has(.state-cell) { padding-left: calc(var(--edge) + 2rem); }
+  .stack .state-cell, .stack .state-cell .who { display: contents; }
+  .stack .state-cell .i { position: absolute; top: calc(50% - 0.6875rem); left: var(--edge); }
+  .stack .state-cell [data-state="online"] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .stack .instance-name .name { display: block; width: auto; max-width: none; white-space: normal; overflow-wrap: anywhere; }
 }
 
