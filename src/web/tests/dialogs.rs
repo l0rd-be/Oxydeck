@@ -53,7 +53,7 @@ async fn an_instance_is_added_edited_and_deleted_in_a_dialog() {
     let (_, page) = go(get_req(&format!("/instances/{id}"))).await;
     for part in [
         format!(
-            r#"id="edit-instance" href="/instances/{id}/edit" data-dialog="instance-dialog" data-src="/instances/{id}/edit""#
+            r#"id="edit-instance" title="Modifier" href="/instances/{id}/edit" data-dialog="instance-dialog" data-src="/instances/{id}/edit""#
         ),
         r#"<dialog class="modal" id="instance-dialog""#.to_string(),
     ] {
