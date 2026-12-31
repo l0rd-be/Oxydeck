@@ -525,7 +525,10 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
   #queue .labels > div { justify-content: flex-start; }
 }
 @container (max-width: 40rem) {
-  .total-head { flex-direction: column-reverse; }
+  /* The speeds on the right of the time range, one under the other. */
+  .total-head { flex-direction: row-reverse; align-items: center; }
+  .totals { flex-direction: column; gap: 0.375rem; }
+  .total .big { font-size: min(5.4cqi, 1.5rem); }
 }
 
 .state-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); }
@@ -743,6 +746,20 @@ a.why { border-radius: 999px; cursor: pointer; }
 .disk-sign:is(:hover, :focus-visible)::after { translate: 0 -50%; }
 /* Under the curve: the room for the scale, reserved by charts.js, stays free on the left. */
 .axis-foot { display: flex; justify-content: space-between; margin: 0.125rem 0 0 var(--axis, 0); color: var(--faint); font-size: calc(0.75 * var(--size)); }
+/* On a phone, laid out as on the dashboard: the speeds on the right of the time range, without their names. */
+@container (max-width: 40rem) {
+  .charts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .charts > * { grid-column: 1 / -1; min-width: 0; }
+  .charts > .charts-head { display: contents; }
+  .charts-head h2 { grid-column: 1 / -1; margin-bottom: 0.75rem; }
+  .charts > .legend { grid-column: 2; justify-self: end; }
+  .charts .plot { margin-top: 1.375rem; }
+  .legend { flex-direction: column; gap: 0.375rem; }
+  .legend dl div { align-items: center; }
+  .legend dt { font-size: 0; }
+  .legend dt .i { width: 1.375rem; height: 1.375rem; }
+  .legend dd { font-size: min(5.4cqi, 1.5rem); font-weight: 620; line-height: 1.1; letter-spacing: -0.03em; }
+}
 .u-legend { display: none; }
 
 .tip {
