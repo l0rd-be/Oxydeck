@@ -882,7 +882,9 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
   .stack .account-name { font-weight: 600; }
   .stack .account-name :is(.sub, .tag) { font-weight: 400; }
   /* State of an instance: its icon at the left of the row, as on the dashboard. Only what is not normal is spelled out. */
-  .stack tr:has(.state-cell) { padding-left: calc(var(--edge) + 2rem); }
+  .stack tr:has(.state-cell) { row-gap: 0.125rem; min-height: 4rem; padding-left: calc(var(--edge) + 2rem); align-content: center; }
+  .stack tr:has(.state-cell) > :is(.instance-name, .url) { flex: 0 0 100%; min-height: 0; padding-right: 7rem; overflow-wrap: anywhere; }
+  .stack tr:has(.state-cell) > .menu-cell { top: calc(50% - 1.375rem); }
   .stack .state-cell, .stack .state-cell .who { display: contents; }
   .stack .state-cell .i { position: absolute; top: calc(50% - 0.6875rem); left: var(--edge); }
   .stack .state-cell [data-state="online"] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
