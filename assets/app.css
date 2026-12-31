@@ -1076,15 +1076,15 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 /* Four atoms tremble in the orbit. One leaves through the gap and its trail follows, while the other three grow into the
    nucleus; the arrow opens when it lands, then the trail burns down to the logo. The parts at rest are the logo. */
 .login-logo :is(.atom, .electron) { transform-box: fill-box; transform-origin: center; }
-.login-logo .atom { --x: 34px; --y: -2px; animation: atom-grow 0.75s 0.55s cubic-bezier(0.3, 1.35, 0.5, 1) both, atom-shake 0.16s 0.15s 3; }
+.login-logo .atom { --x: 34px; --y: -2px; animation: atom-grow 0.56s 0.41s cubic-bezier(0.3, 1.35, 0.5, 1) both, atom-shake 0.12s 0.11s 3; }
 .login-logo .left { --x: 14px; --y: 18px; }
 .login-logo .right { --x: -14px; --y: 18px; }
-.login-logo .electron { animation: electron-out 0.6s 0.6s cubic-bezier(0.5, 0, 0.6, 1) both, atom-shake 0.16s 0.19s 3, land 0.3s 1.2s ease-out; }
+.login-logo .electron { animation: electron-out 0.45s 0.45s cubic-bezier(0.5, 0, 0.6, 1) both, atom-shake 0.12s 0.14s 3, land 0.225s 0.9s ease-out; }
 /* 184 is the whole trail, 93.3 the part that burns. It leaves with the electron, one radius behind it. */
-.login-logo .trail { stroke-dasharray: 184 600; stroke-dashoffset: -93.3; animation: trail-out 0.6s 0.6s cubic-bezier(0.5, 0, 0.6, 1) both, trail-burn 0.55s 1.5s ease-in-out forwards; }
-.login-logo .head { stroke-dasharray: 32; animation: head-out 0.3s 1.18s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.login-logo .trail { stroke-dasharray: 184 600; stroke-dashoffset: -93.3; animation: trail-out 0.45s 0.45s cubic-bezier(0.5, 0, 0.6, 1) both, trail-burn 0.41s 1.12s ease-in-out forwards; }
+.login-logo .head { stroke-dasharray: 32; animation: head-out 0.225s 0.88s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
 .login-logo .embers { fill: currentColor; }
-.login-logo .embers circle { --x: 14px; opacity: 0; animation: ember 0.8s calc(1.55s + var(--n) * 0.06s) ease-in; }
+.login-logo .embers circle { --x: 14px; opacity: 0; animation: ember 0.6s calc(1.16s + var(--n) * 0.045s) ease-in; }
 .login-logo .embers :nth-child(even) { --x: -18px; }
 .login-logo .embers :nth-child(3n) { --x: 30px; }
 .login-logo .embers :nth-child(1) { --n: 0; } .login-logo .embers :nth-child(2) { --n: 1; }
