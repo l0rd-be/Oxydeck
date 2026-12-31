@@ -438,4 +438,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Failed on {0}", "Misslyckades på {0}"),
     ("This browser can't show notifications here", "Den här webbläsaren kan inte visa aviseringar här"),
     ("Notifications are blocked for this site", "Aviseringar är blockerade för den här webbplatsen"),
+    // States of a download
+    ("Waiting for data", "Väntar på data"),
+    ("Fetching metadata", "Hämtar metadata"),
+    ("Checking", "Kontrolleras"),
+    ("Moving", "Flyttas"),
+    ("[[torrents]] Error", "Fel"),
+    ("Missing files", "Filer saknas"),
+    ("Fetching the NZB", "Hämtar NZB"),
+    ("Fetching repair files", "Hämtar reparationsfiler"),
+    ("Waiting for propagation", "Väntar på spridning"),
+    ("Repairing", "Repareras"),
+    ("Extracting", "Packas upp"),
+    ("Running a script", "Kör ett skript"),
 ];

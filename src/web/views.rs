@@ -347,6 +347,30 @@ impl Labels {
     }
 }
 
+/// State of a download or a torrent, in words. One that Oxydeck does not know keeps the raw word of the software.
+fn state_label(raw: &str) -> String {
+    match raw {
+        "downloading" | "forcedDL" | "Downloading" => t!("Downloading"),
+        "stalledDL" => t!("Waiting for data"),
+        "metaDL" | "forcedMetaDL" => t!("Fetching metadata"),
+        "queuedDL" | "queuedUP" | "Queued" => t!("Queued"),
+        // Without anyone to send to, it still seeds.
+        "uploading" | "forcedUP" | "stalledUP" => t!("Seeding"),
+        "pausedDL" | "pausedUP" | "stoppedDL" | "stoppedUP" | "Paused" => t!("[[torrents]] Paused"),
+        "checkingDL" | "checkingUP" | "checkingResumeData" | "Checking" | "QuickCheck" | "Verifying" => t!("Checking"),
+        "moving" | "Moving" => t!("Moving"),
+        "error" => t!("[[torrents]] Error"),
+        "missingFiles" => t!("Missing files"),
+        "Grabbing" => t!("Fetching the NZB"),
+        "Fetching" => t!("Fetching repair files"),
+        "Propagating" => t!("Waiting for propagation"),
+        "Repairing" => t!("Repairing"),
+        "Extracting" => t!("Extracting"),
+        "Running" => t!("Running a script"),
+        _ => raw.to_string(),
+    }
+}
+
 pub struct QueueRow {
     /// Empty: no action possible.
     pub id: String,
@@ -360,6 +384,8 @@ pub struct QueueRow {
     pub done: Value,
     pub eta: Value,
     pub status: String,
+    /// Its data is being checked: `percent` is then what was checked, not what was received.
+    pub checking: bool,
     /// Name of its priority, to follow the status.
     pub level: Option<String>,
     /// Host of its tracker, empty if unknown.
@@ -383,7 +409,8 @@ impl QueueRow {
             size: Value::new(q.size_bytes, fmt_bytes),
             done: Value::with_zero(Some(q.size_bytes.saturating_sub(q.left_bytes)), fmt_bytes),
             eta: Value::new(q.eta_secs, fmt_duration),
-            status: q.status.clone(),
+            status: state_label(&q.status),
+            checking: q.status.starts_with("checking"),
             level,
             source: q.source.clone().unwrap_or_default(),
             ratio: Value(q.ratio.map(|r| if r < 0.0 { "∞".into() } else { decimal(r) })),
@@ -469,7 +496,7 @@ impl HistoryRow {
         let (status_class, status) = match h.outcome() {
             Some(true) => ("ok", t!("finished")),
             Some(false) => ("bad", t!("failed")),
-            None => ("neutral", h.status.to_lowercase()),
+            None => ("neutral", state_label(&h.status).to_lowercase()),
         };
         HistoryRow {
             name: h.name.clone(),
@@ -1404,6 +1431,23 @@ mod tests {
             assert!(row.ratio.to_string() == want && row.rank.is_none());
         }
         assert!(QueueRow::new(&torrent("a", Priority::Place(1)), 1).ratio.is_none());
+    }
+
+    #[test]
+    fn states_are_said_in_words() {
+        let _fr = i18n::french();
+        for (raw, want, checking) in [
+            ("checkingDL", "Vérification", true),
+            ("checkingUP", "Vérification", true),
+            ("checkingResumeData", "Vérification", true),
+            ("stalledDL", "En attente de données", false),
+            ("stoppedUP", "En pause", false),
+            ("Grabbing", "Récupération du NZB", false),
+            ("somethingNew", "somethingNew", false),
+        ] {
+            let row = QueueRow::new(&QueueItem { status: raw.into(), ..torrent("a", Priority::Done) }, 0);
+            assert_eq!((row.status.as_str(), row.checking), (want, checking), "{raw}");
+        }
     }
 
     #[test]

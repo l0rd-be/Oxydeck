@@ -188,7 +188,7 @@
         {% endif %}
         <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}{% if let Some(level) = q.level %}<span class="ranked">, {{ t!("priority {0}", level) }}</span>{% endif %}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}</td>
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
-        <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
+        <td class="num"><span class="bar{% if q.checking %} checking{% endif %}" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
         {% if s.card.is_qbit %}<td class="num ratio"><span class="ratio-label">{{ t!("Ratio") }}</span> {{ q.ratio }}{% if !q.up.is_none() %}<span class="sub up-speed" title="{{ t!("Upload") }}">{{ crate::web::icon("up") }}<span class="visually-hidden">{{ t!("Upload") }}</span> {{ q.up }}</span>{% endif %}</td>{% endif %}
         <td class="num">{{ q.eta }}</td>

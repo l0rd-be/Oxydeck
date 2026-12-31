@@ -438,4 +438,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Failed on {0}", "Mislyktes på {0}"),
     ("This browser can't show notifications here", "Denne nettleseren kan ikke vise varsler her"),
     ("Notifications are blocked for this site", "Varsler er blokkert for dette nettstedet"),
+    // States of a download
+    ("Waiting for data", "Venter på data"),
+    ("Fetching metadata", "Henter metadata"),
+    ("Checking", "Kontrolleres"),
+    ("Moving", "Flyttes"),
+    ("[[torrents]] Error", "Feil"),
+    ("Missing files", "Filer mangler"),
+    ("Fetching the NZB", "Henter NZB"),
+    ("Fetching repair files", "Henter reparasjonsfiler"),
+    ("Waiting for propagation", "Venter på spredning"),
+    ("Repairing", "Repareres"),
+    ("Extracting", "Pakkes ut"),
+    ("Running a script", "Kjører et skript"),
 ];

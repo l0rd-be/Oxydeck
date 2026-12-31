@@ -427,4 +427,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Failed on {0}", "Niepowodzenie w {0}"),
     ("This browser can't show notifications here", "Ta przeglądarka nie może tu wyświetlać powiadomień"),
     ("Notifications are blocked for this site", "Powiadomienia są zablokowane dla tej witryny"),
+    // States of a download
+    ("Waiting for data", "Czeka na dane"),
+    ("Fetching metadata", "Pobieranie metadanych"),
+    ("Checking", "Sprawdzanie"),
+    ("Moving", "Przenoszenie"),
+    ("[[torrents]] Error", "Błąd"),
+    ("Missing files", "Brakujące pliki"),
+    ("Fetching the NZB", "Pobieranie NZB"),
+    ("Fetching repair files", "Pobieranie plików naprawczych"),
+    ("Waiting for propagation", "Czeka na propagację"),
+    ("Repairing", "Naprawianie"),
+    ("Extracting", "Rozpakowywanie"),
+    ("Running a script", "Uruchomiony skrypt"),
 ];

@@ -438,4 +438,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Failed on {0}", "Epäonnistui: {0}"),
     ("This browser can't show notifications here", "Tämä selain ei voi näyttää ilmoituksia tässä"),
     ("Notifications are blocked for this site", "Ilmoitukset on estetty tältä sivustolta"),
+    // States of a download
+    ("Waiting for data", "Odottaa dataa"),
+    ("Fetching metadata", "Haetaan metatietoja"),
+    ("Checking", "Tarkistetaan"),
+    ("Moving", "Siirretään"),
+    ("[[torrents]] Error", "Virhe"),
+    ("Missing files", "Tiedostoja puuttuu"),
+    ("Fetching the NZB", "Haetaan NZB-tiedostoa"),
+    ("Fetching repair files", "Haetaan korjaustiedostoja"),
+    ("Waiting for propagation", "Odottaa leviämistä"),
+    ("Repairing", "Korjataan"),
+    ("Extracting", "Puretaan"),
+    ("Running a script", "Suoritetaan skriptiä"),
 ];

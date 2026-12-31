@@ -438,4 +438,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Failed on {0}", "Mislukt op {0}"),
     ("This browser can't show notifications here", "Deze browser kan hier geen meldingen tonen"),
     ("Notifications are blocked for this site", "Meldingen zijn geblokkeerd voor deze site"),
+    // States of a download
+    ("Waiting for data", "Wacht op gegevens"),
+    ("Fetching metadata", "Metadata ophalen"),
+    ("Checking", "Wordt gecontroleerd"),
+    ("Moving", "Wordt verplaatst"),
+    ("[[torrents]] Error", "Fout"),
+    ("Missing files", "Bestanden ontbreken"),
+    ("Fetching the NZB", "NZB ophalen"),
+    ("Fetching repair files", "Herstelbestanden ophalen"),
+    ("Waiting for propagation", "Wacht op verspreiding"),
+    ("Repairing", "Wordt hersteld"),
+    ("Extracting", "Wordt uitgepakt"),
+    ("Running a script", "Script wordt uitgevoerd"),
 ];
