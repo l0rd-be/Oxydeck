@@ -427,4 +427,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Failed on {0}", "Selhalo na {0}"),
     ("This browser can't show notifications here", "Tento prohlížeč zde nemůže zobrazovat oznámení"),
     ("Notifications are blocked for this site", "Oznámení jsou pro tento web blokována"),
+    // States of a download
+    ("Waiting for data", "Čeká na data"),
+    ("Fetching metadata", "Načítání metadat"),
+    ("Checking", "Kontrola"),
+    ("Moving", "Přesouvání"),
+    ("[[torrents]] Error", "Chyba"),
+    ("Missing files", "Chybějící soubory"),
+    ("Fetching the NZB", "Načítání NZB"),
+    ("Fetching repair files", "Načítání opravných souborů"),
+    ("Waiting for propagation", "Čeká na rozšíření"),
+    ("Repairing", "Oprava"),
+    ("Extracting", "Rozbalování"),
+    ("Running a script", "Běží skript"),
 ];
