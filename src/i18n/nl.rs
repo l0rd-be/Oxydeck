@@ -170,6 +170,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Queued", "Wachtrij"),
     ("DL limit", "DL-limiet"),
     ("UP limit", "UP-limiet"),
+    ("Speed limits", "Snelheidslimieten"),
     ("Resume", "Hervatten"),
     ("Pause", "Pauze"),
     ("Pause 30 min", "Pauze 30 min"),
