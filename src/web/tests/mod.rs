@@ -1287,6 +1287,8 @@ async fn local_accounts_choose_their_display_name() {
 async fn sso_preferences_follow_the_provider_identifier() {
     use axum_extra::extract::cookie::PrivateCookieJar;
     let (app, st) = app(false);
+    let oidc = serde_json::json!({"enabled": true, "issuer": "https://sso", "client_id": "c", "client_secret": "s", "allowed_group": "g", "admin_group": "", "name": "", "scopes": "", "groups_claim": ""});
+    st.store.set_setting("oidc", &oidc.to_string()).unwrap();
     let session = |id: &str, login: &str, name: &str| {
         let who = oidc::Identity { id: id.into(), login: login.into(), name: name.into(), admin_group: None };
         cookie_of(&auth::with_sso_session(PrivateCookieJar::new(st.key.clone()), &st, &who).unwrap().into_response())
