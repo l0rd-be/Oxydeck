@@ -1582,11 +1582,12 @@ async fn queue_items_are_paused_and_prioritised_from_the_page() {
         page.contains(r#"aria-label="Reprendre Distro""#)
             && page.contains(r#"aria-label="Priorité de Distro : Haute""#)
     );
-    let main = page.split("<main").nth(1).unwrap();
-    assert_eq!(
-        main.matches(r#"aria-current="true""#).count(),
-        main.matches(r#"aria-current="true" hx-vals='{"action":"high"}'"#).count()
-    );
+    // Four stops, on the third: only the others can be asked for.
+    assert!(page.contains(r#"<input type="range" min="1" max="4" value="3""#));
+    let asks = |action: &str| page.contains(&format!(r#"hx-vals='{{"action":"{action}"}}'"#));
+    assert!(asks("low") && asks("normal") && asks("force") && !asks("high"));
+    assert!(page.contains(r#"<button type="button" hidden data-stop="high">Haute</button>"#));
+    assert!(page.contains(r#"<span class="ranked">, priorité haute</span>"#));
     assert_eq!(page.matches("data-flash").count(), 0, "nothing failed");
 
     for (data, message) in [

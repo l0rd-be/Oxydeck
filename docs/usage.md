@@ -51,8 +51,14 @@ not ban its address. It asks again once the instance is saved again, even unchan
 
 | | SABnzbd | qBittorrent |
 |---|---|---|
-| Priority | force, high, normal, low | top, up, down, bottom |
+| Priority | low, normal, high, force | minimal, normal, maximal |
 | Requirement | none | queueing enabled in qBittorrent, torrent not complete |
+
+The priority button shows the level by its icon and its color. It opens a gauge: drag it, or touch the turtle or the hare
+to go to either end. The choice is sent when the gauge closes.
+
+qBittorrent has no levels, only an order: maximal puts the torrent first, minimal last, and normal takes it one place away
+from the end it was at. With two torrents, there is nothing in between.
 
 SABnzbd resumes on its own a paused download whose priority changes.
 
