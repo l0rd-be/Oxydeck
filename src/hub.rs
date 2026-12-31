@@ -138,6 +138,11 @@ fn push(samples: &mut VecDeque<Sample>, new: Sample) {
     samples.push_back(new);
 }
 
+/// An outage goes to the log once, or when its cause changes: at every reading, one instance would fill it.
+fn is_news(last: Option<&anyhow::Error>, err: &anyhow::Error) -> bool {
+    last.is_none_or(|last| format!("{last:#}") != format!("{err:#}"))
+}
+
 impl Hub {
     pub fn new(poll: Duration) -> Self {
         Hub {
@@ -274,12 +279,17 @@ impl Hub {
         let at = now_ms();
         match result {
             Ok(status) => {
+                if e.snapshot.last_error.is_some() {
+                    tracing::info!(instance = id, "reading works again");
+                }
                 let every = u32::try_from(self.poll().as_millis()).unwrap_or(u32::MAX);
                 push(&mut e.samples, Sample { ts: at, speed_bps: status.speed_bps, up_bps: status.up_bps, every });
                 e.snapshot = Snapshot { at, online: true, last_error: None, status: Some(Arc::new(status)) };
             }
             Err(err) => {
-                tracing::warn!(instance = id, "reading failed: {err:#}");
+                if is_news(e.snapshot.last_error.as_deref(), &err) {
+                    tracing::warn!(instance = id, "reading failed: {err:#}");
+                }
                 e.snapshot.at = at;
                 e.snapshot.online = false;
                 e.snapshot.last_error = Some(Arc::new(err));
@@ -384,6 +394,23 @@ mod tests {
         hub.record(1, Ok(status(1)));
         let first = hub.samples_since(1, None).unwrap()[0].ts;
         assert!(hub.samples_since(1, Some(first)).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_outage_is_logged_once_per_cause() {
+        let hub = Hub::new(Duration::from_secs(3600));
+        hub.upsert(inst(1, false));
+        // Would this reading be written to the log?
+        let logged = |why: &'static str| {
+            let err = anyhow::anyhow!(why);
+            let news = is_news(hub.snapshot(1).unwrap().last_error.as_deref(), &err);
+            hub.record(1, Err(err));
+            news
+        };
+        let outage = ["refused", "refused", "refused", "timed out", "timed out"].map(logged);
+        assert_eq!(outage, [true, false, false, true, false]);
+        hub.record(1, Ok(status(1)));
+        assert!(logged("refused"), "a new outage");
     }
 
     #[tokio::test]
