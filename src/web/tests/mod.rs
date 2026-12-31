@@ -385,6 +385,9 @@ async fn every_answer_carries_the_security_headers() {
         assert!(csp.starts_with("default-src 'self';") && csp.contains("frame-ancestors 'none'"), "{uri}");
         assert!(!csp.contains("unsafe-eval") && !csp.contains("script-src"), "{uri}");
         assert_eq!((is("x-content-type-options"), is("referrer-policy")), ("nosniff", "same-origin"), "{uri}");
+        // A page is kept by nobody; a static file has its own rule.
+        let kept = if uri.starts_with("/assets/") { "no-cache" } else { "no-store" };
+        assert_eq!(is("cache-control"), kept, "{uri}");
     }
 }
 

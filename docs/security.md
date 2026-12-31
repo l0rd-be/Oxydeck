@@ -7,6 +7,7 @@
 - Every change must come from Oxydeck's own address (`Origin` header)
 - A session lasts 12 hours, or 30 days with "Remember me", which is ticked by default. An OpenID Connect session always
   lasts 12 hours
+- Pages and figures are never cached (`Cache-Control: no-store`): after signing out, "Back" shows none of them
 - Signing out removes the cookie from the browser. Sessions are not kept on the server, so a copy of the cookie taken
   before stays valid until it expires. Changing `OXYDECK_SECRET_KEY` ends every session; what else a new key costs is
   in [Configuration](configuration.md#data-and-backup)
