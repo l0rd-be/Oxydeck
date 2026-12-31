@@ -64,13 +64,37 @@
   };
   catchUp();
   addEventListener("pageshow", (e) => { if (e.persisted) catchUp(); });
+  // "The slash", by TheUncoder: the new theme is cut into the page along a diagonal, from the corner of the button.
+  // At once where the browser has no such transition, or for those who prefer less motion.
+  const SLASH = 900;
+  const eased = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  const cut = Array.from({ length: 49 }, (_, i) => ({ "--p1": `${eased(i / 48) * 101}%`, offset: i / 48 }));
+  let slash;
+  const play = (apply) => {
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+    root.classList.add("vt-slash");
+    const run = slash = document.startViewTransition(apply);
+    run.ready.then(() => root.animate(cut, { duration: SLASH, easing: "linear", fill: "both", pseudoElement: "::view-transition-new(root)" }), () => {});
+    const done = () => { if (slash === run) { slash = null; root.classList.remove("vt-slash"); } };
+    run.finished.then(done, done);
+  };
+  // While the page is being cut, nothing in it takes a click: the cut ends at once, and the click goes where it was meant.
+  document.addEventListener("click", (e) => {
+    if (!slash || !e.isTrusted || !e.detail) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const aim = () => document.elementFromPoint(e.clientX, e.clientY)?.closest("a, button, input, select, textarea, label, summary");
+    slash.finished.finally(() => { const to = aim(); to?.focus(); to?.click(); });
+    slash.skipTransition();
+  }, true);
+
   // Heard from the first moment, not once every script is there: a click made before was lost.
   document.addEventListener("click", (e) => {
     if (!e.target.closest?.("[data-theme-toggle]")) return;
     let shown = root.dataset.theme;
     if (shown === "system") shown = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     const theme = shown === "dark" ? "light" : "dark";
-    show(theme);
+    play(() => show(theme));
     send(theme);
   });
   // Chosen in the preferences, whose form sends it.
