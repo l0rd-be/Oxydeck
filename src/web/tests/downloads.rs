@@ -275,6 +275,31 @@ async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
 }
 
 #[tokio::test]
+async fn ticked_torrents_are_deleted_together_and_no_others() {
+    let (app, st) = with_mocks(true).await;
+    let go = async |req: Request<Body>| {
+        let r = app.clone().oneshot(req).await.unwrap();
+        (r.status(), body(r).await)
+    };
+    let shown = async || targets(&go(get_req("/instances/2")).await.1, "data-pick");
+    let clear = async |ids: &[&str]| go(form("/instances/2/queue/clear", &format!("items={}", ids.join("%2C")))).await;
+    let before = shown().await;
+    assert_eq!(before, targets(&go(get_req("/instances/2")).await.1, "data-delete"), "one box per row");
+    let (ok, refused) = (StatusCode::OK, StatusCode::UNPROCESSABLE_ENTITY);
+    let last = before.last().unwrap();
+    assert_eq!(clear(&[&before[0], last]).await, (ok, "2 torrents supprimés".into()));
+    assert_eq!(shown().await, before[1..before.len() - 1]);
+    // One of them went in the meantime: the others are deleted all the same.
+    assert_eq!(clear(&[&before[0], &before[1]]).await, (ok, "1 torrent supprimé".into()));
+    assert_eq!(clear(&[&before[0]]).await, (refused, "Ces torrents n'existent plus dans qBittorrent".into()));
+    for bad in [&["all"][..], &[""], &[&before[2], "all"], &[&format!("{}|{}", before[2], before[3])]] {
+        assert_eq!(clear(bad).await, (refused, "Identifiant de téléchargement invalide".into()));
+    }
+    assert_eq!(shown().await, before[2..before.len() - 1]);
+    assert_eq!(st.hub.snapshot(2).unwrap().status.unwrap().item(&before[0]).map(|q| &q.id), None);
+}
+
+#[tokio::test]
 async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     let (app, st) = with_mocks(true).await;
     let go = async |req: Request<Body>| {

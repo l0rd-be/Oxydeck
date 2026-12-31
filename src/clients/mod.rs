@@ -309,12 +309,10 @@ impl Client {
         }
     }
 
-    /// Deletes these downloads from the queue (SABnzbd only): how many are gone, and how many are still there.
+    /// Deletes these torrents, or these downloads from the queue of SABnzbd, and no others: how many are gone, and how
+    /// many are still there.
     pub async fn clear(&self, ids: &[String], with_data: bool) -> Result<(usize, usize)> {
-        match self {
-            Client::Sab(c) => c.clear(ids, with_data).await,
-            Client::Qbit(_) => bail!(msg!("Unknown action")),
-        }
+        each!(self, c => c.clear(ids, with_data).await)
     }
 
     /// Retries a failed download from the history (SABnzbd only).

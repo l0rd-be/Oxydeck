@@ -361,29 +361,43 @@ impl QbitClient {
 
     /// qBittorrent answers "success" even if it does not know the torrent: check first.
     pub async fn delete(&self, id: &str, with_data: bool) -> Result<()> {
-        if !is_hash(id) {
-            bail!(msg!("Invalid download identifier"));
-        }
-        if !self.has(id).await? {
+        if self.clear(&[id.to_string()], with_data).await? == (0, 0) {
             bail!(msg!("This torrent no longer exists in qBittorrent"));
-        }
-        let files = if with_data { "true" } else { "false" };
-        self.request(true, "/api/v2/torrents/delete", &[("hashes", id), ("deleteFiles", files)]).await?;
-        // It also answers before it has acted.
-        for _ in 0..5 {
-            if !self.has(id).await? {
-                return Ok(());
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
         }
         Ok(())
     }
 
-    async fn has(&self, id: &str) -> Result<bool> {
-        let list = self.json("/api/v2/torrents/info", &[("hashes", id)]).await?;
-        Ok(list
-            .as_array()
-            .is_some_and(|l| l.iter().any(|t| t["hash"].as_str().is_some_and(|h| h.eq_ignore_ascii_case(id)))))
+    /// Deletes these torrents and no others: how many are gone, and how many are still there.
+    pub async fn clear(&self, ids: &[String], with_data: bool) -> Result<(usize, usize)> {
+        if ids.is_empty() || !ids.iter().all(|id| is_hash(id)) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        let hashes = ids.join("|");
+        let there = self.count(&hashes).await?;
+        if there == 0 {
+            return Ok((0, 0));
+        }
+        let files = if with_data { "true" } else { "false" };
+        self.request(true, "/api/v2/torrents/delete", &[("hashes", &hashes), ("deleteFiles", files)]).await?;
+        // It also answers before it has acted.
+        let mut left = self.count(&hashes).await?;
+        for _ in 0..5 {
+            if left == 0 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            left = self.count(&hashes).await?;
+        }
+        Ok((there.saturating_sub(left), left))
+    }
+
+    /// How many of these torrents, separated by "|", are in qBittorrent.
+    async fn count(&self, hashes: &str) -> Result<usize> {
+        let list = self.json("/api/v2/torrents/info", &[("hashes", hashes)]).await?;
+        let wanted = |t: &Value| {
+            t["hash"].as_str().is_some_and(|hash| hashes.split('|').any(|id| id.eq_ignore_ascii_case(hash)))
+        };
+        Ok(list.as_array().map_or(0, |l| l.iter().filter(|t| wanted(t)).count()))
     }
 
     pub async fn categories(&self) -> Result<Vec<String>> {
