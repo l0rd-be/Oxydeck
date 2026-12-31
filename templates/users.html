@@ -17,10 +17,10 @@
       {% for u in rows %}
       <tr>
         <td class="account-name">{{ u.username }}{% if u.is_me %} <span class="tag">{{ t!("current") }}</span>{% endif %}{% if !u.name.is_empty() %}<span class="sub">{{ u.name }}</span>{% endif %}</td>
-        <td class="muted">{% if u.is_local %}{{ t!("Local") }}{% else %}OpenID Connect{% endif %}</td>
-        <td>{{ u.role().label() }}{% if let Some(group) = u.group %}<span class="sub">{{ t!("Group “{0}”", group) }}</span>{% endif %}</td>
-        <td class="muted assigned-names">{{ u.instances() }}</td>
-        <td class="muted">{{ u.created() }}</td>
+        <td class="muted" data-label="{{ t!("Sign-in") }}">{% if u.is_local %}{{ t!("Local") }}{% else %}OpenID Connect{% endif %}</td>
+        <td data-label="{{ t!("Role") }}">{{ u.role().label() }}{% if let Some(group) = u.group %}<span class="sub">{{ t!("Group “{0}”", group) }}</span>{% endif %}</td>
+        <td class="muted assigned-names" data-label="{{ t!("Instances") }}">{{ u.instances() }}</td>
+        <td class="muted" data-label="{{ t!("Created") }}">{{ u.created() }}</td>
         <td class="menu-cell">
           {% call m::row_menu_button(u.key(), t!("Actions for {0}", u.username)) %}{% endcall %}
           <div class="rank-menu row-menu" id="menu-{{ u.key() }}" popover role="group" aria-label="{{ t!("Actions for {0}", u.username) }}" data-name="{{ u.username }}" data-role="{{ u.fields.role.code() }}" data-instances="{{ u.assigned() }}">
