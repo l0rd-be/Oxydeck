@@ -155,6 +155,7 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
         pause_left: None,
         limit: limit_of(u(&st["dl_rate_limit"])),
         up_limit: Some(limit_of(u(&st["up_rate_limit"]))),
+        alt_limits: st["use_alt_speed_limits"].as_bool(),
         queue_count: incomplete.len() as u32,
         left_bytes: None,
         failures: Some(torrents.iter().filter(|t| FAILED.contains(&state(t).as_str())).count() as u32),
@@ -353,6 +354,16 @@ impl QbitClient {
 
     pub async fn set_upload_limit(&self, bps: Option<u64>) -> Result<()> {
         self.request(true, "/api/v2/transfer/setUploadLimit", &[("limit", &bps.unwrap_or(0).to_string())]).await?;
+        Ok(())
+    }
+
+    /// qBittorrent only knows how to switch, in the versions supported here: read first, so that asking for what is
+    /// already there changes nothing.
+    pub async fn set_alt_limits(&self, on: bool) -> Result<()> {
+        let now = self.request(false, "/api/v2/transfer/speedLimitsMode", &[]).await?;
+        if (now.trim() == "1") != on {
+            self.request(true, "/api/v2/transfer/toggleSpeedLimitsMode", &[]).await?;
+        }
         Ok(())
     }
 

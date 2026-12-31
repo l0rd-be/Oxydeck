@@ -20,6 +20,18 @@
   {% if s.card.is_qbit %}<div><dt>{{ crate::web::icon_as("up", "dir-up") }}{{ t!("UP limit") }}</dt><dd id="limit-{{ s.card.id }}-up" tabindex="-1" {% if s.card.up_limited %}class="limited"{% endif %}>{% if s.card.up_limited %}{% call m::limit_badge(s.card.id, "up", s.card.up_limit, s.can_control && s.card.state != "off", t!("Remove UP limit")) %}{% endcall %}{% else %}{{ s.card.up_limit }}{% endif %}</dd></div>{% endif %}
 </dl>
 
+{% if let Some(on) = s.card.alt_limits %}
+{% if s.can_control && s.card.state != "off" %}
+{# In the part that refreshes itself: qBittorrent can also switch by its own schedule. #}
+<div class="form alt-limits" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
+  <label class="check"><input type="checkbox" role="switch" id="alt-limits" name="on" value="1" hx-post="/instances/{{ s.card.id }}/limits/alternative" hx-trigger="change"{% if on %} checked aria-describedby="alt-limits-on"{% endif %}> {{ t!("Alternative limits") }}</label>
+  {% if on %}<p id="alt-limits-on">{{ t!("The limits shown and set here are the alternative ones") }}</p>{% endif %}
+</div>
+{% else if on %}
+<p class="alt-limits">{{ t!("Alternative limits") }}</p>
+{% endif %}
+{% endif %}
+
 {% if let Some(err) = s.card.error %}<p class="alert">{{ err }}</p>{% endif %}
 {% if let Some(msg) = s.flash %}<p class="alert">{{ msg }}</p>{% endif %}
 

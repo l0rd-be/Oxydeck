@@ -179,6 +179,7 @@ pub fn router(st: AppState) -> Router {
         .route("/instances/{id}/pause", post(pages::pause))
         .route("/instances/{id}/resume", post(pages::resume))
         .route("/instances/{id}/limit", post(pages::limit))
+        .route("/instances/{id}/limits/alternative", post(pages::alt_limits))
         .route("/instances/{id}/queue", post(pages::queue_action))
         .route("/instances/{id}/history", get(pages::history).post(pages::history_per_page))
         .route("/instances/{id}/downloads/delete", post(downloads::delete))

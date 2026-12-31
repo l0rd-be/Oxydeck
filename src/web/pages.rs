@@ -282,6 +282,31 @@ pub async fn limit(
     act(st, inst, async move |c| if upload { c.set_upload_limit(bps).await } else { c.set_limit(bps).await }).await
 }
 
+#[derive(Deserialize)]
+pub struct AltLimitsForm {
+    /// Sent by a ticked box only.
+    #[serde(default)]
+    on: Option<String>,
+}
+
+/// The usual limits of qBittorrent, or its alternative ones.
+pub async fn alt_limits(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<AltLimitsForm>,
+) -> Response {
+    let on = f.on.is_some();
+    let result = async {
+        let client = st.hub.client(&inst)?;
+        let result = client.set_alt_limits(on).await;
+        let acted = result.is_ok();
+        settle(&st, &inst, &client, |s| !acted || s.alt_limits == Some(on)).await;
+        result
+    }
+    .await;
+    render(StatsFragment { s: stats(&st, &inst, result.err().map(|e| told(&e))) })
+}
+
 /// The limit is read again afterwards: "removed" only if the instance says so.
 async fn remove_limit(st: &AppState, inst: &Instance, upload: bool) -> Response {
     let run = async {
