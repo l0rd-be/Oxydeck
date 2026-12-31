@@ -457,9 +457,13 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 #queue th.acts { width: 7.5rem; }
 .queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.875rem; margin-bottom: 0.875rem; }
 .queue-head h2 { margin: 0; }
+.queue-filters { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.queue-filters [aria-current] { color: var(--text); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
 #queue td.acts { padding-block: 0; white-space: nowrap; }
 /* The icon, not the button's edge, lines up with the title. */
-#queue td.acts > .icon-btn:first-of-type { margin-left: -0.5rem; }
+#queue td.acts > button.icon-btn:first-of-type { margin-left: -0.5rem; }
+/* Holds the place of the priority button on a complete torrent. */
+.icon-btn.spacer { visibility: hidden; }
 #queue .htmx-request { opacity: 0.5; }
 #queue th.chips { width: calc(7 * var(--size)); }
 #queue th.tagged { width: calc(9 * var(--size)); }
@@ -467,6 +471,12 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 #queue th.num { width: calc(7.75 * var(--size)); }
 #queue th.num.wide { width: calc(9.5 * var(--size)); }
 #queue th.num:last-child { width: calc(5.5 * var(--size)); }
+#queue th.ratio { width: calc(6 * var(--size)); }
+#queue .up-speed .i { width: 1em; height: 1em; margin-right: 0.125rem; color: var(--up); vertical-align: -0.125em; }
+/* Read as a column title in a table, and written beside the figure once there are no columns. */
+.ratio-label, .unfold, .folded-count { display: none; }
+/* The ratio takes the room of the size, for the name to keep its own. */
+@container (max-width: 57rem) { #queue .torrents .wide { display: none; } }
 .who { display: flex; align-items: center; gap: 0.625rem; }
 .who > span { min-width: 0; overflow-wrap: anywhere; }
 .who a { font-size: calc(0.9375 * var(--size)); font-weight: 600; text-decoration: none; }
@@ -514,14 +524,30 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
   /* Name column: the first one when there are no buttons, for a Viewer. Category and tags, if any, slip under the name. */
   #queue tbody tr { --at: 2; }
   #queue tr:not(:has(.acts)) { --at: 1; grid-template-columns: minmax(0, 1fr) auto; }
-  #queue td.acts { display: grid; grid-template-columns: auto auto; justify-content: start; grid-row: 1 / span 3; }
+  #queue td.acts { display: grid; grid-template-columns: auto auto; justify-content: start; grid-row: 1 / span 4; }
   #queue td.acts > [data-delete] { margin-left: -0.5rem; }
   #queue td.name { grid-area: 1 / var(--at); width: auto; max-width: none; }
   #queue td.num:last-child { grid-area: 1 / calc(var(--at) + 1); align-self: start; }
   #queue td.labels { grid-area: 2 / var(--at) / auto / -1; }
-  #queue td.num:not(.wide, :last-child) { grid-area: 3 / var(--at) / auto / -1; display: flex; align-items: center; gap: 0.5rem; }
+  #queue td.num:not(.wide, .ratio, :last-child) { grid-area: 3 / var(--at) / auto / -1; display: flex; align-items: center; gap: 0.5rem; }
   #queue .bar { flex: 1; width: auto; margin: 0; }
+  #queue td.ratio { grid-area: 4 / var(--at) / auto / -1; display: flex; gap: 0.375rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); }
+  #queue .ratio-label { display: inline; }
+  #queue td.ratio .sub { margin-left: 0.375rem; font-size: inherit; }
   td.labels:not(:has(.tag)) { display: none; }
+  /* The torrents are folded under their title, with their count. The button covers that line. */
+  .foldable .queue-head { position: relative; }
+  .foldable .queue-head h2 { flex: 1 0 100%; padding-right: 2rem; }
+  .foldable .unfold {
+    display: block; position: absolute; inset: -0.5rem 0 auto; height: 2.875rem; padding: 0;
+    color: var(--muted); background: none; border: 0; border-radius: 0.5rem; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .unfold:focus-visible { outline: 2px solid var(--accent); }
+  .unfold .i { position: absolute; top: 0.8125rem; right: 0; width: 1.25rem; height: 1.25rem; transition: rotate .15s ease; }
+  .unfolded .unfold .i { rotate: 180deg; }
+  .foldable:not(.unfolded) .folded-count { display: inline; margin-left: 0.25rem; color: var(--muted); font-weight: 500; }
+  .foldable:not(.unfolded) .queue-head { margin-bottom: 0; }
+  #queue.foldable:not(.unfolded) :is(.queue-filters, .table, .pager, .queue-head ~ .muted) { display: none; }
   #queue .labels > div { justify-content: flex-start; }
 }
 @container (max-width: 40rem) {

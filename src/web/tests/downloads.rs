@@ -136,7 +136,7 @@ async fn a_limit_badge_removes_its_limit_and_only_it() {
     };
     let limits = |id: i64| {
         let s = st.hub.snapshot(id).unwrap().status.unwrap();
-        (s.limit != Limit::None, s.up_limit.is_some_and(|l| l != Limit::None))
+        (s.limit != Limit::None, s.up_limit.as_ref().is_some_and(|l| *l != Limit::None))
     };
     for (id, dir) in [(1, "down"), (2, "down"), (2, "up")] {
         go(form(&format!("/instances/{id}/limit"), &format!("dir={dir}&speed=10"))).await;
@@ -235,6 +235,39 @@ async fn a_torrent_is_deleted_alone_and_its_data_only_on_demand() {
 }
 
 #[tokio::test]
+async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
+    let (app, st) = with_mocks(true).await;
+    let page = async |req: Request<Body>| body(app.clone().oneshot(req).await.unwrap()).await;
+    let shown = async |show: &str| targets(&page(get_req(&format!("/instances/2?show={show}"))).await, "data-delete");
+    let status = st.hub.snapshot(2).unwrap().status.unwrap();
+    let ids = |list: &[crate::clients::QueueItem]| list.iter().map(|q| q.id.clone()).collect::<Vec<_>>();
+    let (queue, complete) = (ids(&status.queue), ids(&status.complete));
+    assert!(queue.len() == status.queue_count as usize && complete.len() == 12);
+    assert_eq!(shown("downloading").await, queue);
+    assert_eq!(shown("seeding").await, complete);
+    assert_eq!(shown("all").await, [queue, complete.clone()].concat());
+
+    let html = page(get_req("/instances/2")).await;
+    assert!(html.contains("</svg>Torrents <span") && html.contains(r##"hx-include="#queue [data-shown]""##));
+    assert_eq!(html.matches(r#"id="rank-"#).count(), status.queue.len(), "no priority once complete");
+    let sab = page(get_req("/instances/1?show=seeding")).await;
+    assert!(sab.contains("</svg>File d&#39;attente</h2>") || sab.contains("</svg>File d'attente</h2>"));
+    assert!(!sab.contains("data-shown") && !targets(&sab, "data-delete").is_empty());
+
+    assert_eq!(targets(&page(get_req("/instances/2?show=seeding&page=abc")).await, "data-delete"), complete);
+    // Nothing known of the instance for a moment: the filter is not forgotten.
+    st.hub.record(2, Ok(Default::default()));
+    let empty = page(get_req("/instances/2?show=seeding")).await;
+    assert!(empty.contains("Aucun torrent") && empty.contains(r#"name="show" value="seeding" data-shown"#));
+    st.hub.record(2, Ok((*status).clone()));
+
+    let paused =
+        page(form("/instances/2/queue", &format!("item={}&action=pause&show=seeding&page=1", complete[0]))).await;
+    assert_eq!(targets(&paused, "data-delete"), complete);
+    assert!(paused.contains("stoppedUP") && !paused.contains("data-flash"));
+}
+
+#[tokio::test]
 async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     let (app, st) = with_mocks(true).await;
     let go = async |req: Request<Body>| {
@@ -274,7 +307,7 @@ async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     add("Demo.Radarr").await;
     assert_eq!(clear(&seen).await, (ok, "5 téléchargements supprimés".into()));
     let names =
-        async || st.hub.snapshot(1).unwrap().status.unwrap().queue.into_iter().map(|q| q.name).collect::<Vec<_>>();
+        async || st.hub.snapshot(1).unwrap().status.unwrap().queue.iter().map(|q| q.name.clone()).collect::<Vec<_>>();
     assert_eq!(names().await, ["Demo.Radarr.nzb"], "added after the dialog was opened");
     assert_eq!(clear(&seen).await, (refused, "Ces téléchargements ne sont plus dans la file".into()));
 
@@ -403,7 +436,7 @@ async fn files_are_sent_one_by_one_and_each_gets_its_answer() {
     assert_eq!((status, text.as_str()), (StatusCode::UNPROCESSABLE_ENTITY, "Ce fichier n'est pas un NZB"));
     assert_eq!(send(1, &[("sent", "1")], "Demo.Two.nzb", NZB.as_bytes()).await, ok("2 fichiers envoyés à sab"));
     for (id, name, category) in [(2, "Demo.DragIn", "movies"), (1, "Demo.One", "tv"), (1, "Demo.Two", "")] {
-        let queue = st.hub.snapshot(id).unwrap().status.unwrap().queue;
+        let queue = &st.hub.snapshot(id).unwrap().status.unwrap().queue;
         assert!(queue.iter().any(|q| q.name == name && q.category.as_deref().unwrap_or("") == category), "{name}");
     }
 
@@ -457,7 +490,7 @@ async fn links_go_to_the_right_instance_and_nowhere_else() {
         (1, "https://i.example/Demo.File.nzb?apikey=MYSECRET", "tv", "Demo.File.nzb", "sab"),
     ] {
         assert_eq!(add(id, link, category).await, (StatusCode::OK, format!("Lien envoyé à {instance}")));
-        let queue = st.hub.snapshot(id).unwrap().status.unwrap().queue;
+        let queue = &st.hub.snapshot(id).unwrap().status.unwrap().queue;
         assert!(
             queue.iter().any(|q| q.name == name && q.category.as_deref().unwrap_or("") == category),
             "visible in the queue without waiting"

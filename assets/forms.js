@@ -58,11 +58,27 @@
   // An address to copy is selected whole.
   document.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-copy]")) e.target.select(); });
 
-  // An open menu of the queue is not taken away by an update, unless there is something to say.
+  // Unless there is something to say, two answers are dropped: a refresh that would take away an open menu of the
+  // queue, and one that comes late, for torrents that are no longer those shown.
   document.addEventListener("htmx:beforeSwap", (e) => {
     const queue = e.target;
-    if (queue.id === "queue" && queue.querySelector(":popover-open") && !e.detail.serverResponse.includes("data-flash")) {
-      e.detail.shouldSwap = false;
-    }
+    if (queue.id !== "queue" || e.detail.serverResponse.includes("data-flash")) return;
+    const { elt, parameters } = e.detail.requestConfig;
+    const late = [...queue.querySelectorAll("[data-shown]")].some((now) => parameters[now.name] && parameters[now.name] !== now.value);
+    if (late || (elt === queue && queue.querySelector(":popover-open"))) e.detail.shouldSwap = false;
   });
+
+  // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
+  // content, the button does not.
+  const folded = () => {
+    const button = document.getElementById("fold-queue");
+    if (button) button.ariaExpanded = String(button.closest(".foldable").classList.contains("unfolded"));
+  };
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest?.("#fold-queue");
+    if (!button) return;
+    button.closest(".foldable").classList.toggle("unfolded");
+    folded();
+  });
+  document.addEventListener("htmx:afterSwap", folded);
 })();

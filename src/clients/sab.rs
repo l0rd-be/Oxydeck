@@ -98,6 +98,8 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
                     eta_secs: s["timeleft"].as_str().and_then(parse_timeleft),
                     status: s["status"].as_str().unwrap_or("").to_string(),
                     source: None,
+                    ratio: None,
+                    up_bps: 0,
                 })
                 .collect()
         })
@@ -118,6 +120,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         total_down: None,
         total_up: None,
         queue,
+        complete: vec![],
         version: q["version"].as_str().unwrap_or("").to_string(),
     })
 }
