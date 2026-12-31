@@ -121,7 +121,7 @@
     {% if s.can_control && !s.card.is_qbit && !queue.rows.is_empty() %}<button type="button" class="btn ghost small" id="clear-queue" data-clear="/instances/{{ s.card.id }}/queue">{{ crate::web::icon("trash") }}{{ t!("Clear queue") }}</button>{% endif %}
     {% if s.can_control && !queue.rows.is_empty() %}
     {# What is ticked is kept by dialogs.js, which ticks it again after each refresh. #}
-    <div class="picking">
+    <div class="bulk">
       <label class="check"><input type="checkbox" id="pick-all">{{ t!("Select all") }}</label>
       <button type="button" class="btn ghost small" id="delete-picked" data-picked="/instances/{{ s.card.id }}/queue/clear" hidden>{{ crate::web::icon("trash") }}{{ t!("Delete selection") }} <span class="muted" data-count></span></button>
     </div>
