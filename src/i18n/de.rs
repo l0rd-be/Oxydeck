@@ -471,6 +471,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Tracker", "Tracker"),
     ("No tracker", "Ohne Tracker"),
     ("No category", "Ohne Kategorie"),
-    ("No filter", "Kein Filter"),
+    ("Filters", "Filter"),
     ("Clear filters", "Filter zurücksetzen"),
 ];

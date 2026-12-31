@@ -128,12 +128,14 @@
     {% if s.can_control && !queue.rows.is_empty() %}
     {# What is ticked is kept by dialogs.js, which ticks it again after each refresh. #}
     <div class="bulk">
-      <button type="button" class="btn danger small" id="delete-picked" data-picked="/instances/{{ s.card.id }}/queue/clear" hidden>{{ crate::web::icon("trash") }}{{ t!("Delete selection") }} <span data-count></span></button>
+      <span class="picked-count" data-count="{{ t!("Selected: {0}", "{0}") }}"></span>
+      <button type="button" class="btn ghost small" id="unpick">{{ t!("Cancel") }}</button>
+      <button type="button" class="btn danger small" id="delete-picked" data-picked="/instances/{{ s.card.id }}/queue/clear" hidden>{{ crate::web::icon("trash") }}{{ t!("Delete selection") }} <span data-picked-count></span></button>
     </div>
     {% endif %}
     {% if !queue.filters.is_empty() %}
-    <nav class="queue-filters" aria-label="{{ t!("Torrents") }}">
-      {% for f in queue.filters %}<a class="btn ghost small" id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(queue.list(f.show))|safe }}>{{ f.label }} <span class="muted">{{ f.count }}</span></a>{% endfor %}
+    <nav class="pills queue-filters" aria-label="{{ t!("Torrents") }}">
+      {% for f in queue.filters %}<a id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(queue.list(f.show))|safe }}>{{ f.label }} <span>{{ f.count }}</span></a>{% endfor %}
     </nav>
     {% endif %}
     {% if s.card.is_qbit %}
@@ -143,20 +145,32 @@
     {% for (name, value) in queue.asked.fields() %}{% if name != "q" || s.card.state == "off" %}<input type="hidden" name="{{ name }}" value="{{ value }}" data-shown>{% endif %}{% endfor %}
     {% endif %}
     {% if !queue.filters.is_empty() %}
-    <div class="column-filters">
-      {% if s.card.state != "off" %}
+    {% if s.card.state != "off" %}
+    {# A magnifier until it is used: forms.js opens the field. #}
+    <div class="find{% if !queue.asked.q.is_empty() %} used{% endif %}">
+      <button type="button" class="btn ghost small" id="open-find" title="{{ t!("Search by name…") }}" aria-label="{{ t!("Search by name…") }}">{{ crate::web::icon("search") }}</button>
       <input type="search" id="find-torrent" name="q" value="{{ queue.asked.q }}" data-shown placeholder="{{ t!("Search by name…") }}" aria-label="{{ t!("Search by name…") }}" autocomplete="off" hx-get="/instances/{{ s.card.id }}" hx-trigger="input changed delay:300ms" hx-vals='{"page":"1"}' hx-replace-url="true" hx-sync="#queue:replace">
-      {% endif %}
+    </div>
+    {% endif %}
+    {% if !queue.columns.is_empty() %}
+    <button type="button" class="btn ghost small" id="filter-by" popovertarget="menu-filters">{{ crate::web::icon("filter") }}{{ t!("Filters") }}{% if queue.chosen() > 0 %}<span class="how-many">{{ queue.chosen() }}</span>{% endif %}</button>
+    {# A choice leaves it open, to make another: forms.js opens it again on the answer. #}
+    <div class="rank-menu filters-menu" id="menu-filters" popover role="group" aria-label="{{ t!("Filters") }}">
       {% for c in queue.columns %}
-      <button type="button" class="btn ghost small" id="by-{{ c.key }}" popovertarget="menu-by-{{ c.key }}"{% if c.chosen.is_some() %} aria-current="true"{% endif %}><span>{% if let Some(name) = c.chosen %}{{ t!("{0}: {1}", c.label, name) }}{% else %}{{ c.label }}{% endif %}</span>{{ crate::web::icon("chevron-down") }}</button>
-      <div class="rank-menu choices-menu" id="menu-by-{{ c.key }}" popover role="group" aria-label="{{ c.label }}">
-        <a class="account-item" id="by-{{ c.key }}-none"{% if c.chosen.is_none() %} aria-current="true"{% endif %} {{ s.card.shown(queue.choose(c.key, ""))|safe }}><span>{{ t!("No filter") }}</span>{% if c.chosen.is_none() %}{{ crate::web::icon_as("check", "tick") }}{% endif %}</a>
-        {% for o in c.choices %}<a class="account-item"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.value))|safe }}><span>{{ o.label }}</span>{% if o.current %}{{ crate::web::icon_as("check", "tick") }}{% endif %}</a>
+      <p id="by-{{ c.key }}">{{ c.label }}</p>
+      <div role="group" aria-labelledby="by-{{ c.key }}">
+        {% for o in c.choices %}<a class="option" id="by-{{ c.key }}-{{ loop.index }}"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.toggled()))|safe }}>{{ o.label }}</a>
         {% endfor %}
       </div>
       {% endfor %}
-      {% if queue.filtered() %}<a class="btn ghost small" id="unfilter" {{ s.card.shown(queue.unfiltered())|safe }}>{{ crate::web::icon("x") }}{{ t!("Clear filters") }}</a>{% endif %}
     </div>
+    {% if queue.chosen() > 0 %}
+    <div class="chosen">
+      {% for c in queue.columns %}{% if let Some(name) = c.chosen %}<a class="option" id="drop-{{ c.key }}" aria-current="true" title="{{ t!("{0}: {1}", c.label, name) }}" aria-label="{{ t!("Remove {0}", name) }}" {{ s.card.shown(queue.choose(c.key, ""))|safe }}><span>{{ name }}</span>{{ crate::web::icon("x") }}</a>{% endif %}{% endfor %}
+      <a class="unfilter" id="unfilter" {{ s.card.shown(queue.unfiltered())|safe }}>{{ t!("Clear filters") }}</a>
+    </div>
+    {% endif %}
+    {% endif %}
     {% endif %}
   </div>
   {% if let Some(msg) = flash %}<p class="alert" role="alert" data-flash>{{ msg }}</p>{% endif %}

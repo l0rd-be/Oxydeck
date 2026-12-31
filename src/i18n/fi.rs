@@ -482,6 +482,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Tracker", "Seurantapalvelin"),
     ("No tracker", "Ei seurantapalvelinta"),
     ("No category", "Ei luokkaa"),
-    ("No filter", "Ei suodatinta"),
+    ("Filters", "Suodattimet"),
     ("Clear filters", "Tyhjennä suodattimet"),
 ];

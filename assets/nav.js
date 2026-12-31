@@ -246,10 +246,10 @@
 // the arrows move between items, Home and End go to the ends. Escape and the keys that open it are the browser's.
 (() => {
   "use strict";
-  const items = (menu) => [...menu.querySelectorAll(".account-item")].filter((i) => !i.disabled && i.offsetParent);
+  const items = (menu) => [...menu.querySelectorAll(".account-item, .option")].filter((i) => !i.disabled && i.offsetParent);
   document.addEventListener("toggle", (e) => {
     const menu = e.target;
-    if (e.newState !== "open" || !menu.classList?.contains("rank-menu")) return;
+    if (e.newState !== "open" || !menu.classList?.contains("rank-menu") || menu.contains(document.activeElement)) return;
     const list = items(menu);
     (list.find((i) => i.matches("[aria-current]")) ?? list[0])?.focus();
   }, true);

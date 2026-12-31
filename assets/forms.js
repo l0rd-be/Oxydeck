@@ -129,6 +129,47 @@
     if (late || (elt === queue && queue.querySelector(":popover-open"))) e.detail.shouldSwap = false;
   });
 
+  // The field that finds a torrent opens from its magnifier, and closes once left empty. The block keeps its class when an
+  // update replaces its content.
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.("#open-find")) return;
+    document.getElementById("queue").classList.add("finding");
+    document.getElementById("find-torrent").focus();
+  });
+  document.addEventListener("focusin", (e) => { if (e.target.id === "find-torrent") document.getElementById("queue").classList.add("finding"); });
+  document.addEventListener("focusout", (e) => {
+    if (e.target.id !== "find-torrent") return;
+    // An update takes the field away and gives the focus to the new one.
+    setTimeout(() => {
+      const field = document.getElementById("find-torrent");
+      if (field && field !== document.activeElement && !field.value) document.getElementById("queue").classList.remove("finding");
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.id === "find-torrent" && e.key === "Escape" && !e.target.value) e.target.blur();
+  });
+
+  // What an update of the torrents would lose: how far their lists are scrolled, on a narrow page, and the filters left open
+  // by a choice made in them.
+  let kept;
+  const lists = () => document.querySelector("#queue .queue-filters");
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.target.id !== "queue") return;
+    const menu = e.detail.requestConfig.elt.closest?.("#menu-filters:popover-open");
+    kept = { left: lists()?.scrollLeft, menu: menu && { top: menu.scrollTop, focus: document.activeElement?.id } };
+  });
+  document.addEventListener("htmx:afterSwap", () => {
+    if (!kept) return;
+    const { left, menu } = kept, now = document.getElementById("menu-filters");
+    kept = null;
+    if (left && lists()) lists().scrollLeft = left;
+    if (!menu || !now) return;
+    now.style.transition = "none";
+    now.showPopover();
+    now.scrollTop = menu.top;
+    if (menu.focus) document.getElementById(menu.focus)?.focus({ preventScroll: true });
+  });
+
   // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
   // content, the button does not.
   const folded = () => {

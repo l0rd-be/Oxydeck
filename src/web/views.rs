@@ -448,6 +448,13 @@ pub struct Choice {
     pub current: bool,
 }
 
+impl Choice {
+    /// What touching it asks for: itself, or nothing when it is in force.
+    pub fn toggled(&self) -> &str {
+        if self.current { "" } else { &self.value }
+    }
+}
+
 impl ColumnFilter {
     /// `found`: the value of each torrent, empty when it has none.
     fn new(key: &'static str, label: String, none: String, asked: &str, found: impl Iterator<Item = String>) -> Self {
@@ -517,12 +524,18 @@ impl QueueList {
             let all = || s.queue.iter().chain(&s.complete);
             let status = |i: &QueueItem| state_label(&i.status);
             columns = vec![
-                ColumnFilter::new("state", t!("Status"), String::new(), &asked.state, all().map(status)),
                 ColumnFilter::new("cat", t!("Category"), t!("No category"), &asked.cat, all().map(category)),
                 ColumnFilter::new("tag", t!("Tag"), t!("No tag"), &asked.tag, all().flat_map(tags)),
                 ColumnFilter::new("from", t!("Tracker"), t!("No tracker"), &asked.from, all().map(source)),
+                ColumnFilter::new("state", t!("Status"), String::new(), &asked.state, all().map(status)),
             ];
             columns.retain(|c| c.choices.len() > 1 || c.chosen.is_some());
+            // The states that have a list of their own are not offered twice.
+            let lists: Vec<_> = filters.iter().map(|f| f.label.as_str()).collect();
+            for c in columns.iter_mut().filter(|c| c.key == "state") {
+                c.choices.retain(|o| o.current || !lists.contains(&o.label.as_str()));
+            }
+            columns.retain(|c| !c.choices.is_empty());
         }
         // Kept even without any torrent to show: they may be back at the next reading.
         let known = ["downloading", "seeding", "paused"].into_iter().find(|show| *show == q.show);
@@ -541,9 +554,9 @@ impl QueueList {
         QueueList { filters, columns, show, asked, rows, page, pages }
     }
 
-    /// The name and the columns: what "Clear filters" undoes.
-    pub fn filtered(&self) -> bool {
-        self.asked.fields().iter().any(|(_, value)| !value.is_empty())
+    /// How many columns are filtered.
+    pub fn chosen(&self) -> usize {
+        self.columns.iter().filter(|c| c.chosen.is_some()).count()
     }
 
     /// The same torrents, another page.
@@ -1626,12 +1639,27 @@ mod tests {
 
         // The counts follow, the choices stay, and the one in force too once no torrent has it.
         let l = list(QueueQuery { cat: "=gone".into(), ..base() });
-        assert!(l.rows.is_empty() && l.filtered() && l.filters.iter().all(|f| f.count == 0));
+        assert!(l.rows.is_empty() && l.chosen() == 1 && l.filters.iter().all(|f| f.count == 0));
         let cat = l.columns.iter().find(|c| c.key == "cat").unwrap();
         let choices: Vec<_> = cat.choices.iter().map(|c| c.label.as_str()).collect();
         assert_eq!((choices, cat.chosen.as_deref()), (vec!["gone", "R&D \"x\"", "tv", "No category"], Some("gone")));
         // Nothing to choose from: every torrent is from the same place.
-        assert!(!l.columns.iter().any(|c| c.key == "from") && !list(base()).filtered());
+        assert!(!l.columns.iter().any(|c| c.key == "from") && list(base()).chosen() == 0);
+        // Seeding has its list; what is chosen can be taken back.
+        let states = |q| {
+            list(q)
+                .columns
+                .iter()
+                .find(|c| c.key == "state")
+                .unwrap()
+                .choices
+                .iter()
+                .map(|c| c.toggled().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(states(base()), ["=Error"]);
+        assert_eq!(states(QueueQuery { state: "=Error".into(), ..base() }), [""]);
+        assert_eq!(states(QueueQuery { state: "=Seeding".into(), ..base() }), ["=Error", ""]);
 
         // In an address, and in the page.
         assert_eq!(l.choose("cat", "=R&D \"x\""), "show=all&amp;page=1&amp;cat=%3DR%26D+%22x%22");

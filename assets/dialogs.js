@@ -280,7 +280,9 @@
     all.checked = rows.length > 0 && picked.size === rows.length;
     all.indeterminate = picked.size > 0 && !all.checked;
     button.hidden = !picked.size;
-    button.querySelector("[data-count]").textContent = picked.size;
+    button.querySelector("[data-picked-count]").textContent = picked.size;
+    const count = document.querySelector("#queue .picked-count");
+    count.textContent = count.dataset.count.replace("{0}", picked.size);
   };
   // Shift and a click take every row from the last one ticked. By its id: a refresh replaces the rows.
   let from, range = false;
@@ -299,6 +301,12 @@
     else if (target.dataset.pick) for (const row of between(target)) picked[target.checked ? "add" : "delete"](row.dataset.pick);
     else return;
     showPicked();
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.("#unpick")) return;
+    picked.clear();
+    showPicked();
+    $("pick-all").focus();
   });
   document.addEventListener("htmx:afterSwap", showPicked);
   // Back to this page, the browser may tick again what was: the script knows nothing of it.

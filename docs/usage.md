@@ -72,11 +72,11 @@ SABnzbd resumes on its own a paused download whose priority changes.
   bar shows how much of its data was checked, not received. A state that Oxydeck does not know keeps the raw word of the
   software
 - Each one shows its ratio, what was sent since it was added, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
-- The buttons above the list show all of them, those to download ("Downloading"), the complete ones ("Seeding") or
+- The choices beside the title show all of them, those to download ("Downloading"), the complete ones ("Seeding") or
   those stopped, complete or not ("Paused"), 50 per page
-- Under them, find a torrent by a part of its name, or choose a status, a category, a tag or a tracker. The filters add
-  up, their counts and the pages follow, and the address of the page keeps them. A column where every torrent has the
-  same value is not offered
+- The magnifier finds a torrent by a part of its name. "Filters" chooses a category, a tag, a tracker or a status, among
+  those that the torrents have, and stays open to choose another. The filters add up, the counts and the pages follow, and the
+  address of the page keeps them. Those in force are under the title: touch one to remove it
 - A complete torrent can be paused, resumed and deleted, but has no priority
 - "Queued", here and on the dashboard, only counts what is still to download
 - On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it
@@ -100,7 +100,7 @@ SABnzbd resumes on its own a paused download whose priority changes.
 Files stay on disk by default; "Delete the files already downloaded too" erases them for good, and is unticked each
 time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says what stayed queued, if anything did.
 
-Tick several rows, or "Select all", then "Delete selection" to delete them together. Shift and a click tick every row
+Tick several rows, or "Select all", then "Delete selection" to delete them together: while some are ticked, it takes the place of the filters. Shift and a click tick every row
 from the last one ticked. "Select all" takes the rows shown, 50 at most, and what leaves the list, by a filter or another
 page, is no longer ticked. The history of SABnzbd has no such boxes.
 
