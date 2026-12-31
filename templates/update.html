@@ -1,0 +1,1 @@
+{% if let Some(r) = c.update %}<a class="badge update why" href="{{ r.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ t!("Version {0} available", r.version) }}" data-why="{{ t!("A new version is available") }}">{{ crate::web::icon("circle-arrow-up") }}{{ r.version }}</a>{% endif %}

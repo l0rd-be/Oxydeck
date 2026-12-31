@@ -6,6 +6,9 @@ use serde_json::Value;
 use crate::i18n::msg;
 
 use super::files::Upload;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use super::{
     HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, host_of,
 };
@@ -14,7 +17,12 @@ pub struct SabClient {
     http: reqwest::Client,
     base: String,
     apikey: String,
+    /// Recent failures, and when they were asked for: the history has no need to be read as often as the queue.
+    failures: Mutex<Option<(Instant, Option<u32>)>>,
 }
+
+const FAILURES_EVERY: Duration = Duration::from_secs(60);
+const DAY_SECS: i64 = 86_400;
 
 /// SAB returns numbers and strings interchangeably.
 fn num(v: &Value) -> Option<f64> {
@@ -117,8 +125,8 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         limit,
         up_limit: None,
         queue_count,
-        total_down: None,
-        total_up: None,
+        left_bytes: num(&q["mbleft"]).map(|mb| (mb * MIB) as u64),
+        failures: None,
         queue,
         complete: vec![],
         version: q["version"].as_str().unwrap_or("").to_string(),
@@ -175,7 +183,12 @@ pub fn limit_value(bps: Option<u64>) -> String {
 
 impl SabClient {
     pub fn new(http: reqwest::Client, base: &str, apikey: &str) -> Self {
-        SabClient { http, base: base.trim_end_matches('/').to_string(), apikey: apikey.to_string() }
+        SabClient {
+            http,
+            base: base.trim_end_matches('/').to_string(),
+            apikey: apikey.to_string(),
+            failures: Mutex::default(),
+        }
     }
 
     /// Response to an already filled-in request, whether or not it reports success.
@@ -209,10 +222,25 @@ impl SabClient {
     pub async fn status(&self) -> Result<Status> {
         let limit = QUEUE_MAX.to_string();
         let queue = [("mode", "queue"), ("limit", limit.as_str())];
-        let (queue, stats) = tokio::join!(self.call(&queue), self.call(&[("mode", "server_stats")]));
-        // The totals are a bonus: without them, the reading is still good.
-        let total_down = stats.ok().and_then(|s| num(&s["total"])).map(|b| b as u64);
-        Ok(Status { total_down, ..parse_queue(&queue?)? })
+        let (queue, failures) = tokio::join!(self.call(&queue), self.failures());
+        Ok(Status { failures, ..parse_queue(&queue?)? })
+    }
+
+    /// Downloads that failed in the last day, `QUEUE_MAX` at most. A bonus: without them, the reading is still good.
+    async fn failures(&self) -> Option<u32> {
+        if let Some((at, known)) = *self.failures.lock().unwrap()
+            && at.elapsed() < FAILURES_EVERY
+        {
+            return known;
+        }
+        let limit = QUEUE_MAX.to_string();
+        let failed = [("mode", "history"), ("failed_only", "1"), ("limit", limit.as_str())];
+        let list = self.call(&failed).await.and_then(parse_history);
+        let since = crate::hub::now_ms() / 1000 - DAY_SECS;
+        let recent = |h: &&HistoryItem| h.outcome() == Some(false) && h.completed_at >= since;
+        let known = list.ok().map(|h| h.items.iter().filter(recent).count() as u32);
+        *self.failures.lock().unwrap() = Some((Instant::now(), known));
+        known
     }
 
     pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
@@ -516,14 +544,23 @@ mod tests {
             .mount(&srv)
             .await;
         let s = SabClient::new(http(), &srv.uri(), "k").status().await.unwrap();
-        assert_eq!((s.eta_secs, s.total_down), (Some(760), None), "without the totals, the reading is still good");
+        assert_eq!((s.eta_secs, s.failures), (Some(760), None), "without the history, the reading is still good");
 
-        let totals = serde_json::json!({"day": 1, "total": 5000000000u64});
-        Mock::given(query_param("mode", "server_stats"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(totals))
+        let now = crate::hub::now_ms() / 1000;
+        let slot = |status: &str, hours: i64| serde_json::json!({"name": "a", "status": status, "completed": now - hours * 3600});
+        let slots = [slot("Failed", 1), slot("Failed", 23), slot("Failed", 25), slot("Completed", 1)];
+        Mock::given(query_param("mode", "history"))
+            .and(query_param("failed_only", "1"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"history": {"noofslots": 4, "slots": slots}})),
+            )
+            .expect(1)
             .mount(&srv)
             .await;
-        assert_eq!(SabClient::new(http(), &srv.uri(), "k").status().await.unwrap().total_down, Some(5_000_000_000));
+        let c = SabClient::new(http(), &srv.uri(), "k");
+        assert_eq!(c.status().await.unwrap().failures, Some(2), "those of the last day only");
+        assert_eq!(c.status().await.unwrap().failures, Some(2), "kept a while: the history is asked for once");
     }
 
     #[tokio::test]

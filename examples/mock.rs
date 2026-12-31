@@ -204,7 +204,6 @@ pub struct Sab {
     /// Bytes per second, 0 = no limit.
     limit: f64,
     free: f64,
-    total: f64,
 }
 
 impl Sab {
@@ -223,7 +222,6 @@ impl Sab {
             pause_left: None,
             limit: 0.0,
             free: 1240.0 * GIB,
-            total: 18_400.0 * GIB,
         };
         // More than one page of history (50 rows).
         for n in (0..64).rev() {
@@ -376,7 +374,6 @@ impl Sab {
             job.left -= got;
             job.secs += if got > 0.0 { dt } else { 0.0 };
             self.free -= got;
-            self.total += got;
         }
         let (finished, jobs) = std::mem::take(&mut self.jobs).into_iter().partition(|j| j.left <= 0.0);
         self.jobs = jobs;
@@ -426,9 +423,10 @@ impl Sab {
         }})
     }
 
-    fn history(&self, start: usize, limit: usize, search: &str, ids: &str) -> Value {
+    fn history(&self, start: usize, limit: usize, search: &str, ids: &str, failed: bool) -> Value {
         let wanted = |d: &&Done| {
             d.name.to_lowercase().contains(&search.to_lowercase())
+                && (!failed || d.status() == "Failed")
                 && (ids.is_empty() || ids.split(',').any(|id| id == d.nzo_id()))
         };
         let found: Vec<&Done> = self.done.iter().filter(wanted).collect();
@@ -500,6 +498,7 @@ fn sab_call(sab: &Mutex<Sab>, q: &Fields, file: Option<(String, Vec<u8>)>) -> Js
                 arg("limit").parse().unwrap_or(50),
                 arg("search"),
                 arg("nzo_ids"),
+                arg("failed_only") == "1",
             ));
         }
         "retry" => return Json(sab.retry(arg("value"))),
@@ -510,7 +509,6 @@ fn sab_call(sab: &Mutex<Sab>, q: &Fields, file: Option<(String, Vec<u8>)>) -> Js
                 json!({"categories": ["*", "archives", "documentaries", "movies", "software", "music", "tv"]}),
             );
         }
-        "server_stats" => return Json(json!({"total": sab.total as u64})),
         "pause" => (sab.paused, sab.pause_left) = (true, None),
         "resume" => (sab.paused, sab.pause_left) = (false, None),
         "config" => sab.set(arg("name"), arg("value")),

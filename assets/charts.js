@@ -22,10 +22,18 @@
   const clock = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" });
 
+  // An end of downloads is nearly always for today: the hour says it all. Otherwise the day comes with it.
+  const hour = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" });
+  const dayHour = new Intl.DateTimeFormat(LOCALE, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const soon = (ms) => {
+    if (new Date(ms).toDateString() === new Date().toDateString()) return hour.format(ms);
+    return (ms - Date.now() < 6 * 86400000 ? dayHour : dateTime).format(ms);
+  };
+
   function formatTimes(root) {
     root.querySelectorAll("time[data-ts]").forEach((el) => {
       const ms = Number(el.dataset.ts);
-      if (ms > 0) { el.textContent = dateTime.format(ms); el.dateTime = new Date(ms).toISOString(); }
+      if (ms > 0) { el.textContent = "soon" in el.dataset ? soon(ms) : dateTime.format(ms); el.dateTime = new Date(ms).toISOString(); }
     });
   }
 
@@ -305,7 +313,12 @@
     const keys = ["speed", "up"];
     const draw = makePlot(root.querySelector(".plot"), keys, 4.5);
     let range = 15 * 60 * 1000;
-    const render = (fresh) => draw(total(ids.map(cache), keys, range), fresh);
+    const render = (fresh) => {
+      const shaped = total(ids.map(cache), keys, range);
+      // Nothing moved over the whole period: a flat line does not need that much room.
+      root.classList.toggle("quiet", !shaped.data.slice(1).flat().some(Boolean));
+      draw(shaped, fresh);
+    };
     const tick = () => Promise.all(ids.map(refresh)).then(() => render());
     onRange(root, (r) => { range = r; render(true); });
     tick();
@@ -331,5 +344,5 @@
     initTotal();
     initChart();
   });
-  document.addEventListener("htmx:afterSwap", (e) => formatTimes(e.target));
+  for (const swap of ["htmx:afterSwap", "htmx:oobAfterSwap"]) document.addEventListener(swap, (e) => formatTimes(e.target));
 })();
