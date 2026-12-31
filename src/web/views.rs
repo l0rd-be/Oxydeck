@@ -232,62 +232,86 @@ impl CardView {
     }
 }
 
-/// Entry of the priority menu.
-pub struct Choice {
+/// Stop of the priority gauge.
+pub struct Stop {
+    /// Empty: the one it is on, nothing to ask.
     pub action: &'static str,
+    /// Its color, in app.css.
+    pub level: &'static str,
     pub icon: &'static str,
     pub label: String,
-    pub current: bool,
-    pub disabled: bool,
 }
 
-/// Priority button and its menu, empty if there is no order to change.
+/// Priority button and its gauge, without stops if there is no order to change.
 pub struct Rank {
-    pub icon: &'static str,
     pub title: String,
     pub label: String,
-    pub choices: Vec<Choice>,
+    /// From the lowest to the highest.
+    pub stops: Vec<Stop>,
+    /// The stop it is on, starting at 1.
+    pub now: usize,
 }
 
 impl Rank {
     /// Nothing for a complete torrent.
     fn new(q: &QueueItem, count: u32) -> Option<Self> {
-        let choice = |action, icon, label| Choice { action, icon, label, current: false, disabled: false };
-        let named = |value: &str| (t!("Priority: {0}", value), t!("Priority of {0}: {1}", q.name, value));
-        Some(match q.priority {
+        let stop = |action, level, icon, label| Stop { action, level, icon, label };
+        let (mut stops, now) = match q.priority {
             Priority::Done => return None,
-            Priority::Level(level) => {
-                let choices = [
-                    (Level::Force, choice("force", "chevrons-up", t!("Force"))),
-                    (Level::High, choice("high", "chevron-up", t!("High"))),
-                    (Level::Normal, choice("normal", "equal", t!("Normal"))),
-                    (Level::Low, choice("low", "chevron-down", t!("Low"))),
-                ];
-                let (_, now) = choices.iter().find(|(l, _)| *l == level).expect("every level is offered");
-                let (icon, (title, label)) = (now.icon, named(&now.label));
-                Rank {
-                    icon,
-                    title,
-                    label,
-                    choices: choices.into_iter().map(|(l, c)| Choice { current: l == level, ..c }).collect(),
-                }
-            }
-            Priority::Place(place) => {
-                let (first, last) = (place == 1, place == u64::from(count));
-                let (title, label) = named(&place.to_string());
-                let choices = vec![
-                    Choice { disabled: first, ..choice("top", "chevrons-up", t!("Move to top")) },
-                    Choice { disabled: first, ..choice("up", "chevron-up", t!("Move up")) },
-                    Choice { disabled: last, ..choice("down", "chevron-down", t!("Move down")) },
-                    Choice { disabled: last, ..choice("bottom", "chevrons-down", t!("Move to bottom")) },
-                ];
-                Rank { icon: "arrows-sort", title, label, choices }
-            }
             Priority::Off => {
                 let off = t!("Queueing is off in qBittorrent");
-                Rank { icon: "arrows-sort", title: off.clone(), label: off, choices: vec![] }
+                return Some(Rank { title: off.clone(), label: off, stops: vec![], now: 0 });
             }
+            Priority::Level(level) => (
+                vec![
+                    stop("low", "low", "arrow-big-down", t!("Low")),
+                    stop("normal", "mid", "equal", t!("Normal")),
+                    stop("high", "high", "arrow-big-up", t!("High")),
+                    stop("force", "max", "arrow-big-up-lines", t!("Force")),
+                ],
+                match level {
+                    Level::Low => 1,
+                    Level::Normal => 2,
+                    Level::High => 3,
+                    Level::Force => 4,
+                },
+            ),
+            // qBittorrent has no levels, only a place: last, first, or in between, one step away from either end.
+            Priority::Place(place) => {
+                let (first, last) = (place <= 1, place >= u64::from(count));
+                let mut stops = vec![
+                    stop("bottom", "min", "arrow-big-down-lines", t!("Minimal")),
+                    stop(if first { "down" } else { "up" }, "mid", "equal", t!("Normal")),
+                    stop("top", "max", "arrow-big-up-lines", t!("Maximal")),
+                ];
+                // Nothing stands between two torrents, and one alone has no order.
+                match count {
+                    0 | 1 => drop(stops.drain(..2)),
+                    2 => drop(stops.remove(1)),
+                    _ => {}
+                }
+                let now = if first {
+                    stops.len()
+                } else if last {
+                    1
+                } else {
+                    2
+                };
+                (stops, now)
+            }
+        };
+        let current = &mut stops[now - 1];
+        current.action = "";
+        Some(Rank {
+            title: t!("Priority: {0}", current.label),
+            label: t!("Priority of {0}: {1}", q.name, current.label),
+            stops,
+            now,
         })
+    }
+
+    fn current(&self) -> Option<&Stop> {
+        self.stops.get(self.now.checked_sub(1)?)
     }
 }
 
@@ -336,6 +360,8 @@ pub struct QueueRow {
     pub done: Value,
     pub eta: Value,
     pub status: String,
+    /// Name of its priority, to follow the status.
+    pub level: Option<String>,
     /// Host of its tracker, empty if unknown.
     pub source: String,
     pub ratio: Value,
@@ -345,10 +371,12 @@ pub struct QueueRow {
 
 impl QueueRow {
     pub fn new(q: &QueueItem, count: u32) -> Self {
+        let rank = Rank::new(q, count);
+        let level = rank.as_ref().and_then(Rank::current).map(|s| s.label.to_lowercase());
         QueueRow {
             id: q.id.clone(),
             paused: q.paused,
-            rank: Rank::new(q, count),
+            rank,
             name: q.name.clone(),
             labels: Labels::new(q.id.clone(), &q.category, &q.tags),
             percent: q.percent,
@@ -356,6 +384,7 @@ impl QueueRow {
             done: Value::with_zero(Some(q.size_bytes.saturating_sub(q.left_bytes)), fmt_bytes),
             eta: Value::new(q.eta_secs, fmt_duration),
             status: q.status.clone(),
+            level,
             source: q.source.clone().unwrap_or_default(),
             ratio: Value(q.ratio.map(|r| if r < 0.0 { "∞".into() } else { decimal(r) })),
             up: Value::new(q.up_bps, fmt_speed),
@@ -1347,6 +1376,23 @@ mod tests {
         assert_eq!(QueueRow::new(&item(3000, 1000), 1).done, Value::new(2000, fmt_bytes));
         // Nothing received yet is a figure, not a missing value.
         assert_eq!(QueueRow::new(&item(3000, 3000), 1).done, Value::with_zero(Some(0), fmt_bytes));
+    }
+
+    #[test]
+    fn the_place_of_a_torrent_makes_its_priority() {
+        let rank = |place, count| {
+            let rank = Rank::new(&torrent("a", Priority::Place(place)), count).unwrap();
+            (rank.now, rank.stops.iter().map(|s| s.action).collect::<Vec<_>>())
+        };
+        assert_eq!(rank(1, 5), (3, vec!["bottom", "down", ""]));
+        assert_eq!(rank(3, 5), (2, vec!["bottom", "", "top"]));
+        assert_eq!(rank(5, 5), (1, vec!["", "up", "top"]));
+        assert_eq!(rank(1, 2), (2, vec!["bottom", ""]), "nothing between two torrents");
+        assert_eq!(rank(2, 2), (1, vec!["", "top"]));
+        assert_eq!(rank(1, 1), (1, vec![""]), "one alone has no order");
+        // The queue has grown or shrunk since it was counted.
+        assert_eq!(rank(7, 5), (1, vec!["", "up", "top"]));
+        assert_eq!(rank(1, 0), (1, vec![""]));
     }
 
     #[test]

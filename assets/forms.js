@@ -64,6 +64,55 @@
   // An address to copy is selected whole.
   document.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-copy]")) e.target.select(); });
 
+  // Priority of a download: its gauge shows what is chosen, on itself and on the button that opens it, and asks for it
+  // once closed. The order of the queue does not move under the pointer.
+  const aim = (gauge, to) => {
+    const input = gauge.querySelector("input"), stops = [...gauge.querySelectorAll("[data-stop]")];
+    input.value = to;
+    const at = input.value - 1, name = gauge.querySelector("output");
+    gauge.style.setProperty("--at", at);
+    input.ariaValueText = name.textContent = stops[at].textContent;
+    name.dataset.level = stops[at].dataset.stop;
+    gauge.querySelectorAll(".track i").forEach((tick, i) => tick.toggleAttribute("data-on", i <= at));
+    for (const end of gauge.querySelectorAll("[data-to]")) end.toggleAttribute("data-on", end.dataset.to === input.value);
+    document.querySelectorAll(`[popovertarget="${gauge.id}"] [data-level]`).forEach((icon, i) => icon.toggleAttribute("data-on", i === at));
+    return stops[at];
+  };
+  document.addEventListener("input", (e) => {
+    const gauge = e.target.closest?.(".gauge");
+    if (gauge) aim(gauge, e.target.value);
+  });
+  document.addEventListener("click", (e) => {
+    const end = e.target.closest?.(".gauge [data-to]");
+    if (end) aim(end.closest(".gauge"), end.dataset.to);
+  });
+  let rows = null;
+  document.addEventListener("toggle", (e) => {
+    const gauge = e.target;
+    if (!gauge.classList?.contains("gauge")) return;
+    const input = gauge.querySelector("input");
+    if (e.newState === "open") return input.focus();
+    if (input.value === input.defaultValue) return;
+    rows = new Map();
+    aim(gauge, input.value).click();
+  }, true);
+  // Its answer brings the new order: each row slides from where it was.
+  const ranked = () => document.querySelectorAll("#queue tbody tr:has([id^='rank-'])");
+  const key = (row) => row.querySelector("[id^='rank-']").id;
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (rows && e.detail.requestConfig.verb === "post") for (const row of ranked()) rows.set(key(row), row.getBoundingClientRect().top);
+  });
+  document.addEventListener("htmx:afterSwap", () => {
+    if (!rows?.size) return;
+    const from = rows;
+    rows = null;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const row of ranked()) {
+      const by = from.get(key(row)) - row.getBoundingClientRect().top;
+      if (by) row.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 350, easing: "ease" });
+    }
+  });
+
   // Unless there is something to say, two answers are dropped: a refresh that would take away an open menu of the
   // queue, and one that comes late, for torrents that are no longer those shown.
   document.addEventListener("htmx:beforeSwap", (e) => {
