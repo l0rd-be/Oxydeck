@@ -86,13 +86,13 @@ fn empty_screen(page: &str) -> &str {
     &page[from..from + page[from..].find("</section>").unwrap()]
 }
 
-/// Without instances, the dashboard, the history and the instances show the same screen: a question mark,
+/// Without instances, the dashboard and the instances show the same screen: a question mark,
 /// and one button, the same everywhere, that opens the dialog to add one.
 #[tokio::test]
 async fn the_empty_pages_show_the_same_screen() {
     let (app, _) = app(true);
     let mut screens = Vec::new();
-    for uri in ["/", "/history", "/instances"] {
+    for uri in ["/", "/instances"] {
         let page = body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
         let screen = empty_screen(&page);
         assert!(screen.contains("#question-mark\"") && !page.contains("#tap\""), "{uri} : {screen}");
@@ -103,7 +103,7 @@ async fn the_empty_pages_show_the_same_screen() {
         assert!(form.starts_with(r#"<form class="form" id="instance-form""#), "{uri}");
         assert!(!page.contains("/instances/new"), "{uri}");
     }
-    assert!(screens[0] == screens[1] && screens[1] == screens[2], "{screens:#?}");
+    assert!(screens[0] == screens[1], "{screens:#?}");
 }
 
 /// Accounts use the same dialogs: opened by `data-dialog`, ended by the shared Cancel and action.

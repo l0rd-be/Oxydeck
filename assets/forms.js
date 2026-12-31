@@ -62,6 +62,8 @@
   // queue, and one that comes late, for torrents that are no longer those shown.
   document.addEventListener("htmx:beforeSwap", (e) => {
     const queue = e.target;
+    // The same for the list of tags open in the history.
+    if (queue.id === "history" && e.detail.requestConfig.elt === queue && queue.querySelector(":popover-open")) e.detail.shouldSwap = false;
     if (queue.id !== "queue" || e.detail.serverResponse.includes("data-flash")) return;
     const { elt, parameters } = e.detail.requestConfig;
     const late = [...queue.querySelectorAll("[data-shown]")].some((now) => parameters[now.name] && parameters[now.name] !== now.value);

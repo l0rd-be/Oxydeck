@@ -1,5 +1,5 @@
 {% import "macros.html" as m %}
-{# Outside the queue and the history: refreshing them touches neither the open dialog nor the targeted download. #}
+{# Outside the queue: refreshing it touches neither the open dialog nor the targeted download. #}
 <dialog class="modal" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-target">
   <form class="form">
     <h2 id="delete-title" class="danger">{{ crate::web::icon("alert-triangle") }}{% if torrent %}{{ t!("Delete a torrent") }}{% else %}{{ t!("Delete a download") }}{% endif %}</h2>
