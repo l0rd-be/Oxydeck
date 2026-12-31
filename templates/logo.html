@@ -1,18 +1,23 @@
-{# The drawing of assets/logo.svg, in the page so that app.css can move its parts: the electron leaves the nucleus. #}
+{# The drawing of assets/logo.svg, in the page so that app.css can move its parts: one of four atoms leaves, the other three
+   grow into the nucleus. The trail is longer than in the logo, and burns down to it. #}
 <svg class="login-logo" viewBox="0 0 512 512" aria-hidden="true">
   <g fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
     <mask id="logo-front" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
       <rect width="512" height="512" fill="#fff"/>
-      <circle cx="304" cy="272" r="48" fill="#000" stroke="#000"/>
+      <circle class="atom" cx="304" cy="272" r="48" fill="#000" stroke="#000"/>
     </mask>
-    <circle class="electron" cx="80" cy="80" r="32"/>
-    <path class="trail" d="M192 192 128 128"/>
+    <path class="trail" d="M258 258 128 128"/>
     <path class="head" d="M128 128v32M128 128h32"/>
     <path d="M165.4 224A160 160 0 1 0 224 165.4"/>
     <g mask="url(#logo-front)">
-      <circle cx="256" cy="320" r="48"/>
-      <circle cx="352" cy="320" r="48"/>
+      <circle class="atom left" cx="256" cy="320" r="48"/>
+      <circle class="atom right" cx="352" cy="320" r="48"/>
     </g>
-    <circle cx="304" cy="272" r="48"/>
+    <circle class="atom" cx="304" cy="272" r="48"/>
+    <circle class="electron" cx="80" cy="80" r="32"/>
+  </g>
+  <g class="embers">
+    <circle cx="246" cy="250" r="9"/><circle cx="240" cy="236" r="7"/><circle cx="230" cy="232" r="10"/><circle cx="224" cy="220" r="7"/>
+    <circle cx="216" cy="220" r="9"/><circle cx="208" cy="204" r="7"/><circle cx="200" cy="204" r="9"/><circle cx="194" cy="192" r="7"/>
   </g>
 </svg>
