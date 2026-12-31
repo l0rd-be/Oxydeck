@@ -1,7 +1,9 @@
 //! Client for the qBittorrent WebUI API v2 (4.x and 5.x), authenticated with its session cookie.
 use anyhow::{Result, anyhow, bail};
 use reqwest::{StatusCode, header};
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::Mutex;
 
@@ -40,8 +42,8 @@ fn text(v: &Value) -> Option<String> {
 }
 
 /// Tags of a torrent: a single string, "a, b, c".
-fn tags(t: &Value) -> Vec<String> {
-    t["tags"].as_str().unwrap_or("").split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+fn tags(v: &Value) -> Vec<String> {
+    v.as_str().unwrap_or("").split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
 }
 
 fn limit_of(bps: u64) -> Limit {
@@ -61,54 +63,82 @@ pub fn parse_major(version: &str) -> Option<u32> {
 /// States that need a hand: qBittorrent does nothing more with the torrent.
 const FAILED: [&str; 2] = ["error", "missingFiles"];
 
-pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
-    let st = body.get("server_state").ok_or_else(|| anyhow!(msg!("qBittorrent response without “server_state”")))?;
-    let by_hash: Vec<(&String, &Value)> = body["torrents"].as_object().map(|m| m.iter().collect()).unwrap_or_default();
-    let torrents: Vec<&Value> = by_hash.iter().map(|(_, t)| *t).collect();
-    let state = |t: &Value| t["state"].as_str().unwrap_or("").to_string();
+/// What a reading looks at in `sync/maindata`. A torrent comes with some fifty fields: the others are skipped as they are
+/// read, instead of being kept for thousands of torrents at every reading.
+#[derive(Deserialize)]
+struct Maindata {
+    server_state: Option<Value>,
+    #[serde(default)]
+    torrents: BTreeMap<String, Torrent>,
+}
+
+/// Left as sent: a field that is missing or of another type counts as unknown, and never fails the reading.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Torrent {
+    name: Value,
+    category: Value,
+    tags: Value,
+    tracker: Value,
+    state: Value,
+    priority: Value,
+    progress: Value,
+    ratio: Value,
+    size: Value,
+    amount_left: Value,
+    eta: Value,
+    upspeed: Value,
+    completion_on: Value,
+}
+
+fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
+    let st = body.server_state.ok_or_else(|| anyhow!(msg!("qBittorrent response without “server_state”")))?;
+    let by_hash = body.torrents;
+    let torrents: Vec<&Torrent> = by_hash.values().collect();
+    let state = |t: &Torrent| t.state.as_str().unwrap_or("").to_string();
 
     // In queue order; without queueing, the most advanced first.
-    let place = |t: &Value| if st["queueing"] == true { Some(u(&t["priority"])).filter(|p| *p > 0) } else { None };
+    let place = |t: &Torrent| if st["queueing"] == true { Some(u(&t.priority)).filter(|p| *p > 0) } else { None };
     // A magnet still without its metadata has nothing left to download either: its state tells it apart.
-    let done = |t: &Value| {
+    let done = |t: &Torrent| {
         let state = state(t);
-        u(&t["amount_left"]) == 0 && state != "downloading" && !state.ends_with("DL")
+        u(&t.amount_left) == 0 && state != "downloading" && !state.ends_with("DL")
     };
-    let (mut complete, mut incomplete): (Vec<_>, Vec<_>) = by_hash.into_iter().partition(|(_, t)| done(t));
+    let (mut complete, mut incomplete): (Vec<_>, Vec<_>) = by_hash.iter().partition(|(_, t)| done(t));
     // As in the history. Same second: any order, as long as it stays the same.
-    complete.sort_by_key(|(hash, t)| (std::cmp::Reverse(t["completion_on"].as_i64()), *hash));
+    complete.sort_by_key(|(hash, t)| (std::cmp::Reverse(t.completion_on.as_i64()), *hash));
     incomplete.sort_by(|(_, a), (_, b)| {
-        let order = |t: &Value| place(t).unwrap_or(u64::MAX);
+        let order = |t: &Torrent| place(t).unwrap_or(u64::MAX);
         order(a)
             .cmp(&order(b))
-            .then(b["progress"].as_f64().partial_cmp(&a["progress"].as_f64()).unwrap_or(std::cmp::Ordering::Equal))
+            .then(b.progress.as_f64().partial_cmp(&a.progress.as_f64()).unwrap_or(std::cmp::Ordering::Equal))
     });
     let eta = torrents
         .iter()
         .filter(|t| DOWNLOADING.contains(&state(t).as_str()))
-        .map(|t| u(&t["eta"]))
+        .map(|t| u(&t.eta))
         .filter(|e| *e > 0 && *e < ETA_INFINITE)
         .max();
     let paused = !torrents.is_empty() && torrents.iter().all(|t| STOPPED.contains(&state(t).as_str()));
 
-    let item = |(hash, t): (&String, &Value)| {
+    let item = |(hash, t): (&String, &Torrent)| {
         let done = done(t);
         QueueItem {
             id: if is_hash(hash) { hash.to_string() } else { String::new() },
             paused: STOPPED.contains(&state(t).as_str()),
             priority: if done { Priority::Done } else { place(t).map_or(Priority::Off, Priority::Place) },
-            name: t["name"].as_str().unwrap_or("?").to_string(),
-            category: text(&t["category"]),
-            tags: tags(t),
-            percent: (t["progress"].as_f64().unwrap_or(0.0) * 100.0).floor() as u8,
-            size_bytes: u(&t["size"]),
-            left_bytes: u(&t["amount_left"]),
+            name: t.name.as_str().unwrap_or("?").to_string(),
+            category: text(&t.category),
+            tags: tags(&t.tags),
+            percent: (t.progress.as_f64().unwrap_or(0.0) * 100.0).floor() as u8,
+            size_bytes: u(&t.size),
+            left_bytes: u(&t.amount_left),
             // Of a complete torrent, it is the time until its share limit.
-            eta_secs: Some(u(&t["eta"])).filter(|e| !done && *e > 0 && *e < ETA_INFINITE),
+            eta_secs: Some(u(&t.eta)).filter(|e| !done && *e > 0 && *e < ETA_INFINITE),
             status: state(t),
-            source: t["tracker"].as_str().and_then(host_of),
-            ratio: t["ratio"].as_f64(),
-            up_bps: if done { u(&t["upspeed"]) } else { 0 },
+            source: t.tracker.as_str().and_then(host_of),
+            ratio: t.ratio.as_f64(),
+            up_bps: if done { u(&t.upspeed) } else { 0 },
         }
     };
 
@@ -144,7 +174,7 @@ pub fn parse_completed(list: &Value, start: u64, limit: u64, search: Option<&str
             id: t["hash"].as_str().filter(|h| is_hash(h)).unwrap_or_default().to_string(),
             name: t["name"].as_str().unwrap_or("?").to_string(),
             category: text(&t["category"]),
-            tags: tags(t),
+            tags: tags(&t["tags"]),
             size_bytes: u(&t["size"]),
             completed_at: t["completion_on"].as_i64().unwrap_or(0),
             status: HistoryItem::COMPLETED.into(),
@@ -271,7 +301,7 @@ impl QbitClient {
         bail!(msg!("qBittorrent refuses the session"))
     }
 
-    async fn json(&self, path: &str, query: &[(&str, &str)]) -> Result<Value> {
+    async fn json<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)]) -> Result<T> {
         let body = self.request(false, path, query).await?;
         serde_json::from_str(&body)
             .map_err(|e| anyhow!(msg!("qBittorrent response can't be read on {0}: {1}", path, e)))
@@ -293,7 +323,7 @@ impl QbitClient {
 
     pub async fn status(&self) -> Result<Status> {
         let (version, _) = self.version().await?;
-        parse_maindata(&self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)
+        parse_maindata(self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)
     }
 
     pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
@@ -396,7 +426,7 @@ impl QbitClient {
 
     /// How many of these torrents, separated by "|", are in qBittorrent.
     async fn count(&self, hashes: &str) -> Result<usize> {
-        let list = self.json("/api/v2/torrents/info", &[("hashes", hashes)]).await?;
+        let list: Value = self.json("/api/v2/torrents/info", &[("hashes", hashes)]).await?;
         let wanted = |t: &Value| {
             t["hash"].as_str().is_some_and(|hash| hashes.split('|').any(|id| id.eq_ignore_ascii_case(hash)))
         };
@@ -404,7 +434,7 @@ impl QbitClient {
     }
 
     pub async fn categories(&self) -> Result<Vec<String>> {
-        let body = self.json("/api/v2/torrents/categories", &[]).await?;
+        let body: Value = self.json("/api/v2/torrents/categories", &[]).await?;
         Ok(body.as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default())
     }
 
@@ -473,6 +503,26 @@ mod tests {
         serde_json::from_str(include_str!("../../tests/fixtures/qbit_maindata.json")).unwrap()
     }
 
+    fn read(body: &Value, version: &str) -> Result<Status> {
+        parse_maindata(serde_json::from_value(body.clone()).unwrap(), version)
+    }
+
+    #[test]
+    fn a_field_of_another_type_does_not_fail_the_reading() {
+        let a = "a".repeat(40);
+        let mut v = maindata();
+        for (key, odd) in [("ratio", "1.5".into()), ("eta", Value::Null), ("tags", 3.into()), ("size", 12.9.into())] {
+            v["torrents"][&a][key] = odd;
+        }
+        let s = read(&v, "v5").unwrap();
+        let t = s.item(&a).unwrap();
+        assert_eq!((t.ratio, t.eta_secs, t.tags.len(), t.size_bytes), (None, None, 0, 12));
+        v.as_object_mut().unwrap().remove("torrents");
+        assert!(read(&v, "v5").unwrap().queue.is_empty(), "no torrent yet");
+        v.as_object_mut().unwrap().remove("server_state");
+        assert!(read(&v, "v5").is_err());
+    }
+
     fn ok() -> ResponseTemplate {
         ResponseTemplate::new(200).set_body_string("")
     }
@@ -504,7 +554,7 @@ mod tests {
 
     #[test]
     fn parse_maindata_fixture() {
-        let s = parse_maindata(&maindata(), "v5.0.4").unwrap();
+        let s = read(&maindata(), "v5.0.4").unwrap();
         assert_eq!((s.speed_bps, s.up_bps), (5_242_880, Some(1_048_576)));
         assert_eq!(s.free_bytes, Some(2_000_000_000_000));
         assert_eq!(s.limit, Limit::Bps(10_485_760));
@@ -521,9 +571,8 @@ mod tests {
     #[test]
     fn the_queue_follows_the_order_of_qbittorrent() {
         let (a, b) = ("a".repeat(40), "b".repeat(40));
-        let order = |v: &Value| -> Vec<_> {
-            parse_maindata(v, "v5").unwrap().queue.into_iter().map(|q| (q.id, q.priority)).collect()
-        };
+        let order =
+            |v: &Value| -> Vec<_> { read(v, "v5").unwrap().queue.into_iter().map(|q| (q.id, q.priority)).collect() };
         let mut v = maindata();
         assert_eq!(order(&v), [(a.clone(), Priority::Place(1)), (b.clone(), Priority::Place(2))]);
         (v["torrents"][&a]["priority"], v["torrents"][&b]["priority"]) = (2.into(), 1.into());
@@ -550,7 +599,7 @@ mod tests {
             v["torrents"][hash.repeat(40)] =
                 serde_json::json!({"state": state, "amount_left": 0, "size": -1, "progress": 0, "completion_on": -1});
         }
-        let s = parse_maindata(&v, "v5").unwrap();
+        let s = read(&v, "v5").unwrap();
         assert_eq!((s.queue_count, s.queue.len()), (4, 4));
         assert_eq!((s.queue[0].ratio, s.queue[0].up_bps), (Some(0.25), 0));
         let complete: Vec<_> = s.complete.iter().map(|q| (q.id.clone(), q.paused, q.priority)).collect();
@@ -596,7 +645,7 @@ mod tests {
         for t in v["torrents"].as_object_mut().unwrap().values_mut() {
             t["state"] = Value::String("stoppedDL".into());
         }
-        let s = parse_maindata(&v, "v5.0.4").unwrap();
+        let s = read(&v, "v5.0.4").unwrap();
         assert!(s.paused);
         assert_eq!(s.eta_secs, None);
     }
