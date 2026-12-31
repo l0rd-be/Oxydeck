@@ -788,6 +788,8 @@ async fn settings_need_login() {
         "/settings/refresh",
         "/settings/updates",
         "/settings/disk",
+        "/settings/webhook",
+        "/settings/webhook/test",
         "/settings/oidc",
         "/settings/oidc/test",
         "/settings/oidc/reset",
@@ -804,6 +806,43 @@ async fn settings_need_login() {
     for key in ["prefs:open", "units", "refresh", "updates", "disk"] {
         assert!(st.store.setting(key).unwrap().is_none(), "{key}");
     }
+}
+
+/// The webhook is tested, then saved, and its headers never come back in a page.
+#[tokio::test]
+async fn webhook_settings_are_checked_then_saved() {
+    use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
+    let (app, st) = app(true);
+    let srv = MockServer::start().await;
+    let answer = ResponseTemplate::new(204);
+    Mock::given(matchers::header("x-key", "s3cret")).respond_with(answer).expect(2).mount(&srv).await;
+    let send = async |uri: &str, url: &str, more: &str| {
+        let fields = format!("url={url}&method=POST&body=%7Btitle%7D&completed=on{more}");
+        app.clone().oneshot(form(uri, &fields)).await.unwrap()
+    };
+    let url = srv.uri();
+    let sent = body(send("/settings/webhook/test", &url, "&headers=X-Key:s3cret").await).await;
+    assert!(sent.contains("HTTP 204") && st.store.setting("webhook").unwrap().is_none(), "{sent}");
+
+    let bad = send("/settings/webhook", "nowhere", "&enabled=on&headers=X-Key:s3cret").await;
+    assert_eq!(bad.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let page = body(bad).await;
+    assert!(page.contains("Rien n") && page.contains("nowhere") && !page.contains("s3cret"));
+
+    let r = send("/settings/webhook", &url, "&enabled=on&headers=X-Key:s3cret").await;
+    assert_eq!(r.headers()["location"], "/settings?saved=webhook#webhook");
+    let saved = || crate::webhook::Webhook::saved(&st.store).unwrap().unwrap();
+    assert!(saved().enabled && saved().completed && !saved().disk && saved().lang == "fr");
+    let page = body(app.clone().oneshot(get_req("/settings")).await.unwrap()).await;
+    assert!(page.contains(&url) && page.contains("Inchangé si vide") && !page.contains("s3cret"));
+
+    // Left empty, the headers are those saved, but never for another server.
+    assert!(body(send("/settings/webhook/test", &url, "").await).await.contains("HTTP 204"));
+    let other = body(send("/settings/webhook/test", "http://127.0.0.1:9", "").await).await;
+    assert!(other.contains("à nouveau les en-têtes"), "{other}");
+    // Turned off, whatever is typed.
+    assert_eq!(send("/settings/webhook", "nowhere", "").await.status(), StatusCode::SEE_OTHER);
+    assert!(!saved().enabled && saved().url == url && saved().headers.contains("s3cret"));
 }
 
 /// A single value for polling, open pages and graphs.

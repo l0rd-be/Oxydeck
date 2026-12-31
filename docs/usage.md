@@ -141,7 +141,36 @@ loads. The choice is kept by the browser, not by the account.
 - Each account only hears of the instances it can see. Oxydeck reads the last finished downloads only while a page has
   asked within the last 150 seconds
 
-Nothing leaves the browser: these are not ntfy or webhook notifications.
+Nothing leaves the browser. To be told without a page open, see below.
+
+### By webhook
+
+In Settings, for global admins: Oxydeck sends a request to an address of your choice, page open or not. It covers ntfy,
+Discord, Gotify, Home Assistant and whatever else takes an HTTP request. "Send a test" sends a message with what is
+typed, before it is saved.
+
+- **A download is finished**, or **fails**. qBittorrent does not say that a torrent failed: only SABnzbd does. More than
+  three at once on an instance make a single message, with their number
+- **An instance goes offline**, after a minute without an answer, then comes back
+- **A disk passes under a threshold**, those of "Disk space". Once per threshold, and again only once the free space has
+  gone clearly back above it. The size of the disk must be known: type it in the form of a qBittorrent instance
+- What happens while Oxydeck is stopped is not told
+
+The body is yours to write, with `{title}`, `{message}`, `{instance}` and `{priority}`: 3 for news, 4 for a problem, 5 for
+a disk almost full. If it is JSON, the values are written as JSON needs them; otherwise it leaves as plain text.
+
+| Service | Address | Body |
+|---|---|---|
+| ntfy | `https://ntfy.sh` | `{"topic": "my-topic", "title": "{title}", "message": "{message}", "priority": {priority}}` |
+| Discord | the address of the webhook | `{"content": "**{title}**\n{message}", "allowed_mentions": {"parse": []}}` |
+| Gotify | `https://gotify.example.org/message`, with the header `X-Gotify-Key: …` | `{"title": "{title}", "message": "{message}", "priority": {priority}}` |
+| Home Assistant | `https://ha.example.org/api/webhook/…` | `{"title": "{title}", "message": "{message}"}` |
+
+- The messages are in the language of the admin who saved the settings
+- An address that does not answer, or fails, is tried again after 10 seconds, then after a minute. A refusal is not
+- The names of the downloads and of the instances go to that address: choose one you trust
+- The address and the headers are encrypted in the database and never in the logs. The headers are never shown again; the
+  address is, to global admins. Redirects are not followed
 
 ## Settings
 
@@ -153,6 +182,7 @@ For global admins, shared by every account.
 | Check GitHub for new versions | on or off | on |
 | Disk warning, amber | 1 to 99 % free | 15 % |
 | Disk critical, red | 1 to 99 %, below the warning | 5 % |
+| Notifications by webhook | see [By webhook](#by-webhook) | off |
 | OpenID Connect sign-in | see [Accounts and sign-in](accounts.md#openid-connect-sign-in) | environment variables |
 
 The interval applies to readings, pages and charts without a restart.

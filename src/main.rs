@@ -10,6 +10,7 @@ mod releases;
 mod store;
 mod units;
 mod web;
+mod webhook;
 
 use anyhow::{Context, Result};
 use tracing_subscriber::EnvFilter;
@@ -71,6 +72,7 @@ async fn main() -> Result<()> {
         }
     }
     tokio::spawn(app_state.releases.clone().watch(app_state.store.clone(), app_state.repository.clone()));
+    tokio::spawn(webhook::watch(app_state.clone()));
     let (hub, store) = (app_state.hub.clone(), app_state.store.clone());
     tokio::spawn(hub.clone().keep_saving(store.clone()));
     let listen = cfg.listen;

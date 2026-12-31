@@ -356,6 +356,11 @@ impl Hub {
         self.inner.read().unwrap().get(&id).map(|e| e.snapshot.clone())
     }
 
+    /// Every instance with its last reading, to watch them all.
+    pub fn instances(&self) -> Vec<(Instance, Snapshot)> {
+        self.inner.read().unwrap().values().map(|e| (e.instance.clone(), e.snapshot.clone())).collect()
+    }
+
     /// Readings strictly later than `since` (ms).
     pub fn samples_since(&self, id: i64, since: Option<i64>) -> Option<Vec<Sample>> {
         let map = self.inner.read().unwrap();

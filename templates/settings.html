@@ -41,6 +41,48 @@
   </form>
 </section>
 
+<section class="panel form-panel" id="webhook">
+  <details class="fold" {% if hook_error.is_some() || saved == "webhook" %}open{% endif %}>
+  <summary><h2>{{ crate::web::icon("bell") }}{{ t!("Notifications by webhook") }}</h2>{{ crate::web::icon_as("chevron-down", "chev") }}</summary>
+  {% if let Some(err) = hook_error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if saved == "webhook" %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
+  <form method="post" action="/settings/webhook" class="form" id="webhook-form">
+    <label class="check"><input type="checkbox" role="switch" name="enabled" {% if hook.enabled %}checked{% endif %}> {{ t!("Enabled") }}</label>
+    <label>{{ t!("Address") }}
+      <input name="url" type="url" value="{{ hook.url }}" autocomplete="off" placeholder="{{ crate::webhook::ADDRESS }}">
+    </label>
+    <fieldset class="events">
+      <legend>{{ t!("Notify when") }}</legend>
+      <label class="check"><input type="checkbox" name="completed" {% if hook.completed %}checked{% endif %}> {{ t!("A download is finished") }}</label>
+      <label class="check"><input type="checkbox" name="failed" {% if hook.failed %}checked{% endif %}> {{ t!("A download fails") }}</label>
+      <label class="check"><input type="checkbox" name="offline" {% if hook.offline %}checked{% endif %}> {{ t!("An instance goes offline, then comes back") }}</label>
+      <label class="check"><input type="checkbox" name="disk" {% if hook.disk %}checked{% endif %}> {{ t!("A disk passes under a threshold") }}</label>
+    </fieldset>
+    <label>{{ t!("Body of the request") }}
+      <textarea name="body" rows="4" spellcheck="false" autocomplete="off">{{ hook.body }}</textarea>
+      <span class="note">{% for p in crate::webhook::PLACEHOLDERS %}<code>{{ p }}</code> {% endfor %}</span>
+    </label>
+    <details class="more" {% if has_headers || !hook.uses(crate::webhook::METHODS[0]) %}open{% endif %}>
+      <summary>{{ t!("Advanced options") }}</summary>
+      <div class="form">
+        <label>{{ t!("Method") }}
+          <select name="method">{% for m in crate::webhook::METHODS %}<option {% if hook.uses(m) %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+        </label>
+        <label>{{ t!("Headers, one per line") }}
+          <textarea name="headers" rows="2" spellcheck="false" autocomplete="off" placeholder="{% if has_headers %}{{ t!("Unchanged if empty") }}{% else %}{{ crate::webhook::HEADERS }}{% endif %}"></textarea>
+        </label>
+        {% if has_headers %}<label class="check"><input type="checkbox" name="forget_headers"> {{ t!("Remove the saved headers") }}</label>{% endif %}
+      </div>
+    </details>
+    <div class="form-actions">
+      <button class="btn primary">{{ t!("Save") }}</button>
+      <button class="btn ghost" type="button" hx-post="/settings/webhook/test" hx-include="#webhook-form" hx-target="#webhook-result">{{ crate::web::icon("plug") }}{{ t!("Send a test") }}</button>
+    </div>
+    <div id="webhook-result" aria-live="polite"></div>
+  </form>
+  </details>
+</section>
+
 <section class="panel form-panel" id="oidc">
   {# Folded unless there is something to read in it: an error or the confirmation of a save. #}
   <details class="fold" {% if error.is_some() || saved == "oidc" %}open{% endif %}>
