@@ -58,6 +58,9 @@ pub fn parse_major(version: &str) -> Option<u32> {
     version.trim().trim_start_matches('v').split('.').next()?.parse().ok()
 }
 
+/// States that need a hand: qBittorrent does nothing more with the torrent.
+const FAILED: [&str; 2] = ["error", "missingFiles"];
+
 pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
     let st = body.get("server_state").ok_or_else(|| anyhow!(msg!("qBittorrent response without “server_state”")))?;
     let by_hash: Vec<(&String, &Value)> = body["torrents"].as_object().map(|m| m.iter().collect()).unwrap_or_default();
@@ -120,8 +123,8 @@ pub fn parse_maindata(body: &Value, version: &str) -> Result<Status> {
         limit: limit_of(u(&st["dl_rate_limit"])),
         up_limit: Some(limit_of(u(&st["up_rate_limit"]))),
         queue_count: incomplete.len() as u32,
-        total_down: st.get("alltime_dl").map(u),
-        total_up: st.get("alltime_ul").map(u),
+        left_bytes: None,
+        failures: Some(torrents.iter().filter(|t| FAILED.contains(&state(t).as_str())).count() as u32),
         queue: incomplete.into_iter().map(item).collect(),
         complete: complete.into_iter().map(item).collect(),
         version: version.trim_start_matches('v').to_string(),
