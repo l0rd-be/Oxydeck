@@ -10,6 +10,7 @@ mod releases;
 mod store;
 mod units;
 mod web;
+mod webhook;
 
 use anyhow::{Context, Result};
 use tracing_subscriber::EnvFilter;
@@ -66,6 +67,7 @@ async fn main() -> Result<()> {
         app_state.hub.upsert(inst);
     }
     tokio::spawn(app_state.releases.clone().watch(app_state.store.clone(), app_state.repository.clone()));
+    tokio::spawn(webhook::watch(app_state.clone()));
     let listen = cfg.listen;
     let public = cfg.public_url.clone();
     let app = web::router(app_state);

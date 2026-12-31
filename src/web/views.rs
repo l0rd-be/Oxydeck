@@ -12,6 +12,7 @@ use crate::options::{self, Thresholds};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
 use crate::units::{self, decimal};
+use crate::webhook::Webhook;
 
 pub fn fmt_bytes(b: u64) -> String {
     units::current().bytes(b)
@@ -693,6 +694,11 @@ fn label_outside(text: &str, start: f64, end: f64) -> (f64, f64) {
 }
 
 impl DiskView {
+    /// 0: enough room, 1: under the warning threshold, 2: under the critical one.
+    pub fn alert_level(free_percent: u64) -> u8 {
+        DiskAlert::new(free_percent).map_or(0, |a| if a.level == "critical" { 2 } else { 1 })
+    }
+
     pub fn new(free: Option<u64>, total: Option<u64>) -> Self {
         let pie = free
             .zip(total)
@@ -1208,6 +1214,10 @@ pub struct SettingsPage {
     /// Thresholds (warning, critical), as typed in case of error.
     pub disk: (String, String),
     pub disk_error: Option<String>,
+    /// Without its headers, which may hold a token: only whether there are some.
+    pub hook: Webhook,
+    pub has_headers: bool,
+    pub hook_error: Option<String>,
     pub form: OidcFields,
     /// Scope and claim fields, also served alone once the issuer has given its lists.
     pub lists: OidcLists,

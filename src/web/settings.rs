@@ -23,9 +23,10 @@ use super::{
 };
 use crate::{
     config::{OidcConfig, clean_group},
-    i18n::{msg, t, told},
+    i18n::{lang, msg, t, told},
     options::{self, Thresholds},
     store::normalize_url,
+    webhook::Webhook,
 };
 
 const OIDC: &str = "oidc";
@@ -156,6 +157,8 @@ struct Shown {
     oidc_error: Option<String>,
     disk: Option<(String, String)>,
     disk_error: Option<String>,
+    hook: Option<Webhook>,
+    hook_error: Option<String>,
     saved: String,
 }
 
@@ -178,11 +181,22 @@ fn page(st: &AppState, shown: Shown) -> Response {
         },
         None => OidcFields::default(),
     });
-    let status = if shown.oidc_error.is_some() || shown.disk_error.is_some() {
+    let status = if shown.oidc_error.is_some() || shown.disk_error.is_some() || shown.hook_error.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK
     };
+    let (known_hook, hook_error) = match Webhook::saved(&st.store) {
+        Ok(h) => (h, shown.hook_error),
+        Err(e) => {
+            let unreadable = t!("The webhook settings can't be read, enter them again: {0}", told(&e));
+            (None, shown.hook_error.or(Some(unreadable)))
+        }
+    };
+    let has_headers = known_hook.as_ref().is_some_and(|h| !h.headers.is_empty());
+    let mut hook = shown.hook.or(known_hook).unwrap_or_else(Webhook::offered);
+    // What was typed too: it may be a token, and the page would show it.
+    hook.headers.clear();
     // The page doesn't wait for the issuer: its lists come afterwards.
     let offered_lists = lists(&form.groups_claim, None);
     let view = SettingsPage {
@@ -193,6 +207,9 @@ fn page(st: &AppState, shown: Shown) -> Response {
             (t.warning.to_string(), t.critical.to_string())
         }),
         disk_error: shown.disk_error,
+        hook,
+        has_headers,
+        hook_error,
         form,
         has_secret,
         lists: offered_lists,
@@ -259,6 +276,72 @@ pub async fn save_disk(_: ManagesSettings, State(st): State<AppState>, Form(f): 
             page(&st, Shown { disk: Some((f.warning, f.critical)), disk_error: Some(told(&e)), ..Shown::default() })
         }
     }
+}
+
+#[derive(Deserialize)]
+pub struct WebhookForm {
+    enabled: Option<String>,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    method: String,
+    #[serde(default)]
+    headers: String,
+    forget_headers: Option<String>,
+    #[serde(default)]
+    body: String,
+    completed: Option<String>,
+    failed: Option<String>,
+    offline: Option<String>,
+    disk: Option<String>,
+}
+
+impl WebhookForm {
+    /// What was typed, and whether to forget the saved headers.
+    fn typed(self) -> (Webhook, bool) {
+        let hook = Webhook {
+            enabled: self.enabled.is_some(),
+            url: self.url,
+            method: self.method,
+            headers: self.headers,
+            body: self.body,
+            completed: self.completed.is_some(),
+            failed: self.failed.is_some(),
+            offline: self.offline.is_some(),
+            disk: self.disk.is_some(),
+            lang: lang().code().into(),
+        };
+        (hook, self.forget_headers.is_some())
+    }
+}
+
+pub async fn save_webhook(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<WebhookForm>) -> Response {
+    let (typed, forget) = f.typed();
+    // Unreadable settings: start from scratch, the headers will have to be entered.
+    let known = Webhook::saved(&st.store).unwrap_or_default();
+    let new = match typed.clone().checked(known.as_ref(), forget) {
+        // Turning it off always works, even if the input is incomplete.
+        Err(_) if !typed.enabled => Ok(Webhook { enabled: false, ..known.unwrap_or_else(Webhook::offered) }),
+        checked => checked,
+    };
+    match new.and_then(|new| new.save(&st.store)) {
+        Ok(()) => Redirect::to("/settings?saved=webhook#webhook").into_response(),
+        Err(e) => {
+            let hook_error = Some(t!("Nothing was saved: {0}", told(&e)));
+            page(&st, Shown { hook: Some(typed), hook_error, ..Shown::default() })
+        }
+    }
+}
+
+/// Sends a message with what is typed, saved or not.
+pub async fn test_webhook(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<WebhookForm>) -> Response {
+    let (typed, forget) = f.typed();
+    let known = Webhook::saved(&st.store).unwrap_or_default();
+    let sent = async { typed.checked(known.as_ref(), forget)?.test().await }.await;
+    render(match sent {
+        Ok(code) => TestResult::passed(t!("Sent: the address answered HTTP {0}", code), None),
+        Err(e) => TestResult::failed(told(&e)),
+    })
 }
 
 async fn check(st: &AppState, f: OidcForm) -> Result<(OidcConfig, bool)> {

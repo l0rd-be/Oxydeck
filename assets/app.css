@@ -973,7 +973,9 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 
 /* ---- Forms ---- */
 input, select { height: 2.25rem; padding: 0 0.7rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 0.5rem; }
-input::placeholder { color: var(--faint); }
+textarea { width: 100%; padding: 0.5rem 0.7rem; resize: vertical; font: inherit; font-family: ui-monospace, monospace; color: var(--text); background: var(--bg); border: var(--bw) solid var(--border-strong); border-radius: 0.5rem; }
+:is(input, textarea)::placeholder { color: var(--faint); }
+textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent); }
 input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent); }
 [aria-invalid="true"] { border-color: var(--red); }
 /* The list of a select drawn by the page, like the other menus, where the browser can ("customizable select").
@@ -1010,6 +1012,8 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
   @media (prefers-reduced-motion: reduce) { select::picker-icon, option:first-of-type::before { transition: none; } }
 }
 .form { display: grid; gap: 1rem; }
+.form .events { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+.form .events legend { padding: 0; margin-bottom: 0.5rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); font-weight: 500; }
 .form label:not(.choice, .drop) { display: grid; gap: 0.35rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); font-weight: 500; }
 .form label.check { display: flex; align-items: center; gap: 0.5rem; color: var(--text); font-size: calc(0.875 * var(--size)); }
 .form label.check input { height: auto; accent-color: var(--accent); }

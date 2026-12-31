@@ -71,6 +71,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/settings/refresh", Admin),
     ("post", "/settings/updates", Admin),
     ("post", "/settings/disk", Admin),
+    ("post", "/settings/webhook", Admin),
+    ("post", "/settings/webhook/test", Admin),
     ("post", "/settings/oidc", Admin),
     ("post", "/settings/oidc/test", Admin),
     ("post", "/settings/oidc/lists", Admin),
