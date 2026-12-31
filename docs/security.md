@@ -2,6 +2,7 @@
 
 - API keys and instance passwords are encrypted in the database, and never sent back to the browser
 - A saved key or password only goes to the address and software it was saved for: changing either asks for it again
+- The API key of SABnzbd travels in the body of the requests, never in their address, which ends up in access logs
 - An added link often holds a personal key. Oxydeck hands it over without opening it, and writes it neither to the
   database, nor to the logs, nor to an error message
 - Every change must come from Oxydeck's own address (`Origin` header)

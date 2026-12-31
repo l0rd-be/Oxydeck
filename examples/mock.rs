@@ -470,16 +470,12 @@ fn parse_units(value: &str) -> f64 {
 }
 
 pub fn sab_app(sab: Arc<Mutex<Sab>>) -> Router {
-    Router::new().route("/api", get(sab_api).post(sab_post)).layer(DefaultBodyLimit::disable()).with_state(sab)
+    Router::new().route("/api", post(sab_post)).layer(DefaultBodyLimit::disable()).with_state(sab)
 }
 
-/// Like the real one, the fields of a form count the same as those of the address.
+/// The real one also reads the fields of the address: refused here, as they hold the key.
 async fn sab_post(State(sab): State<Arc<Mutex<Sab>>>, sent: Sent) -> Json<Value> {
     sab_call(&sab, &sent.fields, sent.file)
-}
-
-async fn sab_api(State(sab): State<Arc<Mutex<Sab>>>, Query(q): Query<Fields>) -> Json<Value> {
-    sab_call(&sab, &q, None)
 }
 
 fn sab_call(sab: &Mutex<Sab>, q: &Fields, file: Option<(String, Vec<u8>)>) -> Json<Value> {
