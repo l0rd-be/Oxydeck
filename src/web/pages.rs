@@ -467,6 +467,11 @@ pub struct InstanceForm {
     disk_unit: String,
 }
 
+/// A field as typed, without the spaces around it that a copy often brings; `None` if nothing is left.
+fn typed(field: &str) -> Option<String> {
+    Some(field.trim()).filter(|t| !t.is_empty()).map(str::to_string)
+}
+
 impl InstanceForm {
     fn disk_bytes(&self) -> anyhow::Result<Option<u64>> {
         let raw = self.disk.trim();
@@ -485,8 +490,8 @@ impl InstanceForm {
             kind: Kind::parse(&self.kind)?,
             name: self.name.clone(),
             base_url: self.base_url.clone(),
-            username: Some(self.username.trim().to_string()).filter(|u| !u.is_empty()),
-            secret: Some(self.secret.trim().to_string()).filter(|s| !s.is_empty()),
+            username: typed(&self.username),
+            secret: typed(&self.secret),
             enabled: self.enabled.as_deref().is_some_and(|v| v == "on" || v == "true"),
             disk_bytes: self.disk_bytes()?,
         })
@@ -578,16 +583,16 @@ pub async fn test_instance(_: ManagesInstances, State(st): State<AppState>, Form
     let saved = f.id.and_then(|id| st.store.get(id).ok().flatten());
     let outcome = async {
         let (kind, base_url) = (Kind::parse(&f.kind)?, crate::store::normalize_url(&f.base_url)?);
-        let secret = match (f.secret.trim(), &saved) {
-            ("", Some(saved)) => saved.secret_for(kind, &base_url)?.to_string(),
-            (typed, _) => typed.to_string(),
+        let secret = match (typed(&f.secret), &saved) {
+            (None, Some(saved)) => saved.secret_for(kind, &base_url)?.to_string(),
+            (secret, _) => secret.unwrap_or_default(),
         };
         let inst = Instance {
             id: 0,
             kind,
             name: String::new(),
             base_url,
-            username: Some(f.username.clone()),
+            username: typed(&f.username),
             secret,
             enabled: true,
             disk_bytes: None,
