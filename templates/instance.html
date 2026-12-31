@@ -184,6 +184,26 @@
   {% endif %}
   {% endif %}
 </section>
+{% if !s.card.is_qbit && s.card.state != "off" %}
+{# Asked for once the page is there: SABnzbd can be slow to give it. #}
+<section class="panel ended">
+  <div class="queue-head">
+    <h2>{{ crate::web::icon("history") }}{{ t!("History") }}</h2>
+    <form class="filters" hx-get="/instances/{{ s.card.id }}/history" hx-target="#history" hx-swap="outerHTML" hx-trigger="submit, input changed delay:300ms from:find [type=search]">
+      <label class="search">
+        <span class="visually-hidden">{{ t!("Search") }}</span>
+        <input type="search" name="q" placeholder="{{ t!("Search by name…") }}" autocomplete="off">
+      </label>
+      <label class="per-page">{{ t!("Per page") }}
+        <select name="per" hx-post="/instances/{{ s.card.id }}/history" hx-target="#history" hx-swap="outerHTML">
+          {% for n in crate::web::account::PER_PAGE %}<option {% if n == crate::web::account::per_page(None) %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+      </label>
+    </form>
+  </div>
+  <div id="history" class="loading" hx-get="/instances/{{ s.card.id }}/history" hx-trigger="load" hx-swap="outerHTML" aria-busy="true"></div>
+</section>
+{% endif %}
 {% include "add_dialog.html" %}
 {# Filled in by dialogs.js when the instance is edited. #}
 {% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% endif %}

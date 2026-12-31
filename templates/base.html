@@ -50,7 +50,6 @@
     <div class="side-scroll">
     <nav class="side-nav" aria-label="{{ t!("Main navigation") }}">
       <a href="/" {% if nav.active == "dashboard" %}aria-current="page"{% endif %}>{{ crate::web::icon("home") }}<span class="label">{{ t!("Dashboard") }}</span></a>
-      <a href="/history" {% if nav.active == "history" %}aria-current="page"{% endif %}>{{ crate::web::icon("history") }}<span class="label">{{ t!("History") }}</span></a>
       {% if nav.me.can(Action::ManageInstances) %}<a href="/instances" {% if nav.active == "instances" %}aria-current="page"{% endif %}>{{ crate::web::icon("server") }}<span class="label">{{ t!("Instances") }}</span></a>{% endif %}
       {% if nav.me.can(Action::ManageUsers) %}<a href="/users" {% if nav.active == "users" %}aria-current="page"{% endif %}>{{ crate::web::icon("users") }}<span class="label">{{ t!("Users") }}</span></a>{% endif %}
       {% if nav.me.can(Action::ManageSettings) %}<a href="/settings" {% if nav.active == "settings" %}aria-current="page"{% endif %}>{{ crate::web::icon("settings") }}<span class="label">{{ t!("Settings") }}</span></a>{% endif %}

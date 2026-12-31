@@ -65,24 +65,12 @@ fn templates_give_every_static_file_its_versioned_address() {
     assert!(seen > 10, "{seen}");
 }
 
-/// Back and Forward ask for the history again, as htmx does: the whole page, not the list alone.
 /// Nothing of a page stays in the browser's storage after sign-out.
 #[tokio::test]
-async fn going_back_to_the_history_gives_the_whole_page() {
+async fn pages_stay_out_of_the_storage_of_the_browser() {
     let (app, _) = app(true);
-    let f = "kind=sabnzbd&name=nas&base_url=http://127.0.0.1:9&secret=k&enabled=on";
-    app.clone().oneshot(form("/instances", f)).await.unwrap();
-    let ask = async |restore: bool| {
-        let mut req = Request::get("/history?page=2").header("hx-request", "true");
-        if restore {
-            req = req.header("hx-history-restore-request", "true");
-        }
-        body(app.clone().oneshot(req.body(Body::empty()).unwrap()).await.unwrap()).await
-    };
-    assert!(!ask(false).await.contains("<html"), "a page change: the list alone");
-    let whole = ask(true).await;
-    assert!(whole.contains("<html") && whole.contains(r#"id="history""#));
-    assert!(whole.contains(r#"<body hx-history="false""#));
+    let page = body(app.oneshot(get_req("/")).await.unwrap()).await;
+    assert!(page.contains(r#"<body hx-history="false""#));
 }
 
 /// Enter in the field of a limit sends what was typed: no preset shares its form, so none is the default button.
@@ -1038,7 +1026,7 @@ async fn units_apply_to_every_page_and_to_limits() {
         let page = html(&format!("/instances/{id}")).await;
         assert!(page.contains(done) && page.contains(&format!("10 {unit}</button>")), "{choice}");
         assert!(html(&format!("/fragments/stats/{id}")).await.contains(speed), "{choice}");
-        assert!(html("/history").await.contains(size), "{choice}");
+        assert!(html(&format!("/instances/{id}/history")).await.contains(size), "{choice}");
         // Graphs reuse the unit set on the page.
         let symbols = if choice == "decimal" {
             r#"data-units="B kB MB GB TB PB" data-base="1000""#
@@ -1197,7 +1185,7 @@ async fn theme_belongs_to_each_account() {
         );
     }
     send(&app, form("/account/look", "accent=%23FFEE00"), &alice).await;
-    for uri in ["/", "/history", "/account"] {
+    for uri in ["/", "/instances", "/account"] {
         let page = body(send(&app, get_req(uri), &alice).await).await;
         assert!(page.contains(r##"data-theme="dark" data-accent="custom" style="--pick: #ffee00">"##), "{uri}");
         // The picker itself is on the page of the preferences only.
@@ -1319,8 +1307,7 @@ async fn language_follows_the_browser_until_the_user_chooses() {
     assert_eq!(cookie_of(&r), "oxydeck_lang=fr");
     // Back to the page the choice came from, and to no other address.
     for (from, to) in [
-        ("http://localhost:8080/history?instance=2&q=a%20b&page=3", "/history?instance=2&q=a%20b&page=3"),
-        ("http://localhost:8080/history", "/history"),
+        ("http://localhost:8080/instances/3/history?q=a", "/instances"),
         ("http://localhost:8080/instances/3", "/instances/3"),
         ("http://localhost:8080/instances/3/edit", "/instances/3/edit"),
         // After a refused submission, the displayed address cannot be opened by a link.
@@ -1374,49 +1361,38 @@ async fn fake_sab(prefix: &str, n: i64, first: i64) -> wiremock::MockServer {
     server
 }
 
+/// The history has no page of its own: that of a SABnzbd instance asks for it, qBittorrent has its list of torrents.
 #[tokio::test]
-async fn history_mixes_instances_and_names_them() {
-    let (app, st) = app(true);
-    let (a, b) = (fake_sab("alpha-", 60, 1000).await, fake_sab("beta-", 3, 1585).await);
-    for (name, url) in [("nas", a.uri()), ("seedbox", b.uri()), ("offline", "http://127.0.0.1:9".into())] {
-        let f = format!("kind=sabnzbd&name={name}&base_url={url}&secret=k&enabled=on");
+async fn the_history_is_in_the_page_of_its_instance() {
+    let (app, _) = app(true);
+    let sab = fake_sab("alpha-", 3, 1000).await;
+    for (name, kind, url) in [
+        ("nas", "sabnzbd", sab.uri()),
+        ("seedbox", "qbittorrent", sab.uri()),
+        ("offline", "sabnzbd", "http://127.0.0.1:9".into()),
+    ] {
+        let f = format!("kind={kind}&name={name}&base_url={url}&username=u&secret=k&enabled=on");
         assert_eq!(app.clone().oneshot(form("/instances", &f)).await.unwrap().status(), StatusCode::SEE_OTHER);
     }
-    let html = async |uri: &str| body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
-    let names = |page: &str| -> Vec<String> {
-        page.split(r#"class="name" title=""#).skip(1).map(|s| s.split('"').next().unwrap().to_string()).collect()
-    };
-
-    // Most recent first, all instances mixed; the one that does not answer is flagged without hiding the others.
-    let first = html("/history?per=50").await;
-    let rows = names(&first);
-    assert_eq!(rows[..6], ["beta-2", "beta-1", "alpha-59", "beta-0", "alpha-58", "alpha-57"]);
-    assert_eq!(rows.len(), 50);
-    assert!(
-        first.contains(">nas</a>")
-            && first.contains(">seedbox</a>")
-            && first.contains("63 téléchargements")
-            && first.contains("Page 1 sur 2")
-    );
-    assert!(first.contains("offline : SABnzbd injoignable"));
-    // Page 2 picks up exactly where page 1 ends.
-    let second = names(&html("/history?per=50&page=2").await);
-    assert_eq!((second.len(), second[0].as_str(), second[12].as_str()), (13, "alpha-12", "alpha-0"));
-
-    let seedbox = st.store.list().unwrap().iter().find(|i| i.name == "seedbox").unwrap().id;
-    let only = html(&format!("/history?instance={seedbox}")).await;
-    assert_eq!(names(&only), ["beta-2", "beta-1", "beta-0"]);
-    assert!(!only.contains("SABnzbd injoignable"));
-    assert_eq!(names(&html("/history?instance=999&per=50").await).len(), 50, "unknown instance: all");
+    let get = async |uri: &str| app.clone().oneshot(get_req(uri)).await.unwrap();
+    assert_eq!(get("/history").await.status(), StatusCode::NOT_FOUND);
+    assert!(!body(get("/").await).await.contains("/history"));
+    let page = body(get("/instances/1").await).await;
+    assert!(page.contains(r#"hx-get="/instances/1/history" hx-trigger="load""#) && !page.contains("alpha-"));
+    assert!(!body(get("/instances/2").await).await.contains("/history"));
+    assert_eq!(get("/instances/2/history").await.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    // A list only, never a page in the page; one that does not answer says so and keeps trying.
+    let list = body(get("/instances/1/history").await).await;
+    assert!(list.contains("alpha-2") && !list.contains("<html") && list.contains(r#"hx-trigger="every"#));
+    let down = body(get("/instances/3/history").await).await;
+    assert!(down.contains("SABnzbd injoignable") && down.contains(r#"hx-trigger="every"#));
 }
 
 #[tokio::test]
 async fn history_shows_ten_twenty_or_fifty_lines() {
     let (app, _) = app(true);
-    // Same dates across instances: paging must neither repeat nor miss anything.
-    let (a, b) = (fake_sab("alpha-", 30, 1000).await, fake_sab("beta-", 25, 1000).await);
-    let empty = fake_sab("", 0, 0).await;
-    for (name, url) in [("a", a.uri()), ("b", b.uri()), ("c", empty.uri())] {
+    let (full, empty) = (fake_sab("alpha-", 55, 1000).await, fake_sab("", 0, 0).await);
+    for (name, url) in [("a", full.uri()), ("b", empty.uri())] {
         app.clone()
             .oneshot(form("/instances", &format!("kind=sabnzbd&name={name}&base_url={url}&secret=k&enabled=on")))
             .await
@@ -1429,46 +1405,43 @@ async fn history_shows_ten_twenty_or_fifty_lines() {
             .map(|s| s.split('"').next().unwrap().to_string())
             .collect::<Vec<_>>()
     };
-    let chosen = |page: &str, n: u64| page.contains(&format!("<option selected>{n}</option>"));
 
     for (per, sizes) in [(10, vec![10, 10, 10, 10, 10, 5]), (20, vec![20, 20, 15]), (50, vec![50, 5])] {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = vec![];
         for (i, size) in sizes.iter().enumerate() {
-            let page = html(&format!("/history?per={per}&page={}", i + 1)).await;
+            let page = html(&format!("/instances/1/history?per={per}&page={}", i + 1)).await;
             let rows = names(&page);
             assert_eq!(rows.len(), *size, "{per}, page {}", i + 1);
             assert!(
-                page.contains(&format!("Page {} sur {}", i + 1, sizes.len()))
-                    && page.contains("55 téléchargements")
-                    && chosen(&page, per)
+                page.contains(&format!("Page {} sur {}", i + 1, sizes.len())) && page.contains("55 téléchargements")
             );
             seen.extend(rows);
         }
-        assert_eq!(seen.len(), 55, "{per}");
+        assert_eq!(seen, (0..55).rev().map(|i| format!("alpha-{i}")).collect::<Vec<_>>(), "{per}");
         // Page too far: the last one, not an empty list.
-        let late = html(&format!("/history?per={per}&page=40")).await;
+        let late = html(&format!("/instances/1/history?per={per}&page=40")).await;
         assert!(
             names(&late).len() == *sizes.last().unwrap() && late.contains(&format!("Page {0} sur {0}", sizes.len()))
         );
     }
-    for odd in ["/history", "/history?per=", "/history?per=30", "/history?per=0", "/history?per=-1", "/history?per=abc"]
-    {
-        let page = html(odd).await;
-        assert!(names(&page).len() == 20 && chosen(&page, 20), "{odd}");
+    for odd in ["", "?per=", "?per=30", "?per=0", "?per=-1", "?per=abc"] {
+        assert_eq!(names(&html(&format!("/instances/1/history{odd}")).await).len(), 20, "{odd}");
     }
-    // Links keep the size, the instance and the search.
-    let page = html("/history?instance=1&q=alpha-2&per=10&page=1").await;
-    assert!(
-        page.contains("30 téléchargements") && page.contains(r#"href="/history?instance=1&q=alpha-2&per=10&page=2""#)
-    );
-    assert!(html("/history?instance=3&q=rien&page=3").await.contains("Rien ne correspond"));
+    // Its buttons and its refresh keep the size and the search, whatever is typed.
+    let page = html("/instances/1/history?q=a%26b+%22c&per=10&page=1").await;
+    let at = |n: u64| format!(r#"hx-get="/instances/1/history?q=a%26b+%22c&#38;per=10&#38;page={n}""#);
+    assert!(page.contains(&at(1)) && page.contains(&at(2)), "{page}");
+    assert!(html("/instances/2/history?q=rien&page=3").await.contains("Rien ne correspond"));
 
-    // The choice is kept for later visits; a link carrying another size does not change it.
-    let r = app.clone().oneshot(form("/history/per-page", "per=50&instance=1&q=a%26b+c")).await.unwrap();
-    assert_eq!(r.headers()["location"], "/history?instance=1&q=a%26b+c&per=50");
-    assert!(chosen(&html("/history?per=10").await, 10) && chosen(&html("/history").await, 50));
-    app.clone().oneshot(form("/history/per-page", "per=9999")).await.unwrap();
-    assert!(chosen(&html("/history").await, 50));
+    // The choice is kept for later visits; an address carrying another size does not change it.
+    let choose =
+        async |fields: &str| body(app.clone().oneshot(form("/instances/1/history", fields)).await.unwrap()).await;
+    let page = choose("per=50&q=alpha").await;
+    assert!(names(&page).len() == 50 && page.contains("q=alpha"));
+    assert_eq!(names(&html("/instances/1/history?per=10").await).len(), 10);
+    assert_eq!(names(&html("/instances/1/history").await).len(), 50);
+    assert!(html("/instances/1").await.contains("<option selected>50</option>"));
+    assert_eq!(names(&choose("per=9999").await).len(), 50);
 }
 
 #[tokio::test]

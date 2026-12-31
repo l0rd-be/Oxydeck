@@ -44,10 +44,11 @@
   };
   const send = (url, fields) => ask(url, { method: "POST", body: new URLSearchParams(fields) });
 
-  // The history URL carries the page, the filters and the search.
   const refresh = () => {
+    // Its own address carries the page and the search.
+    const ended = $("history");
+    if (ended) htmx.ajax("GET", ended.getAttribute("hx-get"), { source: ended, target: ended, swap: "outerHTML" });
     if ($("users")) return htmx.ajax("GET", "/users", { source: "#users", target: "#users", select: "#users", swap: "outerHTML" });
-    if ($("history")) return htmx.ajax("GET", location.pathname + location.search, "#history");
     const [target, select, swap] = $("queue") ? ["#queue", "#queue > *", "innerHTML settle:0ms"] : ["#fleet", "#fleet", "outerHTML"];
     return htmx.ajax("GET", location.pathname, { source: target, target, select, swap });
   };
