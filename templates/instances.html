@@ -20,7 +20,7 @@
         <td class="instance-name"><a class="name" href="/instances/{{ r.id }}">{{ r.name }}</a></td>
         <td>{{ r.kind }}</td>
         <td class="muted url">{{ r.url }}</td>
-        <td><span class="who" data-state="{{ r.state }}">{{ crate::web::icon("server-2") }}{{ r.state_label }}</span></td>
+        <td class="state-cell"><span class="who" data-state="{{ r.state }}">{{ crate::web::icon("server-2") }}<span>{{ r.state_label }}</span></span></td>
         <td class="menu-cell">
           {% call m::row_menu_button(format!("i{}", r.id), t!("Actions for {0}", r.name)) %}{% endcall %}
           <div class="rank-menu row-menu" id="menu-i{{ r.id }}" popover role="group" aria-label="{{ t!("Actions for {0}", r.name) }}" data-name="{{ r.name }}">
