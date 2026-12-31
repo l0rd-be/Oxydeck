@@ -151,6 +151,9 @@ async fn security_headers(req: Request, next: Next) -> Response {
     ] {
         resp.headers_mut().insert(name, HeaderValue::from_static(value));
     }
+    // Pages and figures belong to an account: nothing keeps them, so "Back" shows none after sign-out.
+    // Static files say themselves how long they last.
+    resp.headers_mut().entry(header::CACHE_CONTROL).or_insert(HeaderValue::from_static("no-store"));
     resp
 }
 

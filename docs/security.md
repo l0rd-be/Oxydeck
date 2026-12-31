@@ -19,6 +19,7 @@
 - The signature of the OpenID Connect ID token is not checked: Oxydeck gets the token straight from the provider, never
   through the browser, and the specification then accepts the TLS connection in its place. That is why the issuer must
   be an `https://` address, except on the same machine. Issuer, audience, expiry and nonce are checked
+- Pages and figures are never cached (`Cache-Control: no-store`): after signing out, "Back" shows none of them
 - Errors of the database or the system go to the log, never to the page
 
 Serve Oxydeck over `https://`, behind a reverse proxy that handles TLS; browser notifications need it too, away from
