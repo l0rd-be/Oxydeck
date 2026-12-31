@@ -263,10 +263,11 @@ async fn a_hidden_instance_leaves_no_trace() {
     ];
     let pages = async |role: Role| {
         let mut all = vec![];
+        let made = regex::Regex::new(r#" data-at="\d+""#).unwrap();
         for uri in uris {
             let page = body(send(&app, get_req(uri), &session(&st, role)).await).await;
             // The time it was made is the one thing that may change.
-            all.push(regex::Regex::new(r#" data-at="\d+""#).unwrap().replace(&page, "").into_owned());
+            all.push(made.replace(&page, "").into_owned());
         }
         all
     };
