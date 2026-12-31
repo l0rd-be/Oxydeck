@@ -149,9 +149,10 @@ pub struct Status {
     pub up_limit: Option<Limit>,
     /// What is still to download, even beyond what `queue` holds.
     pub queue_count: u32,
-    /// Bytes received and sent since the start, if the software gives them.
-    pub total_down: Option<u64>,
-    pub total_up: Option<u64>,
+    /// Bytes still to receive for the whole queue, even beyond what `queue` holds, if the software gives them.
+    pub left_bytes: Option<u64>,
+    /// Downloads that failed in the last day (SABnzbd), or torrents in error now (qBittorrent). `None`: not known.
+    pub failures: Option<u32>,
     /// What is still to download.
     pub queue: Vec<QueueItem>,
     /// Complete torrents still in qBittorrent, seeding or not, most recent first.
@@ -160,6 +161,14 @@ pub struct Status {
 }
 
 impl Status {
+    /// What is still to receive. `None` for a queue longer than what was read, if the software gives no total.
+    pub fn left(&self) -> Option<u64> {
+        if self.queue.len() < self.queue_count as usize {
+            return self.left_bytes;
+        }
+        Some(self.queue.iter().map(|q| q.left_bytes).sum())
+    }
+
     /// A download by its identifier, complete or not.
     pub fn item(&self, id: &str) -> Option<&QueueItem> {
         self.queue.iter().chain(&self.complete).find(|q| q.id == id)

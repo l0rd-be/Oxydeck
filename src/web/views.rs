@@ -156,6 +156,9 @@ pub struct CardView {
     pub free: Value,
     pub disk_alert: Option<DiskAlert>,
     pub queue: Value,
+    /// Share of the queue already received, in percent.
+    pub progress: Option<u64>,
+    pub idle: bool,
     pub limit: Value,
     pub limited: bool,
     pub paused: bool,
@@ -215,6 +218,8 @@ impl CardView {
             free: Value::with_zero(live.and_then(|s| s.free_bytes), fmt_bytes),
             disk_alert: live.and_then(|s| DiskView::of(inst, s).alert),
             queue: Value::new(live.map(|s| s.queue_count.into()), count),
+            progress: live.and_then(progress),
+            idle: inst.enabled && live.is_some_and(is_idle),
             limit: Value(st.map(|s| fmt_limit(&s.limit))),
             limited: st.is_some_and(|s| s.limit != Limit::None),
             paused,
@@ -469,6 +474,18 @@ pub struct LoginPage {
 
 /// Seconds until the queue is received, at the speed of the moment. The software's own figure is not used when the
 /// whole queue is known: qBittorrent's only counts the torrents being received, not those that wait.
+/// Connected, with nothing going on and nothing to do.
+fn is_idle(s: &Status) -> bool {
+    !s.paused && s.speed_bps == 0 && s.up_bps.unwrap_or(0) == 0 && s.queue_count == 0
+}
+
+/// How much of the queue is received, in percent. Nothing without a queue, or for one too long to be read whole.
+fn progress(s: &Status) -> Option<u64> {
+    let size: u64 = s.queue.iter().map(|q| q.size_bytes).sum();
+    let whole = s.queue.len() >= s.queue_count as usize;
+    (whole && size > 0).then(|| size.saturating_sub(s.left()?).checked_mul(100).map(|n| n / size))?
+}
+
 pub fn time_left(s: &Status) -> Option<u64> {
     if s.paused || s.speed_bps == 0 {
         return None;
@@ -737,29 +754,65 @@ pub struct Totals {
     pub queue: u32,
     /// Until every queue is done: the instances work side by side, so the longest estimate.
     pub eta: Value,
-    pub received: Value,
-    pub sent: Value,
-    /// Sent / received, over the instances that send only.
-    pub ratio: Option<String>,
+    /// When that will be, in ms: the page writes it in the time zone of the browser.
+    pub end: Option<i64>,
+    /// Nothing is received, sent or queued.
+    pub idle: bool,
+    pub left: Value,
+    /// Complete torrents that are not paused. Absent without qBittorrent.
+    pub seeding: Option<usize>,
+    pub failures: Value,
+    /// Instances they are on: id, name, how many.
+    pub failed: Vec<(i64, String, u32)>,
+    pub lowest: Option<Lowest>,
+}
+
+/// Instance with the least free space.
+pub struct Lowest {
+    pub id: i64,
+    pub name: String,
+    pub free: Value,
+    /// Level of its disk alert, empty if there is none.
+    pub level: &'static str,
 }
 
 impl Totals {
     pub fn new(all: &[(Instance, Snapshot)]) -> Self {
-        let live: Vec<&Status> =
-            all.iter().filter(|(i, s)| i.enabled && s.online).filter_map(|(_, s)| s.status.as_deref()).collect();
+        let on: Vec<(&Instance, &Status)> = all
+            .iter()
+            .filter(|(i, s)| i.enabled && s.online)
+            .filter_map(|(i, s)| Some((i, s.status.as_deref()?)))
+            .collect();
+        let live: Vec<&Status> = on.iter().map(|(_, s)| *s).collect();
         let sum = |f: fn(&Status) -> Option<u64>| live.iter().copied().filter_map(f).reduce(|a, b| a + b);
-        let sent = sum(|s| s.total_up).filter(|b| *b > 0);
-        let received_by_senders = sum(|s| s.total_up.and(s.total_down)).filter(|b| *b > 0);
+        let eta = live.iter().copied().filter_map(time_left).max();
+        let lowest = on.iter().filter_map(|(i, s)| Some((s.free_bytes?, *i, *s))).min_by_key(|(free, ..)| *free);
         Totals {
             enabled: all.iter().filter(|(i, _)| i.enabled).count(),
             online: live.len(),
             down: Value::new(sum(|s| Some(s.speed_bps)), fmt_speed),
             up: sum(|s| s.up_bps).map(|b| Value::new(b, fmt_speed)),
             queue: live.iter().map(|s| s.queue_count).sum(),
-            eta: Value::new(live.iter().copied().filter_map(time_left).max(), fmt_duration),
-            received: Value::new(sum(|s| s.total_down), fmt_bytes),
-            sent: Value::new(sent, fmt_bytes),
-            ratio: sent.zip(received_by_senders).map(|(up, down)| decimal(up as f64 / down as f64)),
+            eta: Value::new(eta, fmt_duration),
+            end: eta.map(|secs| crate::hub::now_ms() + secs as i64 * 1000),
+            idle: !live.is_empty() && live.iter().all(|s| is_idle(s)),
+            left: Value::new(sum(Status::left), fmt_bytes),
+            seeding: live
+                .iter()
+                .filter(|s| s.up_bps.is_some())
+                .map(|s| s.complete.iter().filter(|q| !q.paused).count())
+                .reduce(|a, b| a + b),
+            failures: Value::with_zero(sum(|s| s.failures.map(Into::into)), count),
+            failed: on
+                .iter()
+                .filter_map(|(i, s)| Some((i.id, i.name.clone(), s.failures.filter(|n| *n > 0)?)))
+                .collect(),
+            lowest: lowest.map(|(free, i, s)| Lowest {
+                id: i.id,
+                name: i.name.clone(),
+                free: Value::with_zero(Some(free), fmt_bytes),
+                level: DiskView::of(i, s).alert.map_or("", |a| a.level),
+            }),
         }
     }
 }
@@ -1193,16 +1246,10 @@ mod tests {
             .await;
 
         // An idle instance: neither "0 o/s" nor "0 s", but the full disk and the limit stay written.
-        let idle = Status {
-            up_bps: Some(0),
-            eta_secs: Some(0),
-            free_bytes: Some(0),
-            total_up: Some(0),
-            total_down: Some(0),
-            ..Default::default()
-        };
+        let idle = Status { up_bps: Some(0), eta_secs: Some(0), free_bytes: Some(0), ..Default::default() };
         let all = [fleet(Kind::Qbittorrent, true, Some(idle))];
         let c = CardView::new(&all[0].0, Some(all[0].1.clone()), None);
+        assert!(c.idle && c.progress.is_none() && Totals::new(&all).idle);
         assert!([&c.speed, &c.up, &c.eta, &c.queue].into_iter().all(Value::is_none));
         assert_eq!((c.free.to_string(), c.limit.to_string()), ("0 o".into(), "aucune".into()));
         // Offline, the last figures disappear.
@@ -1216,10 +1263,10 @@ mod tests {
         };
         let gone = Snapshot { at: 1, status: Some(last.into()), ..Default::default() };
         let c = CardView::new(&all[0].0, Some(gone), None);
-        assert!([&c.speed, &c.up, &c.eta, &c.free, &c.queue].into_iter().all(Value::is_none));
+        assert!([&c.speed, &c.up, &c.eta, &c.free, &c.queue].into_iter().all(Value::is_none) && !c.idle);
         let t = Totals::new(&all);
-        assert!([&t.down, &t.received, &t.sent].into_iter().all(Value::is_none));
-        assert_eq!((t.up, t.queue, t.ratio), (Some(Value::NONE), 0, None));
+        assert!([&t.down, &t.left, &t.eta].into_iter().all(Value::is_none) && t.end.is_none());
+        assert_eq!((t.up, t.queue, t.seeding, t.failures.to_string()), (Some(Value::NONE), 0, Some(0), dash.into()));
     }
 
     /// Time left: what is still to receive at the speed of the moment, the same sum for both kinds of software.
@@ -1493,11 +1540,18 @@ mod tests {
     fn totals_add_up_only_what_can_be_added() {
         let _fr = crate::i18n::french();
         const GIB: u64 = 1 << 30;
+        let part = |left: u64, paused| QueueItem {
+            size_bytes: 4 * GIB,
+            left_bytes: left * GIB,
+            paused,
+            ..torrent("a", Priority::Off)
+        };
         let sab = Status {
             speed_bps: 1 << 20,
             free_bytes: Some(50 * GIB),
             queue_count: 2,
-            total_down: Some(8 * GIB),
+            queue: vec![part(4, false), part(1, false)],
+            failures: Some(2),
             ..Default::default()
         };
         let qbit = Status {
@@ -1505,27 +1559,37 @@ mod tests {
             up_bps: Some(1 << 20),
             free_bytes: Some(5 * GIB),
             queue_count: 1,
-            total_down: Some(2 * GIB),
-            total_up: Some(3 * GIB),
+            queue: vec![part(2, false)],
+            complete: vec![part(0, false), part(0, true), part(0, false)],
+            failures: Some(0),
             ..Default::default()
         };
+        let named = |name: &str, (mut inst, snap): (Instance, Snapshot)| {
+            inst.name = name.into();
+            (inst, snap)
+        };
         let mut all = vec![
-            fleet(Kind::Sabnzbd, true, Some(sab)),
+            named("nas", fleet(Kind::Sabnzbd, true, Some(sab.clone()))),
             fleet(Kind::Sabnzbd, true, None),
             fleet(Kind::Sabnzbd, false, None),
         ];
         let t = Totals::new(&all);
-        assert_eq!(
-            (t.online, t.enabled, t.up, t.sent, t.ratio),
-            (1, 2, None, Value::NONE, None),
-            "SABnzbd alone: nothing sent"
-        );
+        assert_eq!((t.online, t.enabled, t.up, t.seeding), (1, 2, None, None), "SABnzbd alone: nothing sent");
 
-        all.push(fleet(Kind::Qbittorrent, true, Some(qbit)));
+        all.push(named("seedbox", fleet(Kind::Qbittorrent, true, Some(qbit))));
         let t = Totals::new(&all);
-        assert_eq!((t.online, t.enabled, t.queue), (2, 3, 3));
-        let shown = [&t.down, &t.received, &t.sent].map(ToString::to_string);
-        assert_eq!(shown, ["2,00 Mo/s", "10,0 Go", "3,00 Go"]);
-        assert_eq!(t.ratio.as_deref(), Some("1,50"), "ratio without SABnzbd's bytes");
+        assert_eq!((t.online, t.enabled, t.queue, t.seeding, t.idle), (2, 3, 3, Some(2), false));
+        assert_eq!([&t.down, &t.left, &t.failures].map(ToString::to_string), ["2,00 Mo/s", "7,00 Go", "2"]);
+        assert_eq!(t.failed, [(1, "nas".into(), 2)], "only where there are some");
+        let lowest = t.lowest.unwrap();
+        assert_eq!((lowest.name.as_str(), lowest.free.to_string()), ("seedbox", "5,00 Go".into()));
+        // The slowest one: 5 GB at 1 MB/s.
+        let secs = (t.end.unwrap() - crate::hub::now_ms()) / 1000;
+        assert!((5110..=5120).contains(&secs), "{secs}");
+
+        assert_eq!(progress(&sab), Some(37));
+        // Longer than what was read: the total of the software, and no share.
+        let long = Status { queue_count: 80, left_bytes: Some(9 * GIB), ..sab };
+        assert_eq!((long.left(), progress(&long)), (Some(9 * GIB), None));
     }
 }
