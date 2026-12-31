@@ -8,7 +8,7 @@
   <h1 class="with-logo">{{ s.card.name }}<img class="kind-logo" src="/assets/logos/{% if s.card.is_qbit %}qbittorrent{% else %}sabnzbd{% endif %}.svg?v={{ crate::web::asset_v() }}" alt="{{ s.card.kind }}" title="{{ s.card.kind }}" width="32" height="32"></h1>
   <div class="head-actions">
   {% include "add_button.html" %}
-  {% if nav.me.can(Action::ManageInstances) %}<a class="btn ghost" id="edit-instance" href="/instances/{{ s.card.id }}/edit" data-dialog="instance-dialog" data-src="/instances/{{ s.card.id }}/edit">{{ crate::web::icon("pencil") }}{{ t!("Edit") }}</a>{% endif %}
+  {% if nav.me.can(Action::ManageInstances) %}<a class="btn ghost add-btn" id="edit-instance" title="{{ t!("Edit") }}" href="/instances/{{ s.card.id }}/edit" data-dialog="instance-dialog" data-src="/instances/{{ s.card.id }}/edit">{{ crate::web::icon("pencil") }}<span>{{ t!("Edit") }}</span></a>{% endif %}
   </div>
 </div>
 
@@ -18,6 +18,10 @@
       {% include "stats_body.html" %}
     </div>
     {% if s.can_control && s.card.state != "off" %}
+    <div class="limits">
+    {# On a narrow page only, where the forms are folded under it: the limits in force stay written above. #}
+    <button type="button" class="fold-limits" id="fold-limits" aria-expanded="false" aria-controls="limit-forms">{{ crate::web::icon("gauge") }}{{ t!("Speed limits") }}{{ crate::web::icon("chevron-down") }}</button>
+    <div id="limit-forms">
     {% for (dir, label) in s.card.limit_forms() %}
     {# Two forms: Enter in the field sends what was typed, not the first preset. #}
     <div class="limit" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
@@ -38,6 +42,8 @@
       </form>
     </div>
     {% endfor %}
+    </div>
+    </div>
     {% endif %}
   </section>
 

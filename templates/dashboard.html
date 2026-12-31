@@ -10,7 +10,7 @@
     <h1>{{ t!("Dashboard") }}</h1>
     <div class="head-actions">
       {% include "add_button.html" %}
-      {% if nav.me.can(Action::ManageInstances) %}<button type="button" class="btn ghost" id="add-instance" data-dialog="instance-dialog" data-template="instance-new">{{ crate::web::icon("server-2") }}{{ t!("Add an instance") }}</button>{% endif %}
+      {% if nav.me.can(Action::ManageInstances) %}<button type="button" class="btn ghost add-btn" id="add-instance" data-dialog="instance-dialog" data-template="instance-new" title="{{ t!("Add an instance") }}">{{ crate::web::icon("server-2") }}<span>{{ t!("Add an instance") }}</span></button>{% endif %}
     </div>
   </div>
 
