@@ -7,6 +7,10 @@
 <p align="center">Lightweight self-hosted dashboard for SABnzbd and qBittorrent, written in Rust</p>
 
 <p align="center">
+  <a href="https://l0rd-be.github.io/Oxydeck/"><b>Website</b></a> · <a href="https://l0rd-be.github.io/Oxydeck/docs/">Documentation</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/l0rd-be/Oxydeck/actions/workflows/ci.yml"><img src="https://github.com/l0rd-be/Oxydeck/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/l0rd-be/Oxydeck/releases/latest"><img src="https://img.shields.io/github/v/release/l0rd-be/Oxydeck?label=release&color=b7410e" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="Licence: GPL-3.0-or-later"></a>
@@ -18,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/demo-dark.webp" alt="Signing in to Oxydeck, then the dashboard with two instances and their speed chart, then the page of the qBittorrent instance">
+  <img src="docs/screenshots/demo-dark.webp" alt="Signing in to Oxydeck, then the dashboard with its instances and their speed chart, then a torrent moved to the top with the priority gauge">
 </p>
 
 Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and
