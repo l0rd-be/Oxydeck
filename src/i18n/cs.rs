@@ -160,7 +160,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("{0}% received", "Přijato {0}\u{a0}%"),
     ("Estimated end", "Odhadovaný konec"),
     ("Recent failures", "Nedávné chyby"),
-    ("Lowest free space", "Nejméně volného místa"),
     ("Ratio", "Poměr"),
     ("Current speed", "Aktuální rychlost"),
     ("Free", "Volné"),
@@ -465,4 +464,13 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Repairing", "Oprava"),
     ("Extracting", "Rozbalování"),
     ("Running a script", "Běží skript"),
+    // Filters of the torrents
+    ("Uploaded", "Odesláno"),
+    ("Tag", "Štítek"),
+    ("No tag", "Bez štítku"),
+    ("Tracker", "Tracker"),
+    ("No tracker", "Bez trackeru"),
+    ("No category", "Bez kategorie"),
+    ("Filters", "Filtry"),
+    ("Clear filters", "Zrušit filtry"),
 ];

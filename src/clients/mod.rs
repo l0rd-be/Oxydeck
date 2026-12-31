@@ -128,6 +128,8 @@ pub struct QueueItem {
     pub source: Option<String>,
     /// Sent over received (qBittorrent only). Negative: too large for qBittorrent to say.
     pub ratio: Option<f64>,
+    /// Sent since it was added (qBittorrent only).
+    pub sent_bytes: Option<u64>,
     /// Upload speed of a complete torrent, 0 otherwise.
     pub up_bps: u64,
 }

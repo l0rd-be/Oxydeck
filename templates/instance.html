@@ -128,19 +128,49 @@
     {% if s.can_control && !queue.rows.is_empty() %}
     {# What is ticked is kept by dialogs.js, which ticks it again after each refresh. #}
     <div class="bulk">
-      <label class="check"><input type="checkbox" id="pick-all">{{ t!("Select all") }}</label>
-      <button type="button" class="btn ghost small" id="delete-picked" data-picked="/instances/{{ s.card.id }}/queue/clear" hidden>{{ crate::web::icon("trash") }}{{ t!("Delete selection") }} <span class="muted" data-count></span></button>
+      <span class="picked-count" data-count="{{ t!("Selected: {0}", "{0}") }}"></span>
+      <button type="button" class="btn ghost small" id="unpick">{{ t!("Cancel") }}</button>
+      <button type="button" class="btn danger small" id="delete-picked" data-picked="/instances/{{ s.card.id }}/queue/clear" hidden>{{ crate::web::icon("trash") }}{{ t!("Delete selection") }} <span data-picked-count></span></button>
     </div>
     {% endif %}
     {% if !queue.filters.is_empty() %}
-    <nav class="queue-filters" aria-label="{{ t!("Torrents") }}">
-      {% for f in queue.filters %}<a class="btn ghost small" id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(f.show, 1)|safe }}>{{ f.label }} <span class="muted">{{ f.count }}</span></a>{% endfor %}
+    <nav class="pills queue-filters" aria-label="{{ t!("Torrents") }}">
+      {% for f in queue.filters %}<a id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(queue.list(f.show))|safe }}>{{ f.label }} <span>{{ f.count }}</span></a>{% endfor %}
     </nav>
     {% endif %}
     {% if s.card.is_qbit %}
     {# What is shown goes with every refresh and action: they answer with the same. #}
     <input type="hidden" name="show" value="{{ queue.show }}" data-shown>
     <input type="hidden" name="page" value="{{ queue.page }}" data-shown>
+    {% for (name, value) in queue.asked.fields() %}{% if name != "q" || s.card.state == "off" %}<input type="hidden" name="{{ name }}" value="{{ value }}" data-shown>{% endif %}{% endfor %}
+    {% endif %}
+    {% if !queue.filters.is_empty() %}
+    {% if s.card.state != "off" %}
+    {# A magnifier until it is used: forms.js opens the field. #}
+    <div class="find{% if !queue.asked.q.is_empty() %} used{% endif %}">
+      <button type="button" class="btn ghost small" id="open-find" title="{{ t!("Search by name…") }}" aria-label="{{ t!("Search by name…") }}">{{ crate::web::icon("search") }}</button>
+      <input type="search" id="find-torrent" name="q" value="{{ queue.asked.q }}" data-shown placeholder="{{ t!("Search by name…") }}" aria-label="{{ t!("Search by name…") }}" autocomplete="off" hx-get="/instances/{{ s.card.id }}" hx-trigger="input changed delay:300ms" hx-vals='{"page":"1"}' hx-replace-url="true" hx-sync="#queue:replace">
+    </div>
+    {% endif %}
+    {% if !queue.columns.is_empty() %}
+    <button type="button" class="btn ghost small" id="filter-by" popovertarget="menu-filters">{{ crate::web::icon("filter") }}{{ t!("Filters") }}{% if queue.chosen() > 0 %}<span class="how-many">{{ queue.chosen() }}</span>{% endif %}</button>
+    {# A choice leaves it open, to make another: forms.js opens it again on the answer. #}
+    <div class="rank-menu filters-menu" id="menu-filters" popover role="group" aria-label="{{ t!("Filters") }}">
+      {% for c in queue.columns %}
+      <p id="by-{{ c.key }}">{{ c.label }}</p>
+      <div role="group" aria-labelledby="by-{{ c.key }}">
+        {% for o in c.choices %}<a class="option" id="by-{{ c.key }}-{{ loop.index }}"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.toggled()))|safe }}>{{ c.short(o.label) }}</a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if queue.chosen() > 0 %}
+    <div class="chosen">
+      {% for c in queue.columns %}{% if let Some(name) = c.chosen %}<a class="option" id="drop-{{ c.key }}" aria-current="true" title="{{ t!("{0}: {1}", c.label, name) }}" aria-label="{{ t!("Remove {0}", name) }}" {{ s.card.shown(queue.choose(c.key, ""))|safe }}><span>{{ c.short(name) }}</span>{{ crate::web::icon("x") }}</a>{% endif %}{% endfor %}
+      <a class="unfilter" id="unfilter" {{ s.card.shown(queue.unfiltered())|safe }}>{{ t!("Clear filters") }}</a>
+    </div>
+    {% endif %}
+    {% endif %}
     {% endif %}
   </div>
   {% if let Some(msg) = flash %}<p class="alert" role="alert" data-flash>{{ msg }}</p>{% endif %}
@@ -148,7 +178,7 @@
   <p class="muted">{% if s.card.is_qbit %}{{ t!("No torrent") }}{% else %}{{ t!("Nothing queued") }}{% endif %}</p>
   {% else %}
   <table class="table{% if s.card.is_qbit %} torrents{% endif %}">
-    <thead><tr>{% if s.can_control %}<th class="acts"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th>{% if s.card.is_qbit %}<th class="num ratio">{{ t!("Ratio") }}</th>{% endif %}<th class="num">{{ t!("Time") }}</th></tr></thead>
+    <thead><tr>{% if s.can_control %}<th class="acts"><label class="check"><input type="checkbox" id="pick-all">{{ t!("Select all") }}</label></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th>{% if s.card.is_qbit %}<th class="num ratio">{{ t!("Ratio") }}</th><th class="num sent">{{ t!("Uploaded") }}</th>{% endif %}<th class="num">{{ t!("Time") }}</th></tr></thead>
     <tbody>
       {% for q in queue.rows %}
       <tr>
@@ -156,13 +186,16 @@
         <td class="acts" hx-vals='{"item":"{{ q.id }}"}'>
           {% if !q.id.is_empty() %}
           <label class="icon-btn pick"><input type="checkbox" id="pick-{{ q.id }}" data-pick="{{ q.id }}" data-name="{{ q.name }}" aria-label="{{ t!("Select {0}", q.name) }}"></label>
+          {# Side by side in a table; on a narrow page, a menu under a single button. #}
+          <button type="button" class="icon-btn more" id="more-acts-{{ q.id }}" popovertarget="acts-{{ q.id }}" title="{{ t!("Actions") }}" aria-label="{{ t!("Actions for {0}", q.name) }}">{{ crate::web::icon("dots-vertical") }}</button>
+          <div class="row-acts" id="acts-{{ q.id }}" popover>
           {% if q.paused %}
-          <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"resume"}' title="{{ t!("Resume") }}" aria-label="{{ t!("Resume {0}", q.name) }}">{{ crate::web::icon("play") }}</button>
+          <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"resume"}' title="{{ t!("Resume") }}" aria-label="{{ t!("Resume {0}", q.name) }}">{{ crate::web::icon("play") }}<span class="act-label">{{ t!("Resume") }}</span></button>
           {% else %}
-          <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"pause"}' title="{{ t!("[[item]] Pause") }}" aria-label="{{ t!("Pause {0}", q.name) }}">{{ crate::web::icon("pause") }}</button>
+          <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"pause"}' title="{{ t!("[[item]] Pause") }}" aria-label="{{ t!("Pause {0}", q.name) }}">{{ crate::web::icon("pause") }}<span class="act-label">{{ t!("[[item]] Pause") }}</span></button>
           {% endif %}
           {% if let Some(rank) = q.rank %}
-          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ rank.title }}" aria-label="{{ rank.label }}" {% if rank.stops.len() < 2 %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{% if rank.stops.is_empty() %}{{ crate::web::icon("equal") }}{% else %}<span class="levels">{% for stop in rank.stops %}<span data-level="{{ stop.level }}"{% if loop.index == rank.now %} data-on{% endif %}>{{ crate::web::icon(stop.icon) }}</span>{% endfor %}</span>{% endif %}</button>
+          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ rank.title }}" aria-label="{{ rank.label }}" {% if rank.stops.len() < 2 %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{% if rank.stops.is_empty() %}{{ crate::web::icon("equal") }}{% else %}<span class="levels">{% for stop in rank.stops %}<span data-level="{{ stop.level }}"{% if loop.index == rank.now %} data-on{% endif %}>{{ crate::web::icon(stop.icon) }}</span>{% endfor %}</span>{% endif %}<span class="act-label">{{ t!("Priority") }}</span></button>
           {% if rank.stops.len() > 1 %}
           {# The gauge only shows what is chosen; forms.js presses the button of the stop once it is closed. #}
           {% let last = rank.stops.len() - 1 %}
@@ -179,10 +212,9 @@
             {% for stop in rank.stops %}<button type="button" hidden data-stop="{{ stop.level }}"{% if !stop.action.is_empty() %} hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"{{ stop.action }}"}'{% endif %}>{{ stop.label }}</button>{% endfor %}
           </div>
           {% endif %}
-          {% else %}
-          <span class="icon-btn spacer">{{ crate::web::icon("equal") }}</span>
           {% endif %}
-          <button type="button" class="icon-btn" id="del-{{ q.id }}" data-delete="{{ q.id }}" data-url="/instances/{{ s.card.id }}/downloads/delete" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", q.name) }}">{{ crate::web::icon("trash") }}</button>
+          <button type="button" class="icon-btn" id="del-{{ q.id }}" data-delete="{{ q.id }}" data-url="/instances/{{ s.card.id }}/downloads/delete" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", q.name) }}">{{ crate::web::icon("trash") }}<span class="act-label">{{ t!("Delete") }}</span></button>
+          </div>
           {% endif %}
         </td>
         {% endif %}
@@ -190,7 +222,7 @@
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
         <td class="num"><span class="bar{% if q.checking %} checking{% endif %}" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
-        {% if s.card.is_qbit %}<td class="num ratio"><span class="ratio-label">{{ t!("Ratio") }}</span> {{ q.ratio }}{% if !q.up.is_none() %}<span class="sub up-speed" title="{{ t!("Upload") }}">{{ crate::web::icon("up") }}<span class="visually-hidden">{{ t!("Upload") }}</span> {{ q.up }}</span>{% endif %}</td>{% endif %}
+        {% if s.card.is_qbit %}<td class="num ratio"><span class="ratio-label">{{ t!("Ratio") }}</span> {{ q.ratio }}<span class="sub sent-total">{{ t!("Uploaded") }} {{ q.sent }}</span>{% if !q.up.is_none() %}<span class="sub up-speed" title="{{ t!("Upload") }}">{{ crate::web::icon("up") }}<span class="visually-hidden">{{ t!("Upload") }}</span> {{ q.up }}</span>{% endif %}</td><td class="num sent">{{ q.sent }}</td>{% endif %}
         <td class="num">{{ q.eta }}</td>
       </tr>
       {% endfor %}
@@ -200,8 +232,8 @@
   <nav class="pager" aria-label="{{ t!("Pages") }}">
     <span class="muted">{{ t!("Page {0} of {1}", self.queue.page, self.queue.pages) }}</span>
     <span>
-      {% if queue.page > 1 %}<a class="btn ghost small" id="page-previous" {{ s.card.shown(queue.show, queue.page - 1)|safe }}>{{ t!("Previous") }}</a>{% endif %}
-      {% if queue.page < queue.pages %}<a class="btn ghost small" id="page-next" {{ s.card.shown(queue.show, queue.page + 1)|safe }}>{{ t!("Next") }}</a>{% endif %}
+      {% if queue.page > 1 %}<a class="btn ghost small" id="page-previous" {{ s.card.shown(queue.at(queue.page - 1))|safe }}>{{ t!("Previous") }}</a>{% endif %}
+      {% if queue.page < queue.pages %}<a class="btn ghost small" id="page-next" {{ s.card.shown(queue.at(queue.page + 1))|safe }}>{{ t!("Next") }}</a>{% endif %}
     </span>
   </nav>
   {% endif %}

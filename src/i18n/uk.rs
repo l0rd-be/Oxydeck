@@ -160,7 +160,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("{0}% received", "Отримано {0}%"),
     ("Estimated end", "Орієнтовне завершення"),
     ("Recent failures", "Нещодавні помилки"),
-    ("Lowest free space", "Найменше вільного місця"),
     ("Ratio", "Коефіцієнт"),
     ("Current speed", "Поточна швидкість"),
     ("Free", "Вільно"),
@@ -465,4 +464,13 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Repairing", "Відновлення"),
     ("Extracting", "Розпакування"),
     ("Running a script", "Виконання скрипту"),
+    // Filters of the torrents
+    ("Uploaded", "Надіслано"),
+    ("Tag", "Мітка"),
+    ("No tag", "Без мітки"),
+    ("Tracker", "Трекер"),
+    ("No tracker", "Без трекера"),
+    ("No category", "Без категорії"),
+    ("Filters", "Фільтри"),
+    ("Clear filters", "Скинути фільтри"),
 ];

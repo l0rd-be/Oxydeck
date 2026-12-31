@@ -309,6 +309,7 @@ async fn buttons_follow_the_role() {
         status: "Downloading".into(),
         source: None,
         ratio: None,
+        sent_bytes: None,
         up_bps: 0,
     };
     for mut inst in st.store.list().unwrap() {

@@ -20,9 +20,9 @@
         {% if totals.idle %}
         <p class="big idle">{{ t!("Idle") }}</p>
         {% else %}
-        <p class="big"><span class="visually-hidden">{{ t!("Download") }}</span>{{ crate::web::icon("down") }}{{ totals.down }}</p>
+        <p class="big">{{ crate::web::icon("down") }}<span>{{ totals.down }}</span><span class="unit">{{ t!("Download") }}</span></p>
         {% if let Some(up) = totals.up %}
-        <p class="big up-speed"><span class="visually-hidden">{{ t!("Upload") }}</span>{{ crate::web::icon("up") }}{{ up }}</p>
+        <p class="big up-speed">{{ crate::web::icon("up") }}<span>{{ up }}</span><span class="unit">{{ t!("Upload") }}</span></p>
         {% endif %}
         {% endif %}
       </div>
@@ -68,7 +68,6 @@
       {% if let Some(n) = totals.seeding %}<div><dd>{{ n }}</dd><dt>{{ t!("Seeding") }}</dt></div>{% endif %}
       <div><dd>{{ totals.online }}/{{ totals.enabled }}</dd><dt>{{ t!("Instances connected") }}</dt></div>
       <div><dd{% if !totals.failed.is_empty() %} class="bad"{% endif %}>{{ totals.failures }}</dd><dt>{{ t!("Recent failures") }}{% for (id, name, n) in totals.failed %}<a class="sub" href="/instances/{{ id }}">{{ name }}{% if totals.failed.len() > 1 %} ({{ n }}){% endif %}</a>{% endfor %}</dt></div>
-      {% if let Some(l) = totals.lowest %}<div><dd class="{{ l.level }}">{{ l.free }}</dd><dt>{% if totals.online > 1 %}{{ t!("Lowest free space") }}<a class="sub" href="/instances/{{ l.id }}">{{ l.name }}</a>{% else %}{{ t!("Free space") }}{% endif %}</dt></div>{% endif %}
     </dl>
   </section>
 </div>

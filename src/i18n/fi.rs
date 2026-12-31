@@ -163,7 +163,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("{0}% received", "{0}\u{a0}% vastaanotettu"),
     ("Estimated end", "Arvioitu loppu"),
     ("Recent failures", "Viimeisimmät virheet"),
-    ("Lowest free space", "Vähiten vapaata tilaa"),
     ("Ratio", "Suhde"),
     ("Current speed", "Nykyinen nopeus"),
     ("Free", "Vapaana"),
@@ -476,4 +475,13 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Repairing", "Korjataan"),
     ("Extracting", "Puretaan"),
     ("Running a script", "Suoritetaan skriptiä"),
+    // Filters of the torrents
+    ("Uploaded", "Lähetetty"),
+    ("Tag", "Tunniste"),
+    ("No tag", "Ei tunnistetta"),
+    ("Tracker", "Seurantapalvelin"),
+    ("No tracker", "Ei seurantapalvelinta"),
+    ("No category", "Ei luokkaa"),
+    ("Filters", "Suodattimet"),
+    ("Clear filters", "Tyhjennä suodattimet"),
 ];

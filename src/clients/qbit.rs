@@ -84,6 +84,7 @@ struct Torrent {
     priority: Value,
     progress: Value,
     ratio: Value,
+    uploaded: Value,
     size: Value,
     amount_left: Value,
     eta: Value,
@@ -139,6 +140,7 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
             status: state(t),
             source: t.tracker.as_str().and_then(host_of),
             ratio: t.ratio.as_f64(),
+            sent_bytes: t.uploaded.as_f64().map(|v| v as u64),
             up_bps: if done { u(&t.upspeed) } else { 0 },
         }
     };

@@ -108,6 +108,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
                     status: s["status"].as_str().unwrap_or("").to_string(),
                     source: None,
                     ratio: None,
+                    sent_bytes: None,
                     up_bps: 0,
                 })
                 .collect()

@@ -103,13 +103,40 @@ pub async fn stats_fragment(State(st): State<AppState>, Viewable(inst): Viewable
 }
 
 /// Which torrents to show, and which page of them.
-#[derive(Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 pub struct QueueQuery {
     #[serde(default)]
     pub show: String,
     /// As received: anything but a number is the first page.
     #[serde(default)]
     pub page: String,
+    /// Part of the name.
+    #[serde(default)]
+    pub q: String,
+    /// The filters of the columns: "=" then the exact value, nothing after it for those that have none. Empty: no filter.
+    #[serde(default)]
+    pub cat: String,
+    #[serde(default)]
+    pub tag: String,
+    #[serde(default)]
+    pub from: String,
+    #[serde(default)]
+    pub state: String,
+}
+
+impl QueueQuery {
+    /// The name and the columns, as in an address.
+    pub fn fields(&self) -> [(&'static str, &str); 5] {
+        [("q", &self.q), ("state", &self.state), ("cat", &self.cat), ("tag", &self.tag), ("from", &self.from)]
+    }
+
+    /// Its filters with this list and this page, ready for an attribute.
+    pub fn address(&self, show: &str, page: usize) -> String {
+        let mut url = reqwest::Url::parse("http://localhost").expect("constant address");
+        url.query_pairs_mut().append_pair("show", show).append_pair("page", &page.to_string());
+        url.query_pairs_mut().extend_pairs(self.fields().iter().filter(|(_, value)| !value.is_empty()));
+        url.query().unwrap_or_default().replace('&', "&amp;")
+    }
 }
 
 pub async fn instance_page(
@@ -184,10 +211,8 @@ pub struct ItemForm {
     item: String,
     action: String,
     /// What the page shows, to answer with the same.
-    #[serde(default)]
-    show: String,
-    #[serde(default)]
-    page: String,
+    #[serde(flatten)]
+    shown: QueueQuery,
 }
 
 /// Pause, resume or priority of a single download.
@@ -197,8 +222,7 @@ pub async fn queue_action(
     Form(f): Form<ItemForm>,
 ) -> Response {
     let result = act_on_item(&st, &inst, &f).await;
-    let shown = QueueQuery { show: f.show, page: f.page };
-    let page = instance_screen(&st, &inst, &shown, result.err().map(|e| told(&e)));
+    let page = instance_screen(&st, &inst, &f.shown, result.err().map(|e| told(&e)));
     // If the clicked row was replaced in the meantime, htmx no longer finds the queue's settings and would put the whole page there.
     ([("hx-reselect", "#queue > *"), ("hx-reswap", "innerHTML settle:0ms")], page).into_response()
 }
