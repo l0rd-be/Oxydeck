@@ -64,6 +64,8 @@ SABnzbd resumes on its own a paused download whose priority changes.
 
 ### Torrents
 
+![The torrents of a qBittorrent instance, with the priority gauge of one of them open](screenshots/torrents.png)
+
 - Torrents to download come first, in the order of qBittorrent, then those that seed, most recent first, then the paused
   ones. A complete torrent stays in the list until it is removed from qBittorrent
 - Each one shows its ratio, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
