@@ -170,6 +170,31 @@
     if (menu.focus) document.getElementById(menu.focus)?.focus({ preventScroll: true });
   });
 
+  // The mark of the chosen list slides, as in the other pills. It leaves at the click, without waiting for the answer; the
+  // list it is in is then replaced, and the new one goes on from where the mark was.
+  let slid;
+  const marks = () => {
+    const mark = getComputedStyle(lists(), "::before");
+    return { left: parseFloat(mark.left), width: parseFloat(mark.width), colors: [...lists().children].map((a) => getComputedStyle(a).color) };
+  };
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    const chosen = e.detail.elt.closest(".queue-filters a");
+    if (!chosen) return;
+    for (const a of lists().children) a.toggleAttribute("aria-current", a === chosen);
+  });
+  document.addEventListener("htmx:beforeSwap", (e) => { if (e.target.id === "queue") slid = lists() && marks(); });
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (!slid || e.target.id !== "queue") return;
+    const from = slid;
+    slid = null;
+    if (!lists() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = marks(), how = { duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" };
+    [...lists().children].forEach((a, i) => { if (from.colors[i] && from.colors[i] !== to.colors[i]) a.animate({ color: [from.colors[i], to.colors[i]] }, how); });
+    // Not a number where the browser cannot anchor the mark: there, it only changes place.
+    if (Math.abs(from.left - to.left) + Math.abs(from.width - to.width) > 0.5)
+      lists().animate({ left: [`${from.left}px`, `${to.left}px`], width: [`${from.width}px`, `${to.width}px`] }, { ...how, pseudoElement: "::before" });
+  });
+
   // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
   // content, the button does not.
   const folded = () => {
