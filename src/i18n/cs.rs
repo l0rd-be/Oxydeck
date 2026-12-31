@@ -122,6 +122,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Remove UP limit", "Odebrat limit UP"),
     ("Limit removed", "Limit odebrán"),
     ("The limit is still in force", "Limit stále platí"),
+    ("Alternative limits", "Alternativní limity"),
+    ("The limits shown and set here are the alternative ones", "Zde zobrazené a nastavované limity jsou alternativní"),
     ("Missing link", "Chybí odkaz"),
     ("A magnet link goes to qBittorrent, not SABnzbd", "Odkaz magnet patří do qBittorrentu, ne do SABnzbd"),
     ("Invalid link: an http or https address is expected", "Neplatný odkaz: očekává se adresa http nebo https"),

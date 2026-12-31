@@ -152,6 +152,8 @@ pub struct CardView {
     pub up: Value,
     pub up_limit: Value,
     pub up_limited: bool,
+    /// Which pair of limits is in force; `None` where there is only one.
+    pub alt_limits: Option<bool>,
     pub state: &'static str,
     pub state_label: String,
     pub speed: Value,
@@ -213,6 +215,7 @@ impl CardView {
             is_qbit: inst.kind == Kind::Qbittorrent,
             up: Value::new(live.and_then(|s| s.up_bps), fmt_speed),
             up_limit: Value(st.and_then(|s| s.up_limit.as_ref()).map(fmt_limit)),
+            alt_limits: st.and_then(|s| s.alt_limits),
             up_limited: st.and_then(|s| s.up_limit.as_ref()).is_some_and(|l| *l != Limit::None),
             state,
             state_label,

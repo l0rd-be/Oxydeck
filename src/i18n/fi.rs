@@ -125,6 +125,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Remove UP limit", "Poista UP-rajoitus"),
     ("Limit removed", "Rajoitus poistettu"),
     ("The limit is still in force", "Rajoitus on yhä voimassa"),
+    ("Alternative limits", "Vaihtoehtoiset rajoitukset"),
+    ("The limits shown and set here are the alternative ones", "Tässä näkyvät ja asetettavat rajoitukset ovat vaihtoehtoiset"),
     ("Missing link", "Linkki puuttuu"),
     ("A magnet link goes to qBittorrent, not SABnzbd", "Magnet-linkki kuuluu qBittorrentiin, ei SABnzbd:hen"),
     ("Invalid link: an http or https address is expected", "Virheellinen linkki: tarvitaan http- tai https-osoite"),

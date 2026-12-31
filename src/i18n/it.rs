@@ -122,6 +122,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Remove UP limit", "Rimuovi il limite UP"),
     ("Limit removed", "Limite rimosso"),
     ("The limit is still in force", "Il limite è ancora attivo"),
+    ("Alternative limits", "Limiti alternativi"),
+    ("The limits shown and set here are the alternative ones", "I limiti mostrati e impostati qui sono quelli alternativi"),
     ("Missing link", "Link mancante"),
     ("A magnet link goes to qBittorrent, not SABnzbd", "Un link magnet va in qBittorrent, non in SABnzbd"),
     ("Invalid link: an http or https address is expected", "Link non valido: serve un indirizzo http o https"),

@@ -38,6 +38,9 @@ not ban its address. It asks again once the instance is saved again, even unchan
 
 - **Speed limits**: download, and upload for qBittorrent, from presets or typed in; Enter in the field applies the
   typed value. A limit in force shows as a badge, whose cross removes it at once, without confirmation
+- **Alternative limits**: qBittorrent holds a second pair of speed limits, set in its own options; the switch puts it in
+  force, or goes back to the usual one. While it is on, the limits shown and set here are those of the second pair, and
+  the usual ones are kept. At first, qBittorrent sets it to 10 KiB/s
 - **Disk space**: SABnzbd gives the disk size; qBittorrent does not, so type it under "Edit", otherwise only the free
   space shows, without alerts
 - **After the queue**: how full the disk will be once the queue is received, and when, at the speed of the moment.

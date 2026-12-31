@@ -149,6 +149,8 @@ pub struct Status {
     pub limit: Limit,
     /// Upload limit (qBittorrent only).
     pub up_limit: Option<Limit>,
+    /// The second pair of limits is in force, and it is the one that `limit` and `up_limit` give (qBittorrent only).
+    pub alt_limits: Option<bool>,
     /// What is still to download, even beyond what `queue` holds.
     pub queue_count: u32,
     /// Bytes still to receive for the whole queue, even beyond what `queue` holds, if the software gives them.
@@ -300,6 +302,14 @@ impl Client {
 
     pub async fn resume(&self) -> Result<()> {
         each!(self, c => c.resume().await)
+    }
+
+    /// Puts the second pair of limits in force, or the usual one (qBittorrent only).
+    pub async fn set_alt_limits(&self, on: bool) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.set_alt_limits(on).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
     }
 
     /// Acts on a single download. An identifier of unexpected form is refused before anything is sent.

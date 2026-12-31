@@ -193,6 +193,39 @@ async fn a_limit_badge_removes_its_limit_and_only_it() {
     assert!(go(get_req("/")).await.1.contains(&format!("unlimit-{id}-down")));
 }
 
+#[tokio::test]
+async fn the_alternative_limits_are_switched_and_the_usual_ones_kept() {
+    let (app, st) = with_mocks(true).await;
+    let go = async |req: Request<Body>| {
+        let r = app.clone().oneshot(req).await.unwrap();
+        (r.status(), body(r).await)
+    };
+    let switch = async |id: i64, fields: &str| go(form(&format!("/instances/{id}/limits/alternative"), fields)).await.1;
+    let limits = || {
+        let s = st.hub.snapshot(2).unwrap().status.unwrap();
+        (s.alt_limits, s.limit.clone())
+    };
+    go(form("/instances/2/limit", "dir=down&speed=10")).await;
+    let usual = limits();
+    assert_eq!(usual.0, Some(false));
+    let page = go(get_req("/instances/2")).await.1;
+    assert!(page.contains(r#"id="alt-limits""#) && !page.contains("alt-limits-on"));
+
+    // Asked twice, it stays: qBittorrent only knows how to switch.
+    for _ in 0..2 {
+        let stats = switch(2, "on=1").await;
+        assert!(stats.contains("Les limites affichées et réglées ici sont les alternatives"), "{stats}");
+        assert_eq!(limits(), (Some(true), Limit::Bps(2_000_000)));
+    }
+    for _ in 0..2 {
+        assert!(!switch(2, "").await.contains("alt-limits-on"));
+        assert_eq!(limits(), usual, "the usual limit is as it was");
+    }
+    // SABnzbd has a single limit.
+    assert!(!go(get_req("/instances/1")).await.1.contains("alt-limits"));
+    assert!(switch(1, "on=1").await.contains("Action inconnue"));
+}
+
 /// First target of a page button: `data-delete="…"`.
 fn targets(page: &str, button: &str) -> Vec<String> {
     page.split(&format!("{button}=\"")).skip(1).map(|s| s.split('"').next().unwrap().to_string()).collect()

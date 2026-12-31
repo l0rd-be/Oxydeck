@@ -553,6 +553,9 @@ pub struct Qbit {
     queueing: bool,
     down_limit: f64,
     up_limit: f64,
+    /// The pair of limits not in force, down then up: `down_limit` and `up_limit` are always those in force.
+    other_limits: (f64, f64),
+    alt_limits: bool,
     free: f64,
     received: f64,
     sent: f64,
@@ -567,6 +570,8 @@ impl Qbit {
             queueing: true,
             down_limit: 0.0,
             up_limit: 0.0,
+            other_limits: (2_000_000.0, 500_000.0),
+            alt_limits: false,
             free: 14.0 * GIB,
             received: 3_200.0 * GIB,
             sent: 4_750.0 * GIB,
@@ -633,6 +638,13 @@ impl Qbit {
         (torrent.name, torrent.category, torrent.tags) = (name, category(cat), "");
         self.schedule();
         "Ok."
+    }
+
+    fn switch_limits(&mut self) {
+        self.alt_limits = !self.alt_limits;
+        let usual = (self.down_limit, self.up_limit);
+        (self.down_limit, self.up_limit) = self.other_limits;
+        self.other_limits = usual;
     }
 
     /// Like the real one: an unknown torrent gives no error. With the data, the space is freed.
@@ -758,6 +770,7 @@ impl Qbit {
             self.torrents.iter().enumerate().map(|(i, t)| (t.hash.clone(), self.torrent(t, place(i)))).collect();
         json!({"rid": 1, "full_update": true, "torrents": torrents, "server_state": {
             "connection_status": "connected", "queueing": self.queueing, "dl_info_speed": self.down() as u64, "up_info_speed": self.up() as u64,
+            "use_alt_speed_limits": self.alt_limits,
             "dl_rate_limit": self.down_limit as u64, "up_rate_limit": self.up_limit as u64,
             "free_space_on_disk": self.free as u64, "alltime_dl": self.received as u64, "alltime_ul": self.sent as u64,
         }})
@@ -839,6 +852,11 @@ pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
         .route("/api/v2/torrents/decreasePrio", to(|from, last| (from + 1).min(last)))
         .route("/api/v2/torrents/bottomPrio", to(|_, last| last))
         .route("/api/v2/app/setPreferences", post(async |State(q): Qb, Form(f): Form<Fields>| preferences(&q, &f)))
+        .route(
+            "/api/v2/transfer/speedLimitsMode",
+            get(async |State(q): Qb| if q.lock().unwrap().alt_limits { "1" } else { "0" }),
+        )
+        .route("/api/v2/transfer/toggleSpeedLimitsMode", post(async |State(q): Qb| q.lock().unwrap().switch_limits()))
         .route(
             "/api/v2/transfer/setDownloadLimit",
             post(async |State(q): Qb, Form(f): Form<Fields>| q.lock().unwrap().down_limit = limit(&f)),
