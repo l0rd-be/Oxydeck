@@ -1131,11 +1131,18 @@ button.choice[aria-pressed="true"]::before {
 /* It keeps the color of a plain entry until the highlight is under it, then takes its own at once: fading from
    one to the other passes through the color of the highlight, and the name vanished for a frame. */
 /* Not while a choice of a form slides (.picking): the menu has not moved, and its open name went blank for a moment. */
-:root:active-view-transition:not(.picking) .side-nav a[aria-current="page"] { animation: open-page-name 150ms step-end; }
+:root:active-view-transition:not(.picking, .vt-slash) .side-nav a[aria-current="page"] { animation: open-page-name 150ms step-end; }
 @keyframes open-page-name { from { color: var(--text); } }
 /* Only the highlight takes part. With the whole page in it, its picture lies over the page while the transition
    runs and takes the clicks: a second click made at once was lost. Both lines are needed. */
 :root { view-transition-name: none; }
 ::view-transition { pointer-events: none; }
+/* "The slash" (nav.js): this time the whole page takes part, and only it. The new theme is uncovered from the corner
+   of the button, along a straight cut. */
+@property --p1 { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+:root.vt-slash { view-transition-name: root; }
+.vt-slash .side-nav a[aria-current="page"], .vt-slash .side-nav a[aria-current="page"]::before { view-transition-name: none; }
+.vt-slash::view-transition-old(root), .vt-slash::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.vt-slash::view-transition-new(root) { mask-image: linear-gradient(225deg, #000 var(--p1), transparent calc(var(--p1) + 0.3%)); }
 /* Not on a phone either: the menu is a drawer, closed on the new page, with nowhere to slide to. */
 @media (prefers-reduced-motion: reduce), (max-width: 860px) { @view-transition { navigation: none; } }
