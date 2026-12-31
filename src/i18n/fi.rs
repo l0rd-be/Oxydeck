@@ -295,6 +295,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This account's password is not kept by Oxydeck", "Oxydeck ei säilytä tämän tilin salasanaa"),
     ("can't delete the account in use", "käytössä olevaa tiliä ei voi poistaa"),
     ("the password must have at least {0} characters", "salasanassa on oltava vähintään {0} merkkiä"),
+    ("the password must have at most {0} characters", "salasanassa saa olla enintään {0} merkkiä"),
     ("the username must be 1 to 64 characters long", "käyttäjätunnuksen pituuden on oltava 1–64 merkkiä"),
     ("the username can't contain spaces or “|”", "käyttäjätunnus ei saa sisältää välilyöntejä eikä merkkiä ”|”"),
     ("the account “{0}” already exists", "tili ”{0}” on jo olemassa"),

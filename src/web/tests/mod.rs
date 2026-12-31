@@ -348,16 +348,20 @@ async fn a_local_account_changes_its_own_password() {
         let fields = format!("current={current}&password={new}&confirm={confirm}");
         send(&app, form("/account/password", &fields), &alice).await
     };
+    let endless = "a".repeat(auth::PASSWORD_MAX + 1);
     for (current, new, confirm, why) in [
         ("wrongsecret", "newsecret1", "newsecret1", "le mot de passe actuel est incorrect"),
         ("longsecret", "newsecret1", "newsecret2", "les deux mots de passe sont différents"),
         ("longsecret", "short", "short", "au moins 10 caractères"),
+        ("longsecret", &endless, &endless, "au plus 1024 caractères"),
+        (&endless, "newsecret1", "newsecret1", "le mot de passe actuel est incorrect"),
     ] {
         let r = change(current, new, confirm).await;
         assert_eq!(r.status(), StatusCode::UNPROCESSABLE_ENTITY, "{why}");
         assert!(body(r).await.contains(why), "{why}");
     }
     assert!(log_in("alice", "newsecret1").await.is_none());
+    assert!(log_in("alice", &endless).await.is_none() && log_in("nobody", &endless).await.is_none());
 
     // The other sessions end, this one goes on.
     let r = change("longsecret", "newsecret1", "newsecret1").await;

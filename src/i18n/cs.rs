@@ -289,6 +289,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This account's password is not kept by Oxydeck", "Heslo tohoto účtu Oxydeck neuchovává"),
     ("can't delete the account in use", "přihlášený účet nelze smazat"),
     ("the password must have at least {0} characters", "heslo musí mít alespoň {0} znaků"),
+    ("the password must have at most {0} characters", "heslo smí mít nejvýše {0} znaků"),
     ("the username must be 1 to 64 characters long", "uživatelské jméno musí mít 1 až 64 znaků"),
     ("the username can't contain spaces or “|”", "uživatelské jméno nesmí obsahovat mezery ani „|“"),
     ("the account “{0}” already exists", "účet „{0}“ už existuje"),

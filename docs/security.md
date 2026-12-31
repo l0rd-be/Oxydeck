@@ -10,7 +10,7 @@
 - Signing out removes the cookie from the browser. Sessions are not kept on the server, so a copy of the cookie taken
   before stays valid until it expires. Changing `OXYDECK_SECRET_KEY` ends every session; what else a new key costs is
   in [Configuration](configuration.md#data-and-backup)
-- Passwords have 10 characters at least and are stored as Argon2 hashes. A wrong one is answered after a second, and only
+- Passwords have 10 to 1024 characters and are stored as Argon2 hashes. A wrong one is answered after a second, and only
   three are checked at once: this slows guessing down, but locks nobody out. For more, limit `/login` on the proxy
 - Until the first account exists, whoever opens Oxydeck first becomes its global admin. Create it before making the
   address public, or set it through the environment

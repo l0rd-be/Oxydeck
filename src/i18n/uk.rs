@@ -289,6 +289,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This account's password is not kept by Oxydeck", "Oxydeck не зберігає пароль цього облікового запису"),
     ("can't delete the account in use", "не можна видалити поточний обліковий запис"),
     ("the password must have at least {0} characters", "пароль має містити щонайменше {0} символів"),
+    ("the password must have at most {0} characters", "пароль має містити щонайбільше {0} символів"),
     ("the username must be 1 to 64 characters long", "ім’я користувача має містити від 1 до 64 символів"),
     ("the username can't contain spaces or “|”", "ім’я користувача не може містити пробілів чи «|»"),
     ("the account “{0}” already exists", "обліковий запис «{0}» уже існує"),
