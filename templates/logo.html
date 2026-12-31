@@ -6,7 +6,16 @@
       <rect width="512" height="512" fill="#fff"/>
       <circle class="atom" cx="304" cy="272" r="48" fill="#000" stroke="#000"/>
     </mask>
-    <path class="trail" d="M258 258 128 128"/>
+    {# Nothing of the trail shows inside a sphere, even one still growing. #}
+    <mask id="logo-around" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff" stroke="none"/>
+      <g fill="#000" stroke="none">
+        <circle class="atom left" cx="256" cy="320" r="48"/>
+        <circle class="atom right" cx="352" cy="320" r="48"/>
+        <circle class="atom" cx="304" cy="272" r="48"/>
+      </g>
+    </mask>
+    <g mask="url(#logo-around)"><path class="trail" d="M258 258 128 128"/></g>
     <path class="head" d="M128 128v32M128 128h32"/>
     <path d="M165.4 224A160 160 0 1 0 224 165.4"/>
     <g mask="url(#logo-front)">
@@ -16,7 +25,7 @@
     <circle class="atom" cx="304" cy="272" r="48"/>
     <circle class="electron" cx="80" cy="80" r="32"/>
   </g>
-  <g class="embers">
+  <g class="embers" mask="url(#logo-around)">
     <circle cx="246" cy="250" r="9"/><circle cx="240" cy="236" r="7"/><circle cx="230" cy="232" r="10"/><circle cx="224" cy="220" r="7"/>
     <circle cx="216" cy="220" r="9"/><circle cx="208" cy="204" r="7"/><circle cx="200" cy="204" r="9"/><circle cx="194" cy="192" r="7"/>
   </g>
