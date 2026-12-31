@@ -15,7 +15,7 @@ Only what the pages do not say by themselves is written here.
 | SABnzbd | the address of its web interface | the full API key, not the NZB key |
 | qBittorrent 4 or 5 | the address of its web UI | the username and password of that UI |
 
-"Test" checks the connection without saving anything. With no instance set up, Dashboard, History and Instances show
+"Test" checks the connection without saving anything. With no instance set up, Dashboard and Instances show
 the same empty screen, with an "Add an instance" button.
 
 After a sign-in that qBittorrent refuses (wrong username or password), Oxydeck stops asking, so that qBittorrent does
@@ -34,14 +34,27 @@ not ban its address. It asks again once the instance is saved again, even unchan
   sign says why under the pointer
 - **Chart**: drag over it to zoom on a stretch of time. The chart stops refreshing while zoomed; double-click to come
   back
-- **Queue**: the first 50 downloads. "Clear queue" exists for SABnzbd only
+- **Queue**, for SABnzbd: the first 50 downloads, and "Clear queue"
+- **History**, for SABnzbd: what has ended or failed. See [History](#history)
+- **Torrents**, for qBittorrent: every torrent it holds, complete or not. See [Torrents](#torrents)
 
 | | SABnzbd | qBittorrent |
 |---|---|---|
 | Priority | force, high, normal, low | top, up, down, bottom |
-| Requirement | none | queueing enabled in qBittorrent |
+| Requirement | none | queueing enabled in qBittorrent, torrent not complete |
 
 SABnzbd resumes on its own a paused download whose priority changes.
+
+### Torrents
+
+- Torrents to download come first, in the order of qBittorrent, then those that seed, most recent first, then the paused
+  ones. A complete torrent stays in the list until it is removed from qBittorrent
+- Each one shows its ratio, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
+- The buttons above the list show all of them, those to download ("Downloading"), the complete ones ("Seeding") or
+  those stopped, complete or not ("Paused"), 50 per page
+- A complete torrent can be paused, resumed and deleted, but has no priority
+- "Queued", here and on the dashboard, only counts what is still to download
+- On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it
 
 ## Adding a download
 
@@ -61,12 +74,17 @@ SABnzbd resumes on its own a paused download whose priority changes.
 Files stay on disk by default; "Delete the files already downloaded too" erases them for good, and is unticked each
 time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says what stayed queued, if anything did.
 
+Tick several rows, or "Select all", then "Delete selection" to delete them together. "Select all" takes the rows shown,
+50 at most, and what leaves the list, by a filter or another page, is no longer ticked. The history of SABnzbd has no
+such boxes.
+
 ## History
 
-![The history of every instance, with the host each download came from under its name](screenshots/history.png)
+On the page of a SABnzbd instance, under its queue. qBittorrent has none: its complete torrents are in its list.
 
-- For qBittorrent, the history is the completed torrents still present
-- Under the name, the host a download came from: the tracker for qBittorrent, in the queue too, and the indexer for
+- SABnzbd gives it once the page is there, then every 15 seconds. What it is still checking or unpacking is in it, with
+  that state
+- Under the name, the host a download came from: the tracker for qBittorrent, on its page too, and the indexer for
   SABnzbd. Only the host is shown, never the rest of the address, which often holds a personal key. SABnzbd knows no
   origin for a queued download, nor for an NZB sent as a file, as Sonarr and Radarr often do
 - A SABnzbd failure keeps its reason and a "Retry" button. On success the download goes back to the queue and leaves
@@ -140,7 +158,7 @@ Tell us in an issue if one does not.
 
 - OpenID Connect groups are read at sign-in: leaving a group takes effect at the next sign-in
 - Turning OpenID Connect off does not end open sessions
-- The state of a queued download is the software's raw word, in English
+- The state of a download or a torrent on the page of an instance is the software's raw word, in English
 - After a change of units or interval, an open page keeps the old one until it reloads
 - The two fonts have no Cyrillic: Ukrainian uses the system font, titles included
 - Deleting and retrying go one at a time, except SABnzbd's "Clear queue"

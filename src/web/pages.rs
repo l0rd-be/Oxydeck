@@ -1,4 +1,4 @@
-//! The pages about instances (dashboard, instance, history, list) and the actions on an instance.
+//! The pages about instances (dashboard, instance, list) and the actions on an instance.
 use axum::{
     Form, Json,
     extract::{Query, State},
@@ -18,7 +18,7 @@ use super::{
 };
 use crate::authz::Action;
 use crate::clients::{Client, ItemAction, Limit, Status};
-use crate::hub::{Hub, Snapshot};
+use crate::hub::Snapshot;
 use crate::i18n::{msg, t, told};
 use crate::options;
 use crate::releases::{self, Release};
@@ -102,21 +102,33 @@ pub async fn stats_fragment(State(st): State<AppState>, Viewable(inst): Viewable
     render(StatsFragment { s: stats(&st, &inst, None) })
 }
 
-pub async fn instance_page(State(st): State<AppState>, Viewable(inst): Viewable) -> Response {
-    instance_screen(&st, &inst, None)
+/// Which torrents to show, and which page of them.
+#[derive(Deserialize, Default)]
+pub struct QueueQuery {
+    #[serde(default)]
+    pub show: String,
+    /// As received: anything but a number is the first page.
+    #[serde(default)]
+    pub page: String,
+}
+
+pub async fn instance_page(
+    State(st): State<AppState>,
+    Viewable(inst): Viewable,
+    Query(q): Query<QueueQuery>,
+) -> Response {
+    instance_screen(&st, &inst, &q, None)
 }
 
 /// The whole page also serves queue updates: htmx only takes back the live parts.
-fn instance_screen(st: &AppState, inst: &Instance, flash: Option<String>) -> Response {
+fn instance_screen(st: &AppState, inst: &Instance, q: &QueueQuery, flash: Option<String>) -> Response {
     let snap = st.hub.snapshot(inst.id).unwrap_or_default();
     let disk = snap.status.as_ref().filter(|_| snap.online).map(|s| DiskView::of(inst, s));
-    let queue =
-        snap.status.map(|s| s.queue.iter().map(|q| QueueRow::new(q, s.queue_count)).collect()).unwrap_or_default();
     render(InstancePage {
         nav: Nav { instance: inst.id, ..nav(st, "") },
         stats: stats(st, inst, None),
         disk: disk.unwrap_or_default(),
-        queue,
+        queue: QueueList::new(inst, &snap.status.unwrap_or_default(), q),
         flash,
         add: AddView::new([inst]),
     })
@@ -171,6 +183,11 @@ pub async fn resume(State(st): State<AppState>, Controllable(inst): Controllable
 pub struct ItemForm {
     item: String,
     action: String,
+    /// What the page shows, to answer with the same.
+    #[serde(default)]
+    show: String,
+    #[serde(default)]
+    page: String,
 }
 
 /// Pause, resume or priority of a single download.
@@ -180,13 +197,14 @@ pub async fn queue_action(
     Form(f): Form<ItemForm>,
 ) -> Response {
     let result = act_on_item(&st, &inst, &f).await;
-    let page = instance_screen(&st, &inst, result.err().map(|e| told(&e)));
+    let shown = QueueQuery { show: f.show, page: f.page };
+    let page = instance_screen(&st, &inst, &shown, result.err().map(|e| told(&e)));
     // If the clicked row was replaced in the meantime, htmx no longer finds the queue's settings and would put the whole page there.
     ([("hx-reselect", "#queue > *"), ("hx-reswap", "innerHTML settle:0ms")], page).into_response()
 }
 
 async fn act_on_item(st: &AppState, inst: &Instance, f: &ItemForm) -> anyhow::Result<()> {
-    let state = |s: &Status| s.queue.iter().find(|q| q.id == f.item).map(|q| (q.paused, q.priority));
+    let state = |s: &Status| s.item(&f.item).map(|q| (q.paused, q.priority));
     let Some(action) = ItemAction::parse(&f.action) else { anyhow::bail!(msg!("Unknown action")) };
     let client = st.hub.client(inst)?;
     let before = snapshot_status(st, inst).and_then(|s| state(&s));
@@ -197,7 +215,7 @@ async fn act_on_item(st: &AppState, inst: &Instance, f: &ItemForm) -> anyhow::Re
 }
 
 /// Last poll of an instance.
-pub fn snapshot_status(st: &AppState, inst: &Instance) -> Option<Status> {
+pub fn snapshot_status(st: &AppState, inst: &Instance) -> Option<std::sync::Arc<Status>> {
     st.hub.snapshot(inst.id)?.status
 }
 
@@ -287,103 +305,63 @@ pub async fn metrics(State(st): State<AppState>, Viewable(inst): Viewable, Query
     .into_response()
 }
 
-// ---- History ----
+// ---- History of a SABnzbd instance: qBittorrent has none, its complete torrents are in its list ----
 
 #[derive(Deserialize, Default)]
 pub struct HistoryQuery {
-    instance: Option<i64>,
     #[serde(default)]
     q: String,
     page: Option<u64>,
     per: Option<String>,
 }
 
-pub async fn history(
-    State(st): State<AppState>,
-    headers: axum::http::HeaderMap,
-    Query(hq): Query<HistoryQuery>,
-) -> Response {
-    let list = match visible(&st) {
-        Ok(l) => l,
-        Err(e) => return server_error(e),
-    };
-    let usable: Vec<Instance> = list.into_iter().filter(|i| i.enabled).collect();
-    let selected = hq.instance.filter(|id| usable.iter().any(|i| i.id == *id)).unwrap_or(0);
-    let per = account::per_page(hq.per.as_deref());
-    let mut page = hq.page.unwrap_or(1).clamp(1, 10_000);
-    let targets: Vec<Instance> = usable.iter().filter(|i| selected == 0 || i.id == selected).cloned().collect();
-    let (mut rows, mut total, mut errors) = fetch_history(&st.hub, targets.clone(), page, per, hq.q.trim()).await;
-    // Old link, or a search that no longer spans that many pages: the last page, rather than an empty list.
-    if page > total.div_ceil(per) && page > 1 {
-        page = total.div_ceil(per).max(1);
-        (rows, total, errors) = fetch_history(&st.hub, targets, page, per, hq.q.trim()).await;
-    }
-    let pages = total.div_ceil(per).max(1);
-    let list = HistoryList { selected, q: hq.q, per, rows, total, page, pages, errors };
-    // Back and Forward ask htmx for the page again, with both headers: the whole page then, not the list alone.
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        return render(list);
-    }
-    render(HistoryPageView {
-        nav: nav(&st, "history"),
-        instances: usable.into_iter().map(|i| (i.id, i.name)).collect(),
-        list,
-    })
-}
-
-#[derive(Deserialize)]
-pub struct PerPage {
-    per: String,
-    #[serde(default)]
-    instance: i64,
-    #[serde(default)]
-    q: String,
+pub async fn history(State(st): State<AppState>, Viewable(inst): Viewable, Query(hq): Query<HistoryQuery>) -> Response {
+    history_list(&st, &inst, hq).await
 }
 
 /// Changes the number of rows per page, keeps it for later visits, and goes back to the first page.
-pub async fn history_per_page(State(st): State<AppState>, Form(f): Form<PerPage>) -> Response {
-    let per = account::per_page(Some(&f.per));
+pub async fn history_per_page(
+    State(st): State<AppState>,
+    Viewable(inst): Viewable,
+    Form(f): Form<HistoryQuery>,
+) -> Response {
+    let per = account::per_page(f.per.as_deref());
     if let Err(e) = account::save_per_page(&st, per) {
         return server_error(e);
     }
-    let params = [("instance", f.instance.to_string()), ("q", f.q), ("per", per.to_string())];
-    let url = reqwest::Url::parse_with_params("http://oxydeck/history", params).expect("valid URL");
-    Redirect::to(&format!("/history?{}", url.query().unwrap_or_default())).into_response()
+    history_list(&st, &inst, HistoryQuery { page: None, per: Some(per.to_string()), ..f }).await
 }
 
-/// A history page, most recent first: rows, total, and one error per instance that does not answer.
-/// To mix several, each must be read from the start: its share of the page is not known in advance.
-async fn fetch_history(
-    hub: &Hub,
-    targets: Vec<Instance>,
-    page: u64,
-    per: u64,
-    q: &str,
-) -> (Vec<HistoryRow>, u64, Vec<String>) {
-    let before = (page - 1) * per;
-    let (start, limit, skip) = if targets.len() == 1 { (before, per, 0) } else { (0, before + per, before as usize) };
-    let mut tasks = tokio::task::JoinSet::new();
-    for inst in targets {
-        let (q, client) = (q.to_string(), hub.client(&inst));
-        tasks.spawn(async move {
-            let got = async { client?.history(start, limit, Some(&q)).await }.await;
-            (inst, got)
-        });
+async fn history_list(st: &AppState, inst: &Instance, hq: HistoryQuery) -> Response {
+    if inst.kind != Kind::Sabnzbd {
+        return (StatusCode::UNPROCESSABLE_ENTITY, t!("Unknown action")).into_response();
     }
-    let (mut rows, mut total, mut errors) = (vec![], 0, vec![]);
-    for (inst, got) in tasks.join_all().await {
-        match got {
-            Ok(p) => {
-                total += p.total;
-                let control = account::me().unwrap_or_default().can_control(inst.id);
-                rows.extend(p.items.iter().enumerate().map(|(n, h)| HistoryRow::new(&inst, h, n, control)));
-            }
-            Err(e) => errors.push(t!("{0}: {1}", inst.name, told(&e))),
-        }
+    let per = account::per_page(hq.per.as_deref());
+    let mut page = hq.page.unwrap_or(1).clamp(1, 10_000);
+    let read = async |page: u64| st.hub.client(inst)?.history((page - 1) * per, per, Some(hq.q.trim())).await;
+    let mut got = read(page).await;
+    // A search that no longer spans that many pages: the last one, rather than an empty list.
+    if let Ok(last) = got.as_ref().map(|h| h.total.div_ceil(per).max(1))
+        && page > last
+    {
+        page = last;
+        got = read(page).await;
     }
-    rows.sort_by(|a, b| b.completed_ms.cmp(&a.completed_ms).then_with(|| a.instance.cmp(&b.instance)));
-    errors.sort();
-    (rows.into_iter().skip(skip).take(per as usize).collect(), total, errors)
+    let (items, total, error) = match got {
+        Ok(h) => (h.items, h.total, None),
+        Err(e) => (vec![], 0, Some(told(&e))),
+    };
+    let control = account::me().unwrap_or_default().can_control(inst.id);
+    render(HistoryList {
+        id: inst.id,
+        rows: items.iter().enumerate().map(|(n, h)| HistoryRow::new(h, n, control)).collect(),
+        q: hq.q,
+        per,
+        total,
+        page,
+        pages: total.div_ceil(per).max(1),
+        error,
+    })
 }
 
 // ---- Instance management ----

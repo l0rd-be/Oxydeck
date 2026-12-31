@@ -77,7 +77,8 @@ pub async fn queue_ids(State(st): State<AppState>, Controllable(inst): Controlla
 
 #[derive(Deserialize)]
 pub struct ClearForm {
-    /// The identifiers the dialog was opened with, separated by commas: a download added since then stays.
+    /// The identifiers the dialog was opened with, all or those ticked, separated by commas: a download added since then
+    /// stays.
     #[serde(default)]
     items: String,
     #[serde(default)]
@@ -94,10 +95,17 @@ pub async fn clear_queue(
         let ids: Vec<String> = f.items.split(',').map(str::to_string).collect();
         let result = client.clear(&ids, f.data == "true").await;
         settle(&st, &inst, &client, |_| true).await;
-        match result? {
-            (0, 0) => anyhow::bail!(msg!("These downloads are no longer in the queue")),
-            (removed, 0) => Ok(tn!(removed as u64, "{0} download deleted|{0} downloads deleted", removed)),
-            (removed, left) => anyhow::bail!(msg!("Deleted: {0}, still in the queue: {1}", removed, left)),
+        match (inst.kind, result?) {
+            (Kind::Qbittorrent, (0, 0)) => anyhow::bail!(msg!("These torrents no longer exist in qBittorrent")),
+            (Kind::Qbittorrent, (removed, 0)) => {
+                Ok(tn!(removed as u64, "{0} torrent deleted|{0} torrents deleted", removed))
+            }
+            (Kind::Qbittorrent, (removed, left)) => {
+                anyhow::bail!(msg!("Deleted: {0}, still in qBittorrent: {1}", removed, left))
+            }
+            (_, (0, 0)) => anyhow::bail!(msg!("These downloads are no longer in the queue")),
+            (_, (removed, 0)) => Ok(tn!(removed as u64, "{0} download deleted|{0} downloads deleted", removed)),
+            (_, (removed, left)) => anyhow::bail!(msg!("Deleted: {0}, still in the queue: {1}", removed, left)),
         }
     };
     answer(run.await)
@@ -137,7 +145,7 @@ pub struct AddForm {
 }
 
 fn shown_ids(status: &Status) -> Vec<String> {
-    status.queue.iter().map(|q| q.id.clone()).collect()
+    status.queue.iter().chain(&status.complete).map(|q| q.id.clone()).collect()
 }
 
 async fn known_category<'a>(client: &Client, name: &'a str) -> anyhow::Result<Option<&'a str>> {
@@ -190,7 +198,7 @@ pub async fn add_file(State(st): State<AppState>, Controllable(inst): Controllab
         let file = check_file(inst.kind, &name, data)?;
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &form.category).await?;
-        let before = snapshot_status(&st, &inst).as_ref().map(shown_ids);
+        let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
         client.add_file(&file, category).await?;
         if !form.more {
             settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
@@ -206,7 +214,7 @@ pub async fn add(State(st): State<AppState>, Controllable(inst): Controllable, F
         let link = check_link(inst.kind, &f.link)?;
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &f.category).await?;
-        let before = snapshot_status(&st, &inst).as_ref().map(shown_ids);
+        let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
         client.add(link, category).await?;
         settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
         Ok(t!("Link sent to {0}", inst.name))

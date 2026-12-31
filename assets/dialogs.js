@@ -44,10 +44,11 @@
   };
   const send = (url, fields) => ask(url, { method: "POST", body: new URLSearchParams(fields) });
 
-  // The history URL carries the page, the filters and the search.
   const refresh = () => {
+    // Its own address carries the page and the search.
+    const ended = $("history");
+    if (ended) htmx.ajax("GET", ended.getAttribute("hx-get"), { source: ended, target: ended, swap: "outerHTML" });
     if ($("users")) return htmx.ajax("GET", "/users", { source: "#users", target: "#users", select: "#users", swap: "outerHTML" });
-    if ($("history")) return htmx.ajax("GET", location.pathname + location.search, "#history");
     const [target, select, swap] = $("queue") ? ["#queue", "#queue > *", "innerHTML settle:0ms"] : ["#fleet", "#fleet", "outerHTML"];
     return htmx.ajax("GET", location.pathname, { source: target, target, select, swap });
   };
@@ -263,6 +264,53 @@
     };
   })();
 
+  // The ticked rows of the queue. Only those on the page: what is no longer shown is no longer picked, so that nothing
+  // out of sight gets deleted.
+  const picked = new Set();
+  const ticks = () => [...document.querySelectorAll("#queue [data-pick]")];
+  const showPicked = () => {
+    const rows = ticks(), all = $("pick-all"), button = $("delete-picked");
+    const there = new Set(rows.map((row) => row.dataset.pick));
+    for (const id of picked) if (!there.has(id)) picked.delete(id);
+    if (!all) return;
+    for (const row of rows) row.checked = picked.has(row.dataset.pick);
+    all.checked = rows.length > 0 && picked.size === rows.length;
+    all.indeterminate = picked.size > 0 && !all.checked;
+    button.hidden = !picked.size;
+    button.querySelector("[data-count]").textContent = picked.size;
+  };
+  document.addEventListener("change", ({ target }) => {
+    if (target.id === "pick-all") for (const row of ticks()) picked[target.checked ? "add" : "delete"](row.dataset.pick);
+    else if (target.dataset.pick) picked[target.checked ? "add" : "delete"](target.dataset.pick);
+    else return;
+    showPicked();
+  });
+  document.addEventListener("htmx:afterSwap", showPicked);
+  // Back to this page, the browser may tick again what was: the script knows nothing of it.
+  addEventListener("pageshow", showPicked);
+
+  const pickedDialog = $("picked-dialog") && (() => {
+    let url;
+    const { form, part, reset, open } = removal("picked-dialog", null, async () => {
+      const answer = await send(url, new FormData(form));
+      if (!answer.ok) refresh();
+      return answer;
+    });
+    return (button) => {
+      url = button.dataset.picked;
+      const rows = ticks().filter((row) => picked.has(row.dataset.pick));
+      reset();
+      form.items.value = rows.map((row) => row.dataset.pick).join(",");
+      part("count").textContent = part("count").dataset.count.replace("{0}", rows.length);
+      part("names").replaceChildren(...rows.map((row) => {
+        const name = document.createElement("li");
+        name.textContent = row.dataset.name;
+        return name;
+      }));
+      open("pick-all");
+    };
+  })();
+
   // The cross of a limit badge: that limit goes, without asking. If it fails, the badge stays and says why.
   addEventListener("click", async (e) => {
     const button = e.target.closest?.("[data-unlimit]");
@@ -328,7 +376,7 @@
   };
 
   document.addEventListener("click", (e) => {
-    const button = e.target.closest("[data-add], [data-delete], [data-clear], [data-retry], [data-dialog]");
+    const button = e.target.closest("[data-add], [data-delete], [data-picked], [data-clear], [data-retry], [data-dialog]");
     if (!button) return;
     if (button.dataset.dialog) {
       // A link still opens in a new tab, as a page of its own.
@@ -339,6 +387,7 @@
       openDialog(button);
     } else if (button.dataset.add) addDialog(button.dataset.add);
     else if (button.dataset.delete) deleteDialog(button);
+    else if (button.dataset.picked) pickedDialog(button);
     else if (button.dataset.clear) clearDialog(button);
     else retry(button);
   });

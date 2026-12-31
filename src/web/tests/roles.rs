@@ -46,6 +46,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/instances/{id}/resume", Control),
     ("post", "/instances/{id}/limit", Control),
     ("post", "/instances/{id}/queue", Control),
+    ("get", "/instances/{id}/history", View),
+    ("post", "/instances/{id}/history", View),
     ("post", "/instances/{id}/downloads/delete", Control),
     ("get", "/instances/{id}/queue/ids", Control),
     ("post", "/instances/{id}/queue/clear", Control),
@@ -53,9 +55,7 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("get", "/instances/{id}/categories", Control),
     ("post", "/instances/{id}/add", Control),
     ("post", "/instances/{id}/add-file", Control),
-    ("get", "/history", Account),
     ("get", "/notifications", Account),
-    ("post", "/history/per-page", Account),
     ("get", "/setup", Public),
     ("post", "/setup", Public),
     ("get", "/setup/instance", Admin),
@@ -254,10 +254,8 @@ async fn a_hidden_instance_leaves_no_trace() {
     }
     let uris = [
         "/",
-        "/history",
-        "/history?instance=2",
-        "/history?instance=99",
-        "/history?q=vue-1&per=10&page=2",
+        "/instances/1/history",
+        "/instances/1/history?q=vue-1&per=10&page=2",
         "/account",
         "/instances/1",
         "/fragments/stats/1",
@@ -278,10 +276,10 @@ async fn a_hidden_instance_leaves_no_trace() {
     for (role, before) in Role::ALL.into_iter().zip(before) {
         for ((uri, before), after) in uris.iter().zip(before).zip(pages(role).await) {
             if role != Role::Admin {
-                assert!(before.contains("ouverte") || *uri == "/fragments/stats/1", "{uri}");
+                assert!(before.contains("ouverte") || before.contains("vue-") || *uri == "/fragments/stats/1", "{uri}");
                 assert!(before == after, "{role:?} {uri} changes with a hidden instance");
                 assert!(!before.contains("reservee"), "{role:?} {uri}");
-            } else if uris[..3].contains(uri) {
+            } else if *uri == "/" {
                 assert!(before.contains("reservee") && before != after, "the general admin does see it: {uri}");
             }
         }
@@ -304,6 +302,8 @@ async fn buttons_follow_the_role() {
         eta_secs: None,
         status: "Downloading".into(),
         source: None,
+        ratio: None,
+        up_bps: 0,
     };
     for mut inst in st.store.list().unwrap() {
         // Unusable address: the first reading fails without network.
@@ -362,19 +362,13 @@ async fn an_account_without_instances_is_told_so() {
     assert!(body(send(&app, get_req("/"), &viewer).await).await.contains("ouverte"));
     // Rights are re-read on every request: the already open session loses them at once.
     st.store.set_access(account, &Access::default(), false).unwrap();
-    let mut screens = Vec::new();
-    for uri in ["/", "/history"] {
-        let page = body(send(&app, get_req(uri), &viewer).await).await;
-        assert!(
-            page.contains("Aucune instance attribuée à ce compte")
-                && !page.contains("instance-new")
-                && !page.contains("ouverte"),
-            "{uri}"
-        );
-        let from = page.find(r#"<section class="empty">"#).unwrap();
-        screens.push(page[from..].split_once("</section>").unwrap().0.to_string());
-    }
-    assert!(screens[0] == screens[1] && screens[0].contains("#question-mark\""), "{screens:#?}");
+    let page = body(send(&app, get_req("/"), &viewer).await).await;
+    assert!(
+        page.contains("Aucune instance attribuée à ce compte")
+            && page.contains("#question-mark\"")
+            && !page.contains("instance-new")
+            && !page.contains("ouverte")
+    );
     assert_eq!(send(&app, get_req("/instances/1"), &viewer).await.status(), StatusCode::NOT_FOUND);
 }
 
