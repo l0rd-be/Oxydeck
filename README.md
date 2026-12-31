@@ -7,6 +7,10 @@
 <p align="center">Lightweight self-hosted dashboard for SABnzbd and qBittorrent, written in Rust</p>
 
 <p align="center">
+  <a href="https://l0rd-be.github.io/Oxydeck/"><b>Website</b></a> · <a href="https://l0rd-be.github.io/Oxydeck/docs/">Documentation</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/l0rd-be/Oxydeck/actions/workflows/ci.yml"><img src="https://github.com/l0rd-be/Oxydeck/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/l0rd-be/Oxydeck/releases/latest"><img src="https://img.shields.io/github/v/release/l0rd-be/Oxydeck?label=release&color=b7410e" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="Licence: GPL-3.0-or-later"></a>
