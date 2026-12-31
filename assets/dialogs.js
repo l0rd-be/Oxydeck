@@ -53,6 +53,8 @@
     return htmx.ajax("GET", location.pathname, { source: target, target, select, swap });
   };
 
+  const refreshStats = (stats) => htmx.ajax("GET", stats.getAttribute("hx-get"), { source: stats, target: stats, swap: "innerHTML" });
+
   // Dialog: `url` gives the address at send time. It does not close while sending, and stays open on failure.
   // `submit` replaces the plain sending of the form; it returns the same answer, without text if the page already shows why.
   // Its content may come from the server at each opening: its parts are looked up when needed.
@@ -106,7 +108,7 @@
       // An instance added, changed or deleted also shows in the menu, the totals and the buttons: the whole page again.
       if (dialog.id.startsWith("instance-")) return location.reload();
       say(text);
-      await refresh();
+      await (dialog.id === "warnings-dialog" ? refreshStats(document.querySelector(".stats")) : refresh());
       back();
     });
     // `data-warning`: what the server already has to say about the form it sent.
@@ -357,7 +359,7 @@
     say(text, !ok);
     if (!ok) return button.removeAttribute("aria-busy");
     const stats = button.closest(".stats");
-    await (stats ? htmx.ajax("GET", stats.getAttribute("hx-get"), { source: stats, target: stats, swap: "innerHTML" }) : refresh());
+    await (stats ? refreshStats(stats) : refresh());
     if (focused && !document.contains(button)) $(stats ? `limit-${id}-${dir}` : `name-${id}`)?.focus();
   });
 
@@ -388,6 +390,8 @@
       if (!ok) return say(text, true);
       dialog.innerHTML = text;
       htmx.process(dialog);
+      // charts.js writes its dates.
+      dialog.dispatchEvent(new Event("dialog:filled", { bubbles: true }));
     } else {
       box.form.reset();
       box.form.dataset.url = opener.dataset.url;

@@ -11,7 +11,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{
-    HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, host_of,
+    HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, Warning,
+    host_of,
 };
 
 pub struct SabClient {
@@ -130,6 +131,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         queue_count,
         left_bytes: num(&q["mbleft"]).map(|mb| (mb * MIB) as u64),
         failures: None,
+        warnings: num(&q["have_warnings"]).map(|n| n as u32),
         queue,
         complete: vec![],
         version: q["version"].as_str().unwrap_or("").to_string(),
@@ -182,6 +184,29 @@ pub fn limit_value(bps: Option<u64>) -> String {
         }
         _ => "0".into(),
     }
+}
+
+/// Its first line only: after it comes the trace of an error in SABnzbd itself.
+fn warning(v: &Value) -> Warning {
+    Warning {
+        error: v["type"].as_str().is_some_and(|t| t != "WARNING"),
+        text: hosts_only(v["text"].as_str().unwrap_or("?").lines().next().unwrap_or("?")),
+        at: num(&v["time"]).unwrap_or(0.0) as i64,
+    }
+}
+
+/// The address of an indexer often holds a personal key: only its host stays.
+fn hosts_only(text: &str) -> String {
+    let mut shown = String::new();
+    let mut rest = text;
+    while let Some(at) = ["http://", "https://"].iter().filter_map(|scheme| rest.find(scheme)).min() {
+        let (before, address) = rest.split_at(at);
+        let end = address.find(|c: char| c.is_whitespace() || "\"'<>()[]".contains(c)).unwrap_or(address.len());
+        shown += before;
+        shown += &host_of(&address[..end]).unwrap_or_else(|| "…".into());
+        rest = &address[end..];
+    }
+    shown + rest
 }
 
 impl SabClient {
@@ -243,6 +268,18 @@ impl SabClient {
         let known = list.ok().map(|h| h.items.iter().filter(recent).count() as u32);
         *self.failures.lock().unwrap() = Some((Instant::now(), known));
         known
+    }
+
+    pub async fn warnings(&self) -> Result<Vec<Warning>> {
+        let body = self.call(&[("mode", "warnings")]).await?;
+        let mut list: Vec<_> = body["warnings"].as_array().into_iter().flatten().map(warning).collect();
+        list.reverse();
+        Ok(list)
+    }
+
+    pub async fn clear_warnings(&self) -> Result<()> {
+        self.call(&[("mode", "warnings"), ("name", "clear")]).await?;
+        Ok(())
     }
 
     pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
@@ -417,6 +454,23 @@ mod tests {
 
     fn queue_fixture() -> Value {
         serde_json::from_str(include_str!("../../tests/fixtures/sab_queue.json")).unwrap()
+    }
+
+    #[test]
+    fn a_warning_keeps_its_first_line_and_no_key() {
+        let read =
+            |kind: &str, text: &str| warning(&serde_json::json!({"type": kind, "text": text, "time": 1_700_000_000}));
+        let w = read("ERROR", "Fetching https://indexer.example/api?t=get&apikey=KEY failed\nTraceback: KEY");
+        assert_eq!(w, Warning { error: true, text: "Fetching indexer.example failed".into(), at: 1_700_000_000 });
+        for (text, want) in [
+            ("Disk full: /downloads", "Disk full: /downloads"),
+            ("(http://u:KEY@a.example/x) and \"https://b.example/KEY\"", "(a.example) and \"b.example\""),
+            ("bad https://", "bad …"),
+            ("", "?"),
+        ] {
+            assert_eq!(read("WARNING", text).text, want);
+        }
+        assert!(!read("WARNING", "x").error);
     }
 
     #[test]

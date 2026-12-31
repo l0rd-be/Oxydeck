@@ -370,5 +370,5 @@
     initTotal();
     initChart();
   });
-  for (const swap of ["htmx:afterSwap", "htmx:oobAfterSwap"]) document.addEventListener(swap, (e) => formatTimes(e.target));
+  for (const swap of ["htmx:afterSwap", "htmx:oobAfterSwap", "dialog:filled"]) document.addEventListener(swap, (e) => formatTimes(e.target));
 })();

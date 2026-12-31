@@ -68,7 +68,13 @@ pub fn server_error(e: anyhow::Error) -> Response {
 fn card(st: &AppState, inst: &Instance) -> CardView {
     let latest = options::current().updates.then(|| st.releases.latest(releases::repo(inst.kind))).flatten();
     let mut card = CardView::new(inst, st.hub.snapshot(inst.id), latest);
-    card.can_control = account::me().unwrap_or_default().can_control(inst.id);
+    let me = account::me().unwrap_or_default();
+    card.can_control = me.can_control(inst.id);
+    // They can hold an address or a path of the server: not for every account.
+    if me.can(Action::ManageInstances) && inst.enabled {
+        let snap = st.hub.snapshot(inst.id).filter(|s| s.online);
+        card.warnings = snap.and_then(|s| s.status?.warnings).unwrap_or(0);
+    }
     card
 }
 
@@ -242,6 +248,24 @@ async fn act_on_item(st: &AppState, inst: &Instance, f: &ItemForm) -> anyhow::Re
 /// Last poll of an instance.
 pub fn snapshot_status(st: &AppState, inst: &Instance) -> Option<std::sync::Arc<Status>> {
     st.hub.snapshot(inst.id)?.status
+}
+
+/// The warnings of SABnzbd, read when they are asked for.
+pub async fn warnings(State(st): State<AppState>, Manageable(inst): Manageable) -> Response {
+    match async { st.hub.client(&inst)?.warnings().await }.await {
+        Ok(list) => render(WarningsDialog { id: inst.id, name: inst.name, list }),
+        Err(e) => answer(Err(e)),
+    }
+}
+
+pub async fn clear_warnings(State(st): State<AppState>, Manageable(inst): Manageable) -> Response {
+    let run = async {
+        let client = st.hub.client(&inst)?;
+        client.clear_warnings().await?;
+        settle(&st, &inst, &client, |_| true).await;
+        Ok(t!("Warnings cleared"))
+    };
+    answer(run.await)
 }
 
 /// Polls the instance after an action, so the screen shows it without waiting for the next poll.

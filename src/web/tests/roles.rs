@@ -51,6 +51,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/instances/{id}/history", View),
     ("post", "/instances/{id}/downloads/delete", Control),
     ("get", "/instances/{id}/queue/ids", Control),
+    ("get", "/instances/{id}/warnings", Manage),
+    ("post", "/instances/{id}/warnings", Manage),
     ("post", "/instances/{id}/queue/clear", Control),
     ("post", "/instances/{id}/retry", Control),
     ("post", "/instances/{id}/torrents/recheck", Control),
@@ -569,4 +571,25 @@ async fn each_account_has_its_own_units() {
     assert_eq!(r.headers()["location"], "/account");
     assert_eq!(unit(Role::Viewer).await, crate::units::Units::Decimal);
     assert_eq!(unit(Role::Admin).await, crate::units::Units::default());
+}
+
+/// They can name a folder or an address of the server: the number too stays with who may read them.
+#[tokio::test]
+async fn warnings_are_for_the_general_admin() {
+    let (app, st) = two_instances(["http://127.0.0.1:9", "http://127.0.0.1:9"]);
+    for mut inst in st.store.list().unwrap() {
+        inst.base_url = "adresse".into();
+        let id = inst.id;
+        st.hub.upsert(inst);
+        while st.hub.snapshot(id).unwrap().last_error.is_none() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        st.hub.record(id, Ok(Status { warnings: Some(3), version: "5.1.0".into(), ..Default::default() }));
+    }
+    for role in Role::ALL {
+        for uri in ["/", "/instances/1", "/fragments/stats/1"] {
+            let page = body(send(&app, get_req(uri), &session(&st, role)).await).await;
+            assert_eq!(page.contains("3 avertissements"), role == Role::Admin, "{role:?} {uri}");
+        }
+    }
 }

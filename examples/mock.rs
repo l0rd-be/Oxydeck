@@ -204,6 +204,8 @@ pub struct Sab {
     /// Bytes per second, 0 = no limit.
     limit: f64,
     free: f64,
+    /// Kind and text, oldest first.
+    warnings: Vec<(&'static str, &'static str)>,
 }
 
 impl Sab {
@@ -222,6 +224,14 @@ impl Sab {
             pause_left: None,
             limit: 0.0,
             free: 1240.0 * GIB,
+            warnings: vec![
+                ("WARNING", "Cannot connect to server news.example [502 Too many connections]"),
+                ("WARNING", "URL Fetching failed: https://indexer.example/api?t=get&id=1&apikey=PERSONALKEY"),
+                (
+                    "ERROR",
+                    "Disk error on creating file /downloads/complete/Demo.Linux\nTraceback (most recent call last):",
+                ),
+            ],
         };
         // More than one page of history (50 rows).
         for n in (0..64).rev() {
@@ -387,6 +397,11 @@ impl Sab {
         }
     }
 
+    fn warning_list(&self) -> Value {
+        let line = |(i, (kind, text)): (usize, &(&str, &str))| json!({"type": kind, "text": text, "time": unix_now() - 7200 + i as i64 * 1800, "origin": "mock1"});
+        json!({"warnings": self.warnings.iter().enumerate().map(line).collect::<Vec<_>>()})
+    }
+
     /// `limit` 0: the whole queue.
     fn queue(&self, limit: usize) -> Value {
         let speed = self.speed();
@@ -412,7 +427,7 @@ impl Sab {
         let count = slots.len();
         slots.truncate(if limit > 0 { limit } else { count });
         json!({"queue": {
-            "version": SAB_VERSION, "paused": self.paused,
+            "version": SAB_VERSION, "paused": self.paused, "have_warnings": self.warnings.len().to_string(),
             "pause_int": self.pause_left.map_or("0".into(), |s| format!("{}:{:02}", s as u64 / 60, s as u64 % 60)),
             "kbpersec": format!("{:.2}", speed / 1024.0),
             "speedlimit": "100", "speedlimit_abs": if self.limit > 0.0 { format!("{:.0}", self.limit) } else { String::new() },
@@ -505,6 +520,8 @@ fn sab_call(sab: &Mutex<Sab>, q: &Fields, file: Option<(String, Vec<u8>)>) -> Js
                 json!({"categories": ["*", "archives", "documentaries", "movies", "software", "music", "tv"]}),
             );
         }
+        "warnings" if arg("name") == "clear" => sab.warnings.clear(),
+        "warnings" => return Json(sab.warning_list()),
         "pause" => (sab.paused, sab.pause_left) = (true, None),
         "resume" => (sab.paused, sab.pause_left) = (false, None),
         "config" => sab.set(arg("name"), arg("value")),

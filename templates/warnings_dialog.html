@@ -1,0 +1,20 @@
+{# Content of #warnings-dialog, read from SABnzbd each time it opens. #}
+<form class="form" data-url="/instances/{{ id }}/warnings">
+  <h2 id="warnings-title">{{ t!("SABnzbd warnings") }}</h2>
+  <p class="target"><b>{{ name }}</b></p>
+  {% if list.is_empty() %}
+  <p class="muted">{{ t!("No warning left") }}</p>
+  {% else %}
+  <ul class="files warnings" tabindex="0" aria-labelledby="warnings-title">
+    {% for w in list %}
+    <li class="{% if w.error %}critical{% else %}warning{% endif %}">{% if w.error %}{{ crate::web::icon("alert-octagon") }}{% else %}{{ crate::web::icon("alert-triangle") }}{% endif %}<span><span class="visually-hidden">{% if w.error %}{{ t!("Error") }}{% else %}{{ t!("Warning") }}{% endif %}</span> {{ w.text }}{% if w.at > 0 %}<time class="sub" data-ts="{{ w.at * 1000 }}"></time>{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="muted">{{ t!("Clearing them also empties the list in SABnzbd") }}</p>
+  {% endif %}
+  <p class="alert" role="alert" data-error hidden></p>
+  <div class="form-actions">
+    <button type="button" class="btn ghost" data-close>{{ t!("Close") }}</button>
+    {% if !list.is_empty() %}<button class="btn primary">{{ t!("Clear warnings") }}</button>{% endif %}
+  </div>
+</form>
