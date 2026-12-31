@@ -123,6 +123,13 @@ impl Config {
             bail!("{ENV_PREFIX}ADMIN_PASSWORD_HASH is not a hash given by `oxydeck hash-password`");
         }
         let with_issuer = " with OIDC_ISSUER";
+        let allowed_group = || {
+            let group = clean_group(&needed("OIDC_ALLOWED_GROUP", with_issuer)?);
+            if group.is_empty() {
+                bail!("{ENV_PREFIX}OIDC_ALLOWED_GROUP names no group");
+            }
+            Ok(group)
+        };
         Ok(Config {
             listen: or("LISTEN", "0.0.0.0:8080")?.parse().with_context(|| format!("{ENV_PREFIX}LISTEN"))?,
             data_dir: or("DATA_DIR", "./data")?.into(),
@@ -138,7 +145,7 @@ impl Config {
                     issuer: issuer.trim_end_matches('/').to_string(),
                     client_id: needed("OIDC_CLIENT_ID", with_issuer)?,
                     client_secret: needed("OIDC_CLIENT_SECRET", with_issuer)?,
-                    allowed_group: needed("OIDC_ALLOWED_GROUP", with_issuer)?,
+                    allowed_group: allowed_group()?,
                     admin_group: clean_group(&or("OIDC_ADMIN_GROUP", "")?),
                     name: or("OIDC_NAME", "")?,
                     scopes: or("OIDC_SCOPES", "")?,
@@ -226,6 +233,22 @@ mod tests {
         ]);
         assert!(empty.contains("is empty"), "{empty}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn groups_may_be_written_as_keycloak_paths() {
+        let with = |group| {
+            [
+                ("OIDC_ISSUER", "https://sso.example.org"),
+                ("OIDC_CLIENT_ID", "c"),
+                ("OIDC_CLIENT_SECRET", "s"),
+                ("OIDC_ALLOWED_GROUP", group),
+                ("OIDC_ADMIN_GROUP", "/Admins"),
+            ]
+        };
+        let oidc = read(&with("/Oxydeck")).unwrap().oidc.unwrap();
+        assert_eq!((oidc.allowed_group.as_str(), oidc.admin_group.as_str()), ("Oxydeck", "Admins"));
+        assert!(refusal(&with("/")).contains("OIDC_ALLOWED_GROUP names no group"));
     }
 
     #[test]
