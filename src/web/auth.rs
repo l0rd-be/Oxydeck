@@ -89,8 +89,9 @@ fn fingerprint(hash: &str) -> &str {
     hash.get(hash.len().saturating_sub(16)..).unwrap_or("")
 }
 
-/// Account in the cookie (`expiry|fingerprint|login`), if the session is still valid. Its rights come from the database, never from the cookie.
-/// A session ends as soon as the account is deleted, and a local session also when its password changes.
+/// Account in the cookie (`expiry|fingerprint|login`, or `expiry|sso:id|issuer`), if the session is still valid. Its rights come from the database, never from the cookie.
+/// A session ends as soon as the account is deleted, and a local session also when its password changes,
+/// an OpenID Connect one when it is turned off or moves to another provider.
 pub fn session(jar: &PrivateCookieJar, st: &AppState) -> Option<Me> {
     let value = jar.get(COOKIE)?.value().to_string();
     let mut parts = value.splitn(3, '|');
@@ -99,6 +100,9 @@ pub fn session(jar: &PrivateCookieJar, st: &AppState) -> Option<Me> {
         return None;
     }
     if let Some(id) = print.strip_prefix(SSO) {
+        if active_oidc(st).is_none_or(|o| o.issuer != login) {
+            return None;
+        }
         let user = st.store.find_sso_user(id).ok()??;
         let access = if oidc::admin_by_group(st, &user) { Access::admin() } else { user.access };
         return Some(Me::new(Kind::Sso, &user.username, &user.name, id).stored(Account::Sso(user.id), access));
@@ -227,7 +231,8 @@ pub async fn login(State(st): State<AppState>, jar: PrivateCookieJar, Form(f): F
 /// Saves the account, or updates its name and group, then opens its session.
 pub fn with_sso_session(jar: PrivateCookieJar, st: &AppState, who: &Identity) -> Result<PrivateCookieJar> {
     st.store.save_sso_login(&who.id, &who.login, &who.name, who.admin_group.as_deref())?;
-    Ok(add_session(jar, st, "", &format!("{SSO}{}", who.id), SESSION_MS))
+    let issuer = active_oidc(st).map(|o| o.issuer).unwrap_or_default();
+    Ok(add_session(jar, st, &issuer, &format!("{SSO}{}", who.id), SESSION_MS))
 }
 
 /// Opens a session for a database account, tied to its current password.

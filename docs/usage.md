@@ -176,7 +176,6 @@ Tell us in an issue if one does not.
 ## Known limitations
 
 - OpenID Connect groups are read at sign-in: leaving a group takes effect at the next sign-in
-- Turning OpenID Connect off does not end open sessions
 - The state of a download or a torrent on the page of an instance is the software's raw word, in English
 - After a change of units or interval, an open page keeps the old one until it reloads
 - The two fonts have no Cyrillic: Ukrainian uses the system font, titles included

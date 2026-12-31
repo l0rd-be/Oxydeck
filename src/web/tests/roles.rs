@@ -449,6 +449,11 @@ async fn sso_accounts_start_without_rights_then_follow_their_group() {
         cookie_of(&auth::with_sso_session(PrivateCookieJar::new(st.key.clone()), &st, &who).unwrap().into_response())
     };
     let users = async |cookie: &str| send(&app, get_req("/users"), cookie).await.status();
+    let provider = |enabled: bool, issuer: &str, group: &str| {
+        let json = serde_json::json!({"enabled": enabled, "issuer": issuer, "client_id": "c", "client_secret": "s", "allowed_group": "g", "admin_group": group, "name": "", "scopes": "", "groups_claim": ""});
+        st.store.set_setting("oidc", &json.to_string()).unwrap();
+    };
+    provider(true, "https://sso", "");
     let eve = open(None);
     assert!(body(send(&app, get_req("/"), &eve).await).await.contains("Aucune instance attribuée"));
     assert_eq!(users(&eve).await, StatusCode::FORBIDDEN);
@@ -465,10 +470,7 @@ async fn sso_accounts_start_without_rights_then_follow_their_group() {
     );
 
     // Member of the admins group: general admin, as long as that group is the one in the settings.
-    let saved = |group: &str| {
-        let json = serde_json::json!({"enabled": true, "issuer": "https://sso", "client_id": "c", "client_secret": "s", "allowed_group": "g", "admin_group": group, "name": "", "scopes": "", "groups_claim": ""});
-        st.store.set_setting("oidc", &json.to_string()).unwrap();
-    };
+    let saved = |group: &str| provider(true, "https://sso", group);
     saved("Admins");
     assert_eq!(users(&eve).await, StatusCode::FORBIDDEN);
     let eve = open(Some("Admins"));
@@ -477,6 +479,17 @@ async fn sso_accounts_start_without_rights_then_follow_their_group() {
     for other in ["", "Others"] {
         saved(other);
         assert_eq!(users(&eve).await, StatusCode::FORBIDDEN, "{other}");
+    }
+
+    // Turned off, or moved to another provider: the open sessions end, those of the local accounts do not.
+    let home = async |cookie: &str| send(&app, get_req("/"), cookie).await.status();
+    for (enabled, issuer, status) in [
+        (true, "https://sso", StatusCode::OK),
+        (false, "https://sso", StatusCode::SEE_OTHER),
+        (true, "https://other", StatusCode::SEE_OTHER),
+    ] {
+        provider(enabled, issuer, "");
+        assert_eq!((home(&eve).await, home(&admin).await), (status, StatusCode::OK), "{enabled} {issuer}");
     }
     // Out of the group, it gets its rights back at the next sign-in.
     saved("Admins");
