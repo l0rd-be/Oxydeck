@@ -715,6 +715,8 @@ a.why { border-radius: 999px; cursor: pointer; }
   font-size: calc(0.8125 * var(--size)); font-style: italic; font-weight: 500; letter-spacing: 0; line-height: 1.35; white-space: normal;
   opacity: 0; visibility: hidden; translate: 0 -0.25rem; transition: opacity .12s, translate .12s, visibility .12s; pointer-events: none;
 }
+/* Above the badge on the last row of a table: below it, the card would cut the bubble. */
+.flush tr:last-child .update.why::after { top: auto; bottom: calc(100% + 0.5rem); }
 .why:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; translate: 0; }
 @media (prefers-reduced-motion: reduce) { .why::after { transition: none; } }
 /* In the block of the queue, the bubble lines up with the figures: a long reason stays inside the block. */
