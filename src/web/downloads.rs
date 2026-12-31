@@ -3,10 +3,12 @@
 use axum::{
     Form, Json,
     extract::{Multipart, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use super::{
     AppState,
@@ -16,7 +18,7 @@ use super::{
 use crate::{
     clients::{
         Client, Status, check_link,
-        files::{check_file, too_big},
+        files::{MAX_BYTES, check_file, too_big},
     },
     i18n::{msg, t, tn, told},
     store::{Instance, Kind},
@@ -190,16 +192,42 @@ async fn read_file_form(inst: &Instance, mut form: Multipart) -> anyhow::Result<
     Ok(out)
 }
 
+/// Files are held in memory until they are handed over: together they never take more than the largest one alone,
+/// counted in MB. Small ones pass side by side, the others wait for their turn before they are read.
+const ROOM_MB: u32 = (MAX_BYTES >> 20) as u32 + 1;
+static ROOM: Semaphore = Semaphore::const_new(ROOM_MB as usize);
+/// A connection that stalls gives its room back.
+const READ_MAX: Duration = Duration::from_secs(600);
+
+/// Room for a request, by the size it announces; without one, all of it.
+fn weight(headers: &HeaderMap) -> u32 {
+    let size = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
+    size.map_or(ROOM_MB, |b| (b >> 20).min(u64::from(ROOM_MB) - 1) as u32 + 1)
+}
+
+async fn room(headers: &HeaderMap) -> anyhow::Result<SemaphorePermit<'static>> {
+    Ok(ROOM.acquire_many(weight(headers)).await?)
+}
+
 /// One file per request: each one gets its own answer, and a refusal stops none of the others.
-pub async fn add_file(State(st): State<AppState>, Controllable(inst): Controllable, form: Multipart) -> Response {
+pub async fn add_file(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    headers: HeaderMap,
+    form: Multipart,
+) -> Response {
     let run = async {
-        let form = read_file_form(&inst, form).await?;
+        let taken = room(&headers).await?;
+        let form = tokio::time::timeout(READ_MAX, read_file_form(&inst, form))
+            .await
+            .map_err(|_| anyhow::anyhow!(msg!("Upload interrupted")))??;
         let (name, data) = form.file.unwrap_or_default();
         let file = check_file(inst.kind, &name, data)?;
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &form.category).await?;
         let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
         client.add_file(&file, category).await?;
+        drop((file, taken));
         if !form.more {
             settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
         }
@@ -220,4 +248,27 @@ pub async fn add(State(st): State<AppState>, Controllable(inst): Controllable, F
         Ok(t!("Link sent to {0}", inst.name))
     };
     answer(run.await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_takes_room_by_its_size() {
+        let weight = |size: Option<&str>| {
+            let mut headers = HeaderMap::new();
+            if let Some(size) = size {
+                headers.insert(header::CONTENT_LENGTH, size.parse().unwrap());
+            }
+            super::weight(&headers)
+        };
+        assert_eq!(weight(Some("60000")), 1);
+        assert_eq!(weight(Some(&(10 << 20).to_string())), 11);
+        // The largest leaves no room for another of its size, and one that lies or says nothing takes it all.
+        assert_eq!(weight(Some(&(MAX_BYTES + 1000).to_string())), ROOM_MB);
+        for odd in [Some("99999999999"), Some("x"), None] {
+            assert_eq!(weight(odd), ROOM_MB, "{odd:?}");
+        }
+    }
 }
