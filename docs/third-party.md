@@ -7,6 +7,7 @@ These files are bundled in the binary, each under its own license:
 | [htmx](https://github.com/bigskysoftware/htmx) 2.0.11 | `assets/vendor/htmx.min.js` | 0BSD |
 | [uPlot](https://github.com/leeoniya/uPlot) 1.6.32 | `assets/vendor/uPlot.iife.min.js`, `assets/vendor/uPlot.min.css` | MIT, [assets/LICENSE-uplot.txt](../assets/LICENSE-uplot.txt) |
 | [Tabler Icons](https://github.com/tabler/tabler-icons) | `assets/icons.svg` | MIT, [assets/LICENSE-tabler-icons.txt](../assets/LICENSE-tabler-icons.txt) |
+| [Lucide](https://github.com/lucide-icons/lucide) 1.98.0 | `assets/icons.svg`: `turtle` and `rabbit` | ISC, [assets/LICENSE-lucide-icons.txt](../assets/LICENSE-lucide-icons.txt) |
 | [Inter](https://github.com/rsms/inter) | `assets/fonts/inter-1.woff2` | SIL OFL 1.1, [assets/LICENSE-inter.txt](../assets/LICENSE-inter.txt) |
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | `assets/fonts/bricolage-grotesque-2.woff2` | SIL OFL 1.1, [assets/LICENSE-bricolage-grotesque.txt](../assets/LICENSE-bricolage-grotesque.txt) |
 | [SABnzbd](https://github.com/sabnzbd/sabnzbd) logo | `assets/logos/sabnzbd.svg` | GPL-2.0-or-later, [assets/LICENSE-sabnzbd-logo.txt](../assets/LICENSE-sabnzbd-logo.txt) |
