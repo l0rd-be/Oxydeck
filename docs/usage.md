@@ -68,6 +68,9 @@ SABnzbd resumes on its own a paused download whose priority changes.
 
 - Torrents to download come first, in the order of qBittorrent, then those that seed, most recent first, then the paused
   ones. A complete torrent stays in the list until it is removed from qBittorrent
+- Under its name is its state: "Waiting for data", "Fetching metadata", "Queued"… While it is "Checking", the striped
+  bar shows how much of its data was checked, not received. A state that Oxydeck does not know keeps the raw word of the
+  software
 - Each one shows its ratio, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
 - The buttons above the list show all of them, those to download ("Downloading"), the complete ones ("Seeding") or
   those stopped, complete or not ("Paused"), 50 per page
@@ -206,7 +209,6 @@ Tell us in an issue if one does not.
 ## Known limitations
 
 - OpenID Connect groups are read at sign-in: leaving a group takes effect at the next sign-in
-- The state of a download or a torrent on the page of an instance is the software's raw word, in English
 - After a change of units or interval, an open page keeps the old one until it reloads
 - The two fonts have no Cyrillic: Ukrainian uses the system font, titles included
 - Deleting and retrying go one at a time, except SABnzbd's "Clear queue"

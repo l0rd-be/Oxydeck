@@ -123,7 +123,7 @@ async fn fake_qbittorrent_queue_obeys_item_by_item() {
     assert_eq!(after[3].status, "downloading", "the next one takes the free slot");
     assert!(!act(&c, &queue[0], "resume").await[0].paused);
 
-    for (action, want) in [("down", 3), ("up", 2), ("top", 0), ("up", 0), ("bottom", 6), ("down", 6)] {
+    for (action, want) in [("down", 3), ("up", 2), ("top", 0), ("up", 0), ("bottom", 7), ("down", 7)] {
         assert_eq!(place(&act(&c, &queue[2], action).await, &queue[2]), want, "{action}");
     }
 
@@ -210,7 +210,7 @@ async fn fake_qbittorrent_moves_and_obeys() {
     ] {
         assert!([0, 1, 3].iter().all(|n| counts.contains(n)), "{counts:?}");
     }
-    for state in ["downloading", "stalledDL", "queuedDL", "metaDL", "error", "stoppedDL"] {
+    for state in ["downloading", "stalledDL", "queuedDL", "metaDL", "error", "checkingDL", "stoppedDL"] {
         assert!(before.queue.iter().any(|q| q.status == state), "{state}");
     }
     advance(5);

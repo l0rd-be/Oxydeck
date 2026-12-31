@@ -463,4 +463,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("No answer for a minute", "Inget svar på en minut"),
     ("Offline for {0}", "Offline i {0}"),
     ("{0}% free", "{0} % ledigt"),
+    // States of a download
+    ("Waiting for data", "Väntar på data"),
+    ("Fetching metadata", "Hämtar metadata"),
+    ("Checking", "Kontrolleras"),
+    ("Moving", "Flyttas"),
+    ("[[torrents]] Error", "Fel"),
+    ("Missing files", "Filer saknas"),
+    ("Fetching the NZB", "Hämtar NZB"),
+    ("Fetching repair files", "Hämtar reparationsfiler"),
+    ("Waiting for propagation", "Väntar på spridning"),
+    ("Repairing", "Repareras"),
+    ("Extracting", "Packas upp"),
+    ("Running a script", "Kör ett skript"),
 ];

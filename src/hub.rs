@@ -12,12 +12,14 @@ use tokio::{sync::watch, task::JoinHandle};
 
 use crate::clients::{Client, HistoryItem, Status};
 use crate::i18n::msg;
-use crate::store::Instance;
+use crate::store::{Instance, Store};
 
 /// Duration kept, that of the longest graph.
 const KEEP_MS: i64 = 2 * 3600 * 1000;
 /// Safety cap: 2 h at one second, the shortest period, i.e. under 300 KB per instance.
 pub const CAPACITY: usize = 7200;
+/// Readings go to the database together, this often and at shutdown: one write per reading would wear out an SD card.
+const SAVE_EVERY: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq)]
 pub struct Sample {
@@ -26,6 +28,14 @@ pub struct Sample {
     pub up_bps: Option<u64>,
     /// Period in force at that moment, in ms: a longer gap is an outage, even if the period has changed since.
     pub every: u32,
+}
+
+/// Readings of an instance to write to the database.
+pub struct Batch {
+    pub instance: i64,
+    /// What the database holds of it is worth nothing any more.
+    pub afresh: bool,
+    pub new: Vec<Sample>,
 }
 
 /// How many of the last ended downloads each reading looks at, for notifications.
@@ -95,6 +105,8 @@ struct Entry {
     client: Option<Arc<Client>>,
     snapshot: Snapshot,
     samples: VecDeque<Sample>,
+    /// Moment of the last reading written to the database. `None`: what it holds is not from these.
+    stored: Option<i64>,
     task: Option<JoinHandle<()>>,
 }
 
@@ -177,11 +189,11 @@ impl Hub {
     /// Adds or replaces an instance. A change of URL or secret clears the history.
     pub fn upsert(&self, instance: Instance) {
         let mut map = self.inner.write().unwrap();
-        let samples = match map.remove(&instance.id) {
+        let (samples, stored) = match map.remove(&instance.id) {
             Some(mut old) if old.instance.base_url == instance.base_url && old.instance.secret == instance.secret => {
-                std::mem::take(&mut old.samples)
+                (std::mem::take(&mut old.samples), old.stored)
             }
-            _ => VecDeque::new(),
+            _ => (VecDeque::new(), None),
         };
         // Without a client nothing is read: the reason stays on screen, instead of "connecting…" for ever.
         let (client, snapshot) = match connect(&instance, self.http()) {
@@ -192,7 +204,7 @@ impl Hub {
             }
         };
         let task = client.clone().filter(|_| instance.enabled).map(|c| self.spawn(instance.id, c));
-        map.insert(instance.id, Entry { instance, client, snapshot, samples, task });
+        map.insert(instance.id, Entry { instance, client, snapshot, samples, stored, task });
     }
 
     /// Client of an instance, shared with its readings as long as it says the same thing as `inst`.
@@ -209,6 +221,48 @@ impl Hub {
         self.inner.write().unwrap().remove(&id);
         // The next instance may get the same id, and be shown to other accounts.
         self.ends.lock().unwrap().list.retain(|e| e.instance != id);
+    }
+
+    /// Puts back the readings of an instance kept in the database, before those made since.
+    pub fn restore(&self, id: i64, store: &Store) -> anyhow::Result<()> {
+        let now = now_ms();
+        let mut kept = VecDeque::from(store.samples(id, now - KEEP_MS, now)?);
+        if let Some(e) = self.inner.write().unwrap().get_mut(&id) {
+            e.stored = kept.back().map(|s| s.ts);
+            for s in std::mem::take(&mut e.samples) {
+                push(&mut kept, s);
+            }
+            e.samples = kept;
+        }
+        Ok(())
+    }
+
+    /// Writes to the database the readings it does not have yet.
+    pub fn save(&self, store: &Store) -> anyhow::Result<()> {
+        let batch = |(id, e): (&i64, &mut Entry)| {
+            let last = e.stored.replace(e.samples.back().map_or(i64::MIN, |s| s.ts));
+            let new = e.samples.iter().filter(|s| last.is_none_or(|l| s.ts > l)).copied().collect();
+            Batch { instance: *id, afresh: last.is_none(), new }
+        };
+        let batches: Vec<Batch> = self.inner.write().unwrap().iter_mut().map(batch).collect();
+        let saved = store.save_samples(&batches, now_ms() - KEEP_MS);
+        if saved.is_err() {
+            // Everything goes again next time.
+            self.inner.write().unwrap().values_mut().for_each(|e| e.stored = None);
+        }
+        saved
+    }
+
+    /// Saves the readings from time to time, for as long as Oxydeck runs.
+    pub async fn keep_saving(self, store: Arc<Store>) {
+        loop {
+            tokio::time::sleep(SAVE_EVERY).await;
+            let (hub, store) = (self.clone(), store.clone());
+            // A slow disk must hold up neither the pages nor the readings.
+            if let Ok(Err(e)) = tokio::task::spawn_blocking(move || hub.save(&store)).await {
+                tracing::warn!("the readings of the charts were not saved: {e:#}");
+            }
+        }
     }
 
     fn spawn(&self, id: i64, client: Arc<Client>) -> JoinHandle<()> {
@@ -390,6 +444,59 @@ mod tests {
         assert!(moves(2000).await && moves(2000).await, "then every 20 ms, without restarting");
         hub.record(1, Ok(status(1)));
         assert_eq!(hub.samples_since(1, None).unwrap()[0].every, 20);
+    }
+
+    #[tokio::test]
+    async fn readings_survive_a_restart() {
+        let store = Store::in_memory(&[0; 32]).unwrap();
+        let new = |url: &str| crate::store::NewInstance {
+            kind: Kind::Sabnzbd,
+            name: "t".into(),
+            base_url: url.into(),
+            username: None,
+            secret: Some("k".into()),
+            enabled: false,
+            disk_bytes: None,
+        };
+        let id = store.create(new("http://one")).unwrap();
+        let start = || {
+            let hub = Hub::new(Duration::from_secs(5));
+            hub.upsert(store.get(id).unwrap().unwrap());
+            hub
+        };
+        let speeds = |hub: &Hub| hub.samples_since(id, None).unwrap().iter().map(|s| s.speed_bps).collect::<Vec<_>>();
+        // Two readings can fall in the same millisecond.
+        let read = async |hub: &Hub, speed| {
+            tokio::time::sleep(Duration::from_millis(2)).await;
+            hub.record(id, Ok(status(speed)));
+        };
+
+        let hub = start();
+        read(&hub, 1).await;
+        hub.save(&store).unwrap();
+        read(&hub, 2).await;
+        hub.save(&store).unwrap();
+        hub.save(&store).unwrap();
+        read(&hub, 3).await;
+
+        // Killed before it could save the last one. One reading comes in before the old ones are back.
+        let hub = start();
+        read(&hub, 4).await;
+        hub.restore(id, &store).unwrap();
+        assert_eq!(speeds(&hub), [1, 2, 4]);
+        hub.save(&store).unwrap();
+        let hub = start();
+        hub.restore(id, &store).unwrap();
+        assert_eq!(speeds(&hub), [1, 2, 4]);
+
+        // Another address: the readings of the first one are not those of this one.
+        store.update(id, new("http://two")).unwrap();
+        hub.upsert(store.get(id).unwrap().unwrap());
+        read(&hub, 5).await;
+        hub.save(&store).unwrap();
+        let hub = start();
+        hub.restore(id, &store).unwrap();
+        assert_eq!(speeds(&hub), [5]);
     }
 
     #[tokio::test]

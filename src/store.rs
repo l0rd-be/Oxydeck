@@ -6,6 +6,7 @@ use std::{path::Path, sync::Mutex};
 use crate::{
     authz::{Access, Role},
     crypto::Cipher,
+    hub::{Batch, Sample},
     i18n::msg,
 };
 
@@ -91,7 +92,8 @@ impl NewInstance {
 const APPLICATION_ID: i64 = 0x4F58_5944;
 
 /// Never change an entry already released: add one at the end.
-const MIGRATIONS: &[&str] = &["PRAGMA application_id = 0x4F585944;
+const MIGRATIONS: &[&str] = &[
+    "PRAGMA application_id = 0x4F585944;
     CREATE TABLE instances (
         id          INTEGER PRIMARY KEY,
         kind        TEXT NOT NULL CHECK (kind IN ('sabnzbd','qbittorrent')),
@@ -129,7 +131,16 @@ const MIGRATIONS: &[&str] = &["PRAGMA application_id = 0x4F585944;
         user_id      INTEGER NOT NULL REFERENCES sso_users (id) ON DELETE CASCADE,
         instance_id  INTEGER NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
         PRIMARY KEY (user_id, instance_id)
-    ) WITHOUT ROWID;"];
+    ) WITHOUT ROWID;",
+    "CREATE TABLE samples (
+        instance_id  INTEGER NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
+        ts           INTEGER NOT NULL,
+        speed_bps    INTEGER NOT NULL,
+        up_bps       INTEGER,
+        every        INTEGER NOT NULL,
+        PRIMARY KEY (instance_id, ts)
+    ) WITHOUT ROWID;",
+];
 
 /// An account kept in the database, local or OpenID Connect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -331,6 +342,48 @@ impl Store {
     pub fn delete(&self, id: i64) -> Result<()> {
         self.conn.lock().unwrap().execute("DELETE FROM instances WHERE id = ?1", [id])?;
         Ok(())
+    }
+
+    // ---- Readings of the charts, so that they survive a restart ----
+
+    /// Writes what is new, and drops what is older than `oldest` (ms). An instance deleted in the meantime is ignored.
+    pub fn save_samples(&self, batches: &[Batch], oldest: i64) -> Result<()> {
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction()?;
+        for b in batches {
+            // `i64::MAX`: everything, for an instance that starts again from nothing.
+            let before = if b.afresh { i64::MAX } else { oldest };
+            tx.prepare_cached("DELETE FROM samples WHERE instance_id = ?1 AND ts < ?2")?
+                .execute([b.instance, before])?;
+            // The same moment twice: only if the clock went back.
+            let mut insert = tx.prepare_cached(
+                "INSERT OR REPLACE INTO samples (instance_id, ts, speed_bps, up_bps, every)
+                 SELECT id, ?2, ?3, ?4, ?5 FROM instances WHERE id = ?1",
+            )?;
+            for s in &b.new {
+                let up = s.up_bps.map(|v| v as i64);
+                insert.execute(params![b.instance, s.ts, s.speed_bps as i64, up, s.every])?;
+            }
+        }
+        Ok(tx.commit()?)
+    }
+
+    /// Readings of an instance from `oldest` to `now` (ms), in order: none from the future, if the clock went back.
+    pub fn samples(&self, instance: i64, oldest: i64, now: i64) -> Result<Vec<Sample>> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare_cached(
+            "SELECT ts, speed_bps, up_bps, every FROM samples
+             WHERE instance_id = ?1 AND ts BETWEEN ?2 AND ?3 ORDER BY ts",
+        )?;
+        let rows = stmt.query_map([instance, oldest, now], |r| {
+            Ok(Sample {
+                ts: r.get(0)?,
+                speed_bps: r.get::<_, i64>(1)? as u64,
+                up_bps: r.get::<_, Option<i64>>(2)?.map(|v| v as u64),
+                every: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     // ---- Settings (all encrypted, like instance secrets) ----
@@ -593,6 +646,46 @@ mod tests {
         // Now SABnzbd, which reports its own: nothing is kept.
         s.update(id, NewInstance { kind: Kind::Sabnzbd, ..qbit() }).unwrap();
         assert_eq!(s.list().unwrap()[0].disk_bytes, None);
+    }
+
+    #[test]
+    fn readings_are_kept_per_instance_and_forgotten_with_it() {
+        let s = Store::in_memory(&[0; 32]).unwrap();
+        let id = s.create(sab("a", Some("k"))).unwrap();
+        let at = |ts| Sample { ts, speed_bps: ts as u64, up_bps: (ts > 2).then_some(7), every: 5000 };
+        let save = |instance, afresh, ts: &[i64], oldest| {
+            let new = ts.iter().map(|t| at(*t)).collect();
+            s.save_samples(&[Batch { instance, afresh, new }], oldest).unwrap();
+        };
+        let kept = || s.samples(id, 0, 100).unwrap().iter().map(|s| s.ts).collect::<Vec<_>>();
+        save(id, true, &[1, 2, 3], 0);
+        save(id, false, &[3, 4, 200], 2);
+        assert_eq!(kept(), [2, 3, 4], "neither too old nor from the future");
+        assert_eq!(s.samples(id, 3, 3).unwrap(), [at(3)]);
+        save(id, true, &[9], 0);
+        assert_eq!(kept(), [9], "started again from nothing");
+        // An instance that no longer exists stops nothing, and takes its readings with it.
+        save(id + 1, true, &[5], 0);
+        assert!(s.samples(id + 1, 0, 100).unwrap().is_empty());
+        s.delete(id).unwrap();
+        assert!(kept().is_empty());
+    }
+
+    #[test]
+    fn a_database_of_the_first_version_is_upgraded_with_its_content() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(MIGRATIONS[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        let secret = Cipher::new(&[0; 32]).seal("k");
+        conn.execute(
+            "INSERT INTO instances (kind, name, base_url, secret_enc) VALUES ('sabnzbd', 'a', 'https://x', ?1)",
+            [secret],
+        )
+        .unwrap();
+        let s = Store::init(conn, &[0; 32]).unwrap();
+        let list = s.list().unwrap();
+        assert_eq!((list.len(), list[0].secret.as_str()), (1, "k"));
+        assert!(s.samples(list[0].id, 0, i64::MAX).unwrap().is_empty());
     }
 
     #[test]

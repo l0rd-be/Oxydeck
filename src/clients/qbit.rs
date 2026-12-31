@@ -100,9 +100,10 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
     // In queue order; without queueing, the most advanced first.
     let place = |t: &Torrent| if st["queueing"] == true { Some(u(&t.priority)).filter(|p| *p > 0) } else { None };
     // A magnet still without its metadata has nothing left to download either: its state tells it apart.
+    // Complete and being checked again, what is not checked yet counts as left: it has nothing to download for all that.
     let done = |t: &Torrent| {
         let state = state(t);
-        u(&t.amount_left) == 0 && state != "downloading" && !state.ends_with("DL")
+        state == "checkingUP" || (u(&t.amount_left) == 0 && state != "downloading" && !state.ends_with("DL"))
     };
     let (mut complete, mut incomplete): (Vec<_>, Vec<_>) = by_hash.iter().partition(|(_, t)| done(t));
     // As in the history. Same second: any order, as long as it stays the same.
@@ -132,7 +133,7 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
             tags: tags(&t.tags),
             percent: (t.progress.as_f64().unwrap_or(0.0) * 100.0).floor() as u8,
             size_bytes: u(&t.size),
-            left_bytes: u(&t.amount_left),
+            left_bytes: if done { 0 } else { u(&t.amount_left) },
             // Of a complete torrent, it is the time until its share limit.
             eta_secs: Some(u(&t.eta)).filter(|e| !done && *e > 0 && *e < ETA_INFINITE),
             status: state(t),
@@ -606,6 +607,22 @@ mod tests {
         assert_eq!(complete, [(d, true, Priority::Done), (c.clone(), false, Priority::Done)]);
         let seeding = s.item(&c).unwrap();
         assert_eq!((seeding.ratio, seeding.up_bps, seeding.eta_secs), (Some(1.5), 2048, None));
+    }
+
+    #[test]
+    fn a_complete_torrent_being_checked_is_not_a_download() {
+        let c = "c".repeat(40);
+        let mut v = maindata();
+        let before = read(&v, "v5").unwrap();
+        for (key, value) in
+            [("state", Value::from("checkingUP")), ("amount_left", 900.into()), ("progress", 0.4.into())]
+        {
+            v["torrents"][&c][key] = value;
+        }
+        let s = read(&v, "v5").unwrap();
+        assert_eq!((s.queue_count, s.left()), (before.queue_count, before.left()));
+        let checked = s.complete.iter().find(|q| q.id == c).unwrap();
+        assert_eq!((checked.percent, checked.left_bytes), (40, 0), "what was checked, nothing to receive");
     }
 
     #[tokio::test]

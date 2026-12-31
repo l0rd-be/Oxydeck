@@ -523,7 +523,8 @@ struct Torrent {
     size: f64,
     left: f64,
     uploaded: f64,
-    /// State when not paused: `downloading`, `stalledDL`, `queuedDL`, `metaDL`, `error`, `uploading`, `stalledUP`.
+    /// State when not paused: `downloading`, `stalledDL`, `queuedDL`, `metaDL`, `error`, `checkingDL`, `uploading`,
+    /// `stalledUP`.
     state: &'static str,
     stopped: bool,
     completed: i64,
@@ -578,6 +579,7 @@ impl Qbit {
             ("metaDL", 1.0),
             ("error", 0.4),
             ("queuedDL", 0.9),
+            ("checkingDL", 0.35),
         ] {
             qbit.add(state, left);
         }

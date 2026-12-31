@@ -463,4 +463,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("No answer for a minute", "Ei vastausta minuuttiin"),
     ("Offline for {0}", "Offline-tilassa {0}"),
     ("{0}% free", "{0} % vapaana"),
+    // States of a download
+    ("Waiting for data", "Odottaa dataa"),
+    ("Fetching metadata", "Haetaan metatietoja"),
+    ("Checking", "Tarkistetaan"),
+    ("Moving", "Siirretään"),
+    ("[[torrents]] Error", "Virhe"),
+    ("Missing files", "Tiedostoja puuttuu"),
+    ("Fetching the NZB", "Haetaan NZB-tiedostoa"),
+    ("Fetching repair files", "Haetaan korjaustiedostoja"),
+    ("Waiting for propagation", "Odottaa leviämistä"),
+    ("Repairing", "Korjataan"),
+    ("Extracting", "Puretaan"),
+    ("Running a script", "Suoritetaan skriptiä"),
 ];

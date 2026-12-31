@@ -452,4 +452,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("No answer for a minute", "Немає відповіді вже хвилину"),
     ("Offline for {0}", "Не в мережі протягом {0}"),
     ("{0}% free", "{0}% вільно"),
+    // States of a download
+    ("Waiting for data", "Очікування даних"),
+    ("Fetching metadata", "Отримання метаданих"),
+    ("Checking", "Перевірка"),
+    ("Moving", "Переміщення"),
+    ("[[torrents]] Error", "Помилка"),
+    ("Missing files", "Файли відсутні"),
+    ("Fetching the NZB", "Отримання NZB"),
+    ("Fetching repair files", "Отримання файлів відновлення"),
+    ("Waiting for propagation", "Очікування поширення"),
+    ("Repairing", "Відновлення"),
+    ("Extracting", "Розпакування"),
+    ("Running a script", "Виконання скрипту"),
 ];
