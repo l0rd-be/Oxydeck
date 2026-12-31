@@ -18,6 +18,10 @@
       {% include "stats_body.html" %}
     </div>
     {% if s.can_control && s.card.state != "off" %}
+    <div class="limits">
+    {# On a narrow page only, where the forms are folded under it: the limits in force stay written above. #}
+    <button type="button" class="fold-limits" id="fold-limits" aria-expanded="false" aria-controls="limit-forms">{{ crate::web::icon("gauge") }}{{ t!("Speed limits") }}{{ crate::web::icon("chevron-down") }}</button>
+    <div id="limit-forms">
     {% for (dir, label) in s.card.limit_forms() %}
     {# Two forms: Enter in the field sends what was typed, not the first preset. #}
     <div class="limit" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
@@ -38,6 +42,8 @@
       </form>
     </div>
     {% endfor %}
+    </div>
+    </div>
     {% endif %}
   </section>
 

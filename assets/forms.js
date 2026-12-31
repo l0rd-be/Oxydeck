@@ -1,5 +1,11 @@
 // Small reactions of the forms. No inline handler in the pages: the Content-Security-Policy refuses them.
 (() => {
+  // On a narrow page, the speed limits of an instance unfold under their button.
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest?.("#fold-limits");
+    if (button) button.ariaExpanded = String(button.ariaExpanded !== "true");
+  });
+
   // Long enough for the transitions of app.css to be seen.
   const SLIDE = 200;
   // A form marked data-quiet has nothing to show once saved: it is sent behind the page, which stays as it is, and no
