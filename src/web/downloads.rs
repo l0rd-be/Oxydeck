@@ -77,7 +77,8 @@ pub async fn queue_ids(State(st): State<AppState>, Controllable(inst): Controlla
 
 #[derive(Deserialize)]
 pub struct ClearForm {
-    /// The identifiers the dialog was opened with, separated by commas: a download added since then stays.
+    /// The identifiers the dialog was opened with, all or those ticked, separated by commas: a download added since then
+    /// stays.
     #[serde(default)]
     items: String,
     #[serde(default)]
@@ -94,10 +95,17 @@ pub async fn clear_queue(
         let ids: Vec<String> = f.items.split(',').map(str::to_string).collect();
         let result = client.clear(&ids, f.data == "true").await;
         settle(&st, &inst, &client, |_| true).await;
-        match result? {
-            (0, 0) => anyhow::bail!(msg!("These downloads are no longer in the queue")),
-            (removed, 0) => Ok(tn!(removed as u64, "{0} download deleted|{0} downloads deleted", removed)),
-            (removed, left) => anyhow::bail!(msg!("Deleted: {0}, still in the queue: {1}", removed, left)),
+        match (inst.kind, result?) {
+            (Kind::Qbittorrent, (0, 0)) => anyhow::bail!(msg!("These torrents no longer exist in qBittorrent")),
+            (Kind::Qbittorrent, (removed, 0)) => {
+                Ok(tn!(removed as u64, "{0} torrent deleted|{0} torrents deleted", removed))
+            }
+            (Kind::Qbittorrent, (removed, left)) => {
+                anyhow::bail!(msg!("Deleted: {0}, still in qBittorrent: {1}", removed, left))
+            }
+            (_, (0, 0)) => anyhow::bail!(msg!("These downloads are no longer in the queue")),
+            (_, (removed, 0)) => Ok(tn!(removed as u64, "{0} download deleted|{0} downloads deleted", removed)),
+            (_, (removed, left)) => anyhow::bail!(msg!("Deleted: {0}, still in the queue: {1}", removed, left)),
         }
     };
     answer(run.await)
