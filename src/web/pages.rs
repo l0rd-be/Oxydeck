@@ -113,7 +113,8 @@ pub struct QueueQuery {
     /// Part of the name.
     #[serde(default)]
     pub q: String,
-    /// The filters of the columns: "=" then the exact value, nothing after it for those that have none. Empty: no filter.
+    /// The filters of the columns: "=" then the exact value, nothing after it for those that have none. Several are
+    /// separated by commas: "=tv,=movies". Empty: no filter.
     #[serde(default)]
     pub cat: String,
     #[serde(default)]

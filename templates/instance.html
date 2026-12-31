@@ -154,19 +154,19 @@
     {% endif %}
     {% if !queue.columns.is_empty() %}
     <button type="button" class="btn ghost small" id="filter-by" popovertarget="menu-filters">{{ crate::web::icon("filter") }}{{ t!("Filters") }}{% if queue.chosen() > 0 %}<span class="how-many">{{ queue.chosen() }}</span>{% endif %}</button>
-    {# A choice leaves it open, to make another: forms.js opens it again on the answer. #}
+    {# A choice leaves it open, to make others: forms.js opens it again on the answer. #}
     <div class="rank-menu filters-menu" id="menu-filters" popover role="group" aria-label="{{ t!("Filters") }}">
       {% for c in queue.columns %}
       <p id="by-{{ c.key }}">{{ c.label }}</p>
       <div role="group" aria-labelledby="by-{{ c.key }}">
-        {% for o in c.choices %}<a class="option" id="by-{{ c.key }}-{{ loop.index }}"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.toggled()))|safe }}>{{ c.short(o.label) }}</a>
+        {% for o in c.choices %}<a class="option" id="by-{{ c.key }}-{{ loop.index }}"{% if o.current %} aria-current="true"{% endif %} title="{{ o.label }}" {{ s.card.shown(queue.choose(c.key, o.toggled))|safe }}>{{ c.short(o.label) }}</a>
         {% endfor %}
       </div>
       {% endfor %}
     </div>
     {% if queue.chosen() > 0 %}
     <div class="chosen">
-      {% for c in queue.columns %}{% if let Some(name) = c.chosen %}<a class="option" id="drop-{{ c.key }}" aria-current="true" title="{{ t!("{0}: {1}", c.label, name) }}" aria-label="{{ t!("Remove {0}", name) }}" {{ s.card.shown(queue.choose(c.key, ""))|safe }}><span>{{ c.short(name) }}</span>{{ crate::web::icon("x") }}</a>{% endif %}{% endfor %}
+      {% for c in queue.columns %}{% for o in c.choices %}{% if o.current %}<a class="option" id="drop-{{ c.key }}-{{ loop.index }}" data-in-force="{{ c.key }}={{ o.label }}" aria-current="true" title="{{ t!("{0}: {1}", c.label, o.label) }}" aria-label="{{ t!("Remove {0}", o.label) }}" {{ s.card.shown(queue.choose(c.key, o.toggled))|safe }}><span>{{ c.short(o.label) }}</span>{{ crate::web::icon("x") }}</a>{% endif %}{% endfor %}{% endfor %}
       <a class="unfilter" id="unfilter" {{ s.card.shown(queue.unfiltered())|safe }}>{{ t!("Clear filters") }}</a>
     </div>
     {% endif %}

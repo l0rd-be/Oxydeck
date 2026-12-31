@@ -152,21 +152,51 @@
   // What an update of the torrents would lose: how far their lists are scrolled, on a narrow page, and the filters left open
   // by a choice made in them.
   let kept;
+  const paint = (el) => { const { backgroundColor, borderColor } = getComputedStyle(el); return { backgroundColor, borderColor }; };
+  const filtersSeen = () => ({
+    height: document.querySelector("#queue .queue-head").offsetHeight,
+    drops: new Set([...document.querySelectorAll("#queue [data-in-force]")].map((a) => a.dataset.inForce)),
+    options: new Map([...document.querySelectorAll("#menu-filters .option")].map((a) => [a.title + a.parentElement.getAttribute("aria-labelledby"), paint(a)])),
+  });
+  // A choice changes color, joins those in force under the title, and the table makes room for them: from what was there
+  // before the answer replaced it.
+  const slideFilters = (from) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const how = { duration: 200, easing: "cubic-bezier(.4, 0, .2, 1)" };
+    const head = document.querySelector("#queue .queue-head"), height = head.offsetHeight;
+    if (height !== from.height) {
+      const still = { overflowY: "clip", alignContent: "start" };
+      head.animate([{ height: `${from.height}px`, ...still }, { height: `${height}px`, ...still }], how);
+    }
+    for (const a of document.querySelectorAll("#queue [data-in-force]"))
+      if (!from.drops.has(a.dataset.inForce)) a.animate([{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], how);
+    for (const a of document.querySelectorAll("#menu-filters .option")) {
+      const was = from.options.get(a.title + a.parentElement.getAttribute("aria-labelledby")), now = paint(a);
+      if (was && was.borderColor !== now.borderColor) a.animate([was, now], how);
+    }
+  };
   const lists = () => document.querySelector("#queue .queue-filters");
   document.addEventListener("htmx:beforeSwap", (e) => {
     if (e.target.id !== "queue") return;
     const menu = e.detail.requestConfig.elt.closest?.("#menu-filters:popover-open");
-    kept = { left: lists()?.scrollLeft, menu: menu && { top: menu.scrollTop, focus: document.activeElement?.id } };
+    // A refresh by itself moves nothing.
+    const asked = e.detail.requestConfig.elt !== e.target;
+    kept = { left: lists()?.scrollLeft, menu: menu && { top: menu.scrollTop, focus: document.activeElement?.id }, seen: asked && filtersSeen() };
   });
   document.addEventListener("htmx:afterSwap", () => {
     if (!kept) return;
-    const { left, menu } = kept, now = document.getElementById("menu-filters");
+    const { left, menu, seen } = kept, now = document.getElementById("menu-filters");
     kept = null;
     if (left && lists()) lists().scrollLeft = left;
+    if (menu && now) {
+      // Not in its style, which htmx puts back as it was in the answer: the menu would then open once more.
+      now.dataset.reopened = "";
+      now.showPopover({ source: document.getElementById("filter-by") });
+      now.scrollTop = menu.top;
+      now.addEventListener("toggle", (e) => { if (e.newState === "closed") delete now.dataset.reopened; });
+    }
+    if (seen && document.querySelector("#queue .queue-head")) slideFilters(seen);
     if (!menu || !now) return;
-    now.style.transition = "none";
-    now.showPopover({ source: document.getElementById("filter-by") });
-    now.scrollTop = menu.top;
     if (menu.focus) document.getElementById(menu.focus)?.focus({ preventScroll: true });
   });
 

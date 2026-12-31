@@ -444,17 +444,20 @@ pub struct QueueFilter {
     pub count: usize,
 }
 
-/// Filter of a column: the values found in the torrents, one of which can be chosen.
+/// Filter of a column: the values found in the torrents, of which several can be chosen.
 pub struct ColumnFilter {
     /// Its name in the address.
     pub key: &'static str,
     pub label: String,
     pub choices: Vec<Choice>,
-    /// The choice in force.
-    pub chosen: Option<String>,
 }
 
 impl ColumnFilter {
+    /// The choices in force.
+    pub fn chosen(&self) -> impl Iterator<Item = &Choice> {
+        self.choices.iter().filter(|c| c.current)
+    }
+
     /// A choice as written in the page.
     pub fn short(&self, label: &str) -> String {
         if self.key == "tag" && label != t!("No tag") { short_tag(label) } else { label.to_string() }
@@ -462,41 +465,46 @@ impl ColumnFilter {
 }
 
 pub struct Choice {
-    /// As in `QueueQuery`.
-    pub value: String,
     pub label: String,
     pub current: bool,
-}
-
-impl Choice {
-    /// What touching it asks for: itself, or nothing when it is in force.
-    pub fn toggled(&self) -> &str {
-        if self.current { "" } else { &self.value }
-    }
+    /// What touching it asks for, as in `QueueQuery`: it joins the others in force, or leaves them.
+    pub toggled: String,
 }
 
 impl ColumnFilter {
     /// `found`: the value of each torrent, empty when it has none.
     fn new(key: &'static str, label: String, none: String, asked: &str, found: impl Iterator<Item = String>) -> Self {
         let mut names: Vec<String> = found.collect::<HashSet<_>>().into_iter().collect();
-        // The chosen one stays offered, even once no torrent has it.
-        if let Some(name) = asked.strip_prefix('=').filter(|name| !names.iter().any(|n| n == name)) {
-            names.push(name.to_string());
+        // Those chosen stay offered, even once no torrent has them.
+        let asked: Vec<&str> = asked_values(asked).collect();
+        for name in &asked {
+            if !names.iter().any(|n| n == name) {
+                names.push(name.to_string());
+            }
         }
         names.sort_by_cached_key(|n| (n.is_empty(), n.to_lowercase(), n.clone()));
         let choice = |name: String| {
-            let value = format!("={name}");
-            Choice { current: value == asked, value, label: if name.is_empty() { none.clone() } else { name } }
+            let current = asked.contains(&name.as_str());
+            let mut then: Vec<&str> = asked.iter().copied().filter(|n| *n != name).collect();
+            if !current {
+                then.push(&name);
+            }
+            let toggled = then.iter().map(|n| format!("={n}")).collect::<Vec<_>>().join(",");
+            Choice { current, toggled, label: if name.is_empty() { none.clone() } else { name } }
         };
-        let choices: Vec<_> = names.into_iter().map(choice).collect();
-        let chosen = choices.iter().find(|c| c.current).map(|c| c.label.clone());
-        ColumnFilter { key, label, choices, chosen }
+        let choices = names.into_iter().map(choice).collect();
+        ColumnFilter { key, label, choices }
     }
 }
 
-/// Whether a value answers a filter of `QueueQuery`.
+/// The values of a filter of `QueueQuery`. A comma alone belongs to a name: only ",=" separates.
+fn asked_values(asked: &str) -> impl Iterator<Item = &str> {
+    asked.strip_prefix('=').into_iter().flat_map(|names| names.split(",="))
+}
+
+/// Whether a value answers a filter of `QueueQuery`: it is one of those chosen, or none is.
 fn chosen(asked: &str, value: &str) -> bool {
-    asked.strip_prefix('=').is_none_or(|name| name == value)
+    !asked.starts_with('=') || asked_values(asked).any(|name| name == value)
 }
 
 /// A page of the queue, or of the torrents: those to download, in their order, then those that seed, then the paused ones.
@@ -549,7 +557,7 @@ impl QueueList {
                 ColumnFilter::new("from", t!("Tracker"), t!("No tracker"), &asked.from, all().map(source)),
                 ColumnFilter::new("state", t!("Status"), String::new(), &asked.state, all().map(status)),
             ];
-            columns.retain(|c| c.choices.len() > 1 || c.chosen.is_some());
+            columns.retain(|c| c.choices.len() > 1 || c.chosen().next().is_some());
             // The states that have a list of their own are not offered twice.
             let lists: Vec<_> = filters.iter().map(|f| f.label.as_str()).collect();
             for c in columns.iter_mut().filter(|c| c.key == "state") {
@@ -574,9 +582,9 @@ impl QueueList {
         QueueList { filters, columns, show, asked, rows, page, pages }
     }
 
-    /// How many columns are filtered.
+    /// How many choices are in force.
     pub fn chosen(&self) -> usize {
-        self.columns.iter().filter(|c| c.chosen.is_some()).count()
+        self.columns.iter().map(|c| c.chosen().count()).sum()
     }
 
     /// The same torrents, another page.
@@ -589,7 +597,7 @@ impl QueueList {
         self.asked.address(show, 1)
     }
 
-    /// Another choice in a column; empty: none.
+    /// Other choices in a column; empty: none.
     pub fn choose(&self, key: &str, value: &str) -> String {
         let mut asked = self.asked.clone();
         match key {
@@ -1665,13 +1673,21 @@ mod tests {
         assert_eq!(names(QueueQuery { tag: "=".into(), ..base() }), "Beta");
         assert_eq!(names(QueueQuery { state: "=Seeding".into(), show: "seeding".into(), ..base() }), "Beta Gamma");
         assert_eq!(names(QueueQuery { tag: "=4k".into(), cat: "=".into(), ..base() }), "Gamma", "together");
+        // In a column, any of those chosen; from one column to the other, all of them.
+        assert_eq!(names(QueueQuery { cat: "=tv,=".into(), ..base() }), "Alpha Gamma");
+        assert_eq!(names(QueueQuery { tag: "=vo,=".into(), ..base() }), "Alpha Beta");
+        assert_eq!(names(QueueQuery { cat: "=tv,=".into(), tag: "=vo".into(), ..base() }), "Alpha");
+        assert_eq!(names(QueueQuery { cat: "=tv,".into(), ..base() }), "", "a comma alone is part of the name");
 
         // The counts follow, the choices stay, and the one in force too once no torrent has it.
         let l = list(QueueQuery { cat: "=gone".into(), ..base() });
         assert!(l.rows.is_empty() && l.chosen() == 1 && l.filters.iter().all(|f| f.count == 0));
         let cat = l.columns.iter().find(|c| c.key == "cat").unwrap();
         let choices: Vec<_> = cat.choices.iter().map(|c| c.label.as_str()).collect();
-        assert_eq!((choices, cat.chosen.as_deref()), (vec!["gone", "R&D \"x\"", "tv", "No category"], Some("gone")));
+        assert_eq!(
+            (choices, cat.chosen().map(|c| c.label.as_str()).collect::<Vec<_>>()),
+            (vec!["gone", "R&D \"x\"", "tv", "No category"], vec!["gone"])
+        );
         // Nothing to choose from: every torrent is from the same place.
         assert!(!l.columns.iter().any(|c| c.key == "from") && list(base()).chosen() == 0);
         // Seeding has its list; what is chosen can be taken back.
@@ -1683,12 +1699,14 @@ mod tests {
                 .unwrap()
                 .choices
                 .iter()
-                .map(|c| c.toggled().to_string())
+                .map(|c| c.toggled.clone())
                 .collect::<Vec<_>>()
         };
         assert_eq!(states(base()), ["=Error"]);
         assert_eq!(states(QueueQuery { state: "=Error".into(), ..base() }), [""]);
-        assert_eq!(states(QueueQuery { state: "=Seeding".into(), ..base() }), ["=Error", ""]);
+        assert_eq!(states(QueueQuery { state: "=Seeding".into(), ..base() }), ["=Seeding,=Error", ""]);
+        let both = QueueQuery { state: "=Seeding,=Error".into(), ..base() };
+        assert_eq!((list(both.clone()).chosen(), states(both)), (2, vec!["=Seeding".into(), "=Error".into()]));
 
         // In an address, and in the page.
         assert_eq!(l.choose("cat", "=R&D \"x\""), "show=all&amp;page=1&amp;cat=%3DR%26D+%22x%22");

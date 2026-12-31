@@ -379,6 +379,10 @@ async fn an_action_keeps_the_filters_of_the_columns() {
     assert!(html.contains(r#"id="unfilter""#) && html.contains("Catégorie : movies"));
     let after = page(form("/instances/2/queue", &format!("item={}&action=pause&cat=%3Dmovies&q=", want[0]))).await;
     assert_eq!(sorted(&after), sorted(&html));
+    // Two of the same column: the torrents of both, each choice with its own cross.
+    let two = page(get_req("/instances/2?cat=%3Dmovies%2C%3Dtv")).await;
+    assert!(sorted(&two).len() > want.len() && want.iter().all(|id| two.contains(&format!(r#"data-delete="{id}""#))));
+    assert!(two.contains("Catégorie : movies") && two.contains("Catégorie : tv"));
     // What is typed is text, in the field and in the addresses.
     let odd = page(get_req("/instances/2?q=%22%3E%3Codd%3E")).await;
     assert!(odd.contains("Aucun torrent") && odd.contains("%22%3E%3Codd%3E") && !odd.contains("<odd>"));
