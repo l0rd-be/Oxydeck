@@ -162,22 +162,31 @@
           <button type="button" class="icon-btn" id="act-{{ q.id }}" hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"pause"}' title="{{ t!("[[item]] Pause") }}" aria-label="{{ t!("Pause {0}", q.name) }}">{{ crate::web::icon("pause") }}</button>
           {% endif %}
           {% if let Some(rank) = q.rank %}
-          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ rank.title }}" aria-label="{{ rank.label }}" {% if rank.choices.is_empty() %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{{ crate::web::icon(rank.icon) }}</button>
-          {% if !rank.choices.is_empty() %}
-          <div class="rank-menu" id="menu-{{ q.id }}" popover role="group" aria-label="{{ rank.label }}">
-            {% for c in rank.choices %}
-            <button type="button" class="account-item" popovertarget="menu-{{ q.id }}" popovertargetaction="hide" hx-post="/instances/{{ s.card.id }}/queue"{% if c.current %} aria-current="true"{% endif %} hx-vals='{"action":"{{ c.action }}"}'{% if c.disabled %} disabled{% endif %}>{{ crate::web::icon(c.icon) }}{{ c.label }}{% if c.current %}{{ crate::web::icon("check") }}{% endif %}</button>
-            {% endfor %}
+          <button type="button" class="icon-btn" id="rank-{{ q.id }}" title="{{ rank.title }}" aria-label="{{ rank.label }}" {% if rank.stops.len() < 2 %}disabled{% else %}popovertarget="menu-{{ q.id }}"{% endif %}>{% if rank.stops.is_empty() %}{{ crate::web::icon("equal") }}{% else %}<span class="levels">{% for stop in rank.stops %}<span data-level="{{ stop.level }}"{% if loop.index == rank.now %} data-on{% endif %}>{{ crate::web::icon(stop.icon) }}</span>{% endfor %}</span>{% endif %}</button>
+          {% if rank.stops.len() > 1 %}
+          {# The gauge only shows what is chosen; forms.js presses the button of the stop once it is closed. #}
+          {% let last = rank.stops.len() - 1 %}
+          <div class="rank-menu gauge" id="menu-{{ q.id }}" popover role="group" aria-label="{{ rank.label }}" style="--last: {{ last }}; --at: {{ rank.now - 1 }}">
+            <p><span>{{ t!("Priority") }}</span><output data-level="{{ rank.stops[rank.now - 1].level }}">{{ rank.stops[rank.now - 1].label }}</output></p>
+            <div class="gauge-row">
+              <button type="button" class="icon-btn" data-to="1"{% if rank.now == 1 %} data-on{% endif %} title="{{ rank.stops[0].label }}" aria-label="{{ t!("Priority: {0}", rank.stops[0].label) }}">{{ crate::web::icon("turtle") }}</button>
+              <div class="track">
+                {% for stop in rank.stops %}<i style="--i: {{ loop.index0 }}"{% if loop.index <= rank.now %} data-on{% endif %}></i>{% endfor %}
+                <input type="range" min="1" max="{{ rank.stops.len() }}" value="{{ rank.now }}" aria-label="{{ rank.label }}" aria-valuetext="{{ rank.stops[rank.now - 1].label }}">
+              </div>
+              <button type="button" class="icon-btn" data-to="{{ rank.stops.len() }}"{% if rank.now > last %} data-on{% endif %} title="{{ rank.stops[last].label }}" aria-label="{{ t!("Priority: {0}", rank.stops[last].label) }}">{{ crate::web::icon("rabbit") }}</button>
+            </div>
+            {% for stop in rank.stops %}<button type="button" hidden data-stop="{{ stop.level }}"{% if !stop.action.is_empty() %} hx-post="/instances/{{ s.card.id }}/queue" hx-vals='{"action":"{{ stop.action }}"}'{% endif %}>{{ stop.label }}</button>{% endfor %}
           </div>
           {% endif %}
           {% else %}
-          <span class="icon-btn spacer">{{ crate::web::icon("arrows-sort") }}</span>
+          <span class="icon-btn spacer">{{ crate::web::icon("equal") }}</span>
           {% endif %}
           <button type="button" class="icon-btn" id="del-{{ q.id }}" data-delete="{{ q.id }}" data-url="/instances/{{ s.card.id }}/downloads/delete" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", q.name) }}">{{ crate::web::icon("trash") }}</button>
           {% endif %}
         </td>
         {% endif %}
-        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}</td>
+        <td class="name" title="{{ q.name }}">{{ q.name }}<span class="sub">{{ q.status }}{% if let Some(level) = q.level %}<span class="ranked">, {{ t!("priority {0}", level) }}</span>{% endif %}</span>{% if !q.source.is_empty() %}<span class="sub source">{{ q.source }}</span>{% endif %}</td>
         <td class="chips labels">{% let l = &q.labels %}{% include "labels.html" %}</td>
         <td class="num"><span class="bar" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
