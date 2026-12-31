@@ -12,7 +12,7 @@ To build, test and run the [demo](dev/README.md#demo):
   CI uses the version of the `Dockerfile`'s builder image
 - A C toolchain: SQLite and the TLS library are compiled with the project
 - `git`, `bash` and `curl`: the demo script uses them
-- Ports 8080, 8085 and 8086 free on 127.0.0.1, for the demo
+- Ports 8080 and 8085 to 8088 free on 127.0.0.1, for the demo
 - Network access on the first build, for the crates.
   Behind a proxy, set `HTTPS_PROXY` first
 

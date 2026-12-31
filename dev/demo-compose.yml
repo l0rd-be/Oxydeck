@@ -1,4 +1,4 @@
-# The demo in containers: Oxydeck with fake SABnzbd and qBittorrent, an admin (demo / demo) and both instances set.
+# The demo in containers: Oxydeck with fake SABnzbd and qBittorrent, an admin (demo / demo) and four instances set.
 # Nothing to build, nothing to install but Docker Compose or podman-compose:
 #   docker compose -f dev/demo-compose.yml up -d      then open http://127.0.0.1:8080
 #   docker compose -f dev/demo-compose.yml down -v    removes it, volumes included
@@ -50,7 +50,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
 
-  # Adds the two fake instances once Oxydeck answers, unless they are there from an earlier start.
+  # Adds the fake instances once Oxydeck answers, each unless it is there from an earlier start.
   setup:
     <<: *helper
     network_mode: service:oxydeck
@@ -65,9 +65,15 @@ services:
         url=http://127.0.0.1:8080
         post() { curl -fsS -o /dev/null -b /tmp/jar -c /tmp/jar -H "Origin: $$url" "$$@"; }
         post "$$url/login" -d username=demo -d password=demo
-        if curl -fsS -b /tmp/jar "$$url/instances" | grep -q 127.0.0.1:8085; then exit 0; fi
-        post "$$url/instances" -d kind=sabnzbd -d name=SABnzbd -d base_url=http://127.0.0.1:8085 -d secret=demo-sab -d enabled=on
-        post "$$url/instances" -d kind=qbittorrent -d name=qBittorrent -d base_url=http://127.0.0.1:8086 -d username=demo -d secret=demo-qbit -d enabled=on
+        there=$$(curl -fsS -b /tmp/jar "$$url/instances")
+        add() {
+          case "$$there" in *"127.0.0.1:$$1"*) return ;; esac
+          post "$$url/instances" -d "base_url=http://127.0.0.1:$$1" -d "name=$$2" -d "kind=$$3" -d "secret=$$4" -d username=demo -d enabled=on
+        }
+        add 8085 SABnzbd sabnzbd demo-sab
+        add 8086 qBittorrent qbittorrent demo-qbit
+        add 8087 "SABnzbd 2" sabnzbd demo-sab
+        add 8088 "qBittorrent 2" qbittorrent demo-qbit
         echo "Oxydeck is ready on $$url: sign in with demo / demo"
 
 volumes:
