@@ -456,7 +456,8 @@ pub struct LookForm {
     accent: Option<String>,
 }
 
-/// Theme or colour, each without touching the other. The page already applied it on screen: empty reply if all is well.
+/// Theme or colour, each without touching the other. The page already applied it on screen: empty reply if all is well,
+/// with the time it was saved. A page made before that, fetched ahead or found again with Back, still has the old theme.
 pub async fn save_look(State(st): State<AppState>, Form(f): Form<LookForm>) -> Response {
     let accent = f.accent.as_deref().map(Accent::parse);
     if f.theme.as_deref().is_some_and(|t| !THEMES.contains(&t)) || accent == Some(None) {
@@ -467,7 +468,7 @@ pub async fn save_look(State(st): State<AppState>, Form(f): Form<LookForm>) -> R
         p.accent = accent.flatten().map(|a| a.saved().to_string()).or(p.accent.take());
     };
     match update(&st, change) {
-        Ok(()) => ().into_response(),
+        Ok(()) => [("x-at", crate::hub::now_ms().to_string())].into_response(),
         Err(e) => render(TestResult::failed(t!("Theme not saved: {0}", told(&e)))),
     }
 }
