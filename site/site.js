@@ -40,6 +40,16 @@ for (const b of document.querySelectorAll("[data-lang]")) {
   b.addEventListener("click", () => { try { localStorage.setItem("lang", b.dataset.lang); } catch { /* nothing to keep */ } location.reload(); });
 }
 
+// The clip: one large button over its first image, the controls of the browser once it plays, and back at the end.
+const clip = document.querySelector(".clip video");
+if (clip) {
+  const play = document.querySelector(".clip .play");
+  const rest = (on) => { play.hidden = !on; clip.controls = !on; };
+  play.addEventListener("click", () => { rest(false); clip.focus(); clip.play().catch(() => rest(true)); });
+  clip.addEventListener("ended", () => { rest(true); clip.load(); });
+  rest(true);
+}
+
 // The tour: the window stays in place while the text scrolls, and shows the screenshot of the step being read.
 const shots = document.querySelectorAll(".stage .shots img");
 const steps = document.querySelectorAll(".step");

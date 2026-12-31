@@ -88,6 +88,13 @@ p { margin: 0; }
 .window .bar span { margin: 0 auto; padding: 0.1rem 1.5rem; color: var(--faint); background: var(--bg); border-radius: 0.375rem; font-size: 0.75rem; translate: -1rem; }
 .window img { width: 100%; }
 
+.clip { padding-top: 5rem; }
+.clip .window { max-width: 64rem; margin-inline: auto; }
+.screen { position: relative; }
+.screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+.screen .btn.play { position: absolute; inset: 0; margin: auto; width: max-content; gap: 0.625rem; cursor: pointer; font: 600 1rem var(--font-text); }
+.screen .btn.play[hidden] { display: none; }
+.screen .play svg { fill: currentColor; }
 .strip { border-block: 2px solid var(--border); background: var(--card); }
 .strip ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 2.5rem; margin-block: 0; padding: 1.5rem 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
 .strip li { display: flex; align-items: center; gap: 0.5rem; }

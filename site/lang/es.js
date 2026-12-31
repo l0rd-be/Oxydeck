@@ -6,6 +6,8 @@ window.T = {
  "Get started": "Empezar",
  "View on GitHub": "Ver en GitHub",
  "OpenID Connect integration": "Integración con OpenID Connect",
+ "Watch the clip": "Ver el clip",
+ "Oxydeck shown in a 20-second clip, with music": "Oxydeck presentado en un clip de 20 segundos, con música",
  "One page for what you used to check in five tabs": "Una página para lo que antes mirabas en cinco pestañas",
  "Instead of opening each SABnzbd and each qBittorrent to see what moves, you watch and steer all of them from one place.": "En vez de abrir cada SABnzbd y cada qBittorrent para ver qué se mueve, los vigilas y los diriges todos desde un solo lugar.",
  "Watch every instance at once": "Vigila todas las instancias a la vez",
