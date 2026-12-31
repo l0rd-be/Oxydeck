@@ -1206,6 +1206,12 @@ async fn theme_belongs_to_each_account() {
     assert_eq!(shown("/", &alice).await, r#""light" data-accent="violet""#);
     assert_eq!(shown("/", &bob).await, r#""dark" data-accent="rust""#);
 
+    // A page made before a change says so: its script then knows that its theme is the old one.
+    let page = body(send(&app, get_req("/"), &alice).await).await;
+    let made: i64 = page.split_once(r#"data-at=""#).unwrap().1.split('"').next().unwrap().parse().unwrap();
+    let saved = send(&app, form("/account/look", "theme=light"), &alice).await;
+    assert!(saved.headers()["x-at"].to_str().unwrap().parse::<i64>().unwrap() >= made);
+
     // A preference changes only itself: neither the language nor the theme icon touches the others.
     send(&app, form("/account/lang", "lang=en"), &alice).await;
     send(&app, form("/account/look", "theme=dark"), &alice).await;
