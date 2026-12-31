@@ -21,6 +21,17 @@ the same empty screen, with an "Add an instance" button.
 After a sign-in that qBittorrent refuses (wrong username or password), Oxydeck stops asking, so that qBittorrent does
 not ban its address. It asks again once the instance is saved again, even unchanged, or when Oxydeck restarts.
 
+## Dashboard
+
+- The chart adds up every connected instance. It takes less room when nothing has moved over the whole period
+- **Overview**: what is left to receive, and when it should end at the current speed. The instances work side by side,
+  so the slowest one decides
+- "Recent failures" are the downloads that failed in SABnzbd in the last 24 hours, read once a minute, and the torrents
+  qBittorrent has in error now
+- "Lowest free space" names the instance that will run out first, in the color of its disk alert if it has one
+- Under "Queued", the bar is the share of the queue already received
+- The version of an instance is on its page. The dashboard only shows a newer one, under the name
+
 ## Instance page
 
 ![The page of a qBittorrent instance: speeds, limits, chart and disk space](screenshots/instance.png)

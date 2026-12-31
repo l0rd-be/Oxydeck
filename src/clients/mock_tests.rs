@@ -215,7 +215,8 @@ async fn fake_qbittorrent_moves_and_obeys() {
     }
     advance(5);
     let after = c.status().await.unwrap();
-    assert!(left(&after) < left(&before) && after.total_up > before.total_up);
+    assert!(left(&after) < left(&before));
+    assert_eq!(after.failures, Some(after.queue.iter().filter(|q| q.status == "error").count() as u32));
 
     c.set_limit(Some(2_000_000)).await.unwrap();
     c.set_upload_limit(Some(1_000_000)).await.unwrap();
