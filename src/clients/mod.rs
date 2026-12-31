@@ -326,6 +326,22 @@ impl Client {
         each!(self, c => c.clear(ids, with_data).await)
     }
 
+    /// Reads the data of a torrent again from the disk (qBittorrent only).
+    pub async fn recheck(&self, id: &str) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.recheck(id).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Contacts the trackers of a torrent at once (qBittorrent only).
+    pub async fn reannounce(&self, id: &str) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.reannounce(id).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
     /// Retries a failed download from the history (SABnzbd only).
     pub async fn retry(&self, id: &str) -> Result<()> {
         match self {

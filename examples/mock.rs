@@ -527,12 +527,21 @@ struct Torrent {
     /// `stalledUP`.
     state: &'static str,
     stopped: bool,
+    /// Being checked again: the share already read.
+    check: Option<f64>,
     completed: i64,
 }
 
 impl Torrent {
     fn shown_state(&self) -> &'static str {
         match (self.stopped, self.left > 0.0) {
+            (_, incomplete) if self.check.is_some() => {
+                if incomplete {
+                    "checkingDL"
+                } else {
+                    "checkingUP"
+                }
+            }
             (false, _) => self.state,
             (true, true) => "stoppedDL",
             (true, false) => "stoppedUP",
@@ -540,7 +549,7 @@ impl Torrent {
     }
 
     fn is(&self, state: &str) -> bool {
-        !self.stopped && self.state == state
+        !self.stopped && self.check.is_none() && self.state == state
     }
 }
 
@@ -606,6 +615,7 @@ impl Qbit {
             uploaded: 0.0,
             state,
             stopped: false,
+            check: None,
             completed: 0,
         });
     }
@@ -643,6 +653,12 @@ impl Qbit {
         self.schedule();
     }
 
+    /// Like the real one: paused or not, and no error for an unknown torrent.
+    fn recheck(&mut self, hash: &str) {
+        self.torrents.iter_mut().filter(|t| t.hash == hash).for_each(|t| t.check = Some(0.0));
+        self.schedule();
+    }
+
     fn incomplete(&self) -> Vec<usize> {
         (0..self.torrents.len()).filter(|i| self.torrents[*i].left > 0.0).collect()
     }
@@ -669,11 +685,9 @@ impl Qbit {
     /// The first in the queue download, the following ones wait.
     fn schedule(&mut self) {
         let mut free = if self.queueing { 2 } else { usize::MAX };
-        for t in self
-            .torrents
-            .iter_mut()
-            .filter(|t| t.left > 0.0 && !t.stopped && ["downloading", "queuedDL"].contains(&t.state))
-        {
+        for t in self.torrents.iter_mut().filter(|t| {
+            t.left > 0.0 && !t.stopped && t.check.is_none() && ["downloading", "queuedDL"].contains(&t.state)
+        }) {
             t.state = if free > 0 { "downloading" } else { "queuedDL" };
             free = free.saturating_sub(1);
         }
@@ -701,6 +715,8 @@ impl Qbit {
         let (down, up) = self.shares();
         let mut finished = 0;
         for t in &mut self.torrents {
+            // Twenty seconds, whatever the size.
+            t.check = t.check.map(|done| done + dt / 20.0).filter(|done| *done < 1.0);
             if t.is("downloading") {
                 let got = (down * dt).min(t.left);
                 t.left -= got;
@@ -738,10 +754,11 @@ impl Qbit {
         let (down, up) = self.shares();
         let down = if t.is("downloading") { down } else { 0.0 };
         let up = if t.is("uploading") { up } else { 0.0 };
+        let left = t.check.map_or(t.left, |done| t.size * (1.0 - done));
         json!({
             "hash": t.hash, "priority": place, "name": t.name, "category": t.category, "tags": t.tags, "state": t.shown_state(), "size": t.size as u64, "total_size": t.size as u64,
-            "amount_left": t.left as u64, "downloaded": (t.size - t.left) as u64, "uploaded": t.uploaded as u64,
-            "progress": 1.0 - t.left / t.size, "ratio": t.uploaded / t.size, "dlspeed": down as u64, "upspeed": up as u64,
+            "amount_left": left as u64, "downloaded": (t.size - t.left) as u64, "uploaded": t.uploaded as u64,
+            "progress": 1.0 - left / t.size, "ratio": t.uploaded / t.size, "dlspeed": down as u64, "upspeed": up as u64,
             "eta": if down > 0.0 { (t.left / down) as u64 } else { ETA_INFINITE },
             "num_seeds": if down > 0.0 { 12 } else { 0 }, "num_leechs": if up > 0.0 { 4 } else { 0 },
             "completion_on": t.completed,
@@ -834,6 +851,11 @@ pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
         )
         .route("/api/v2/torrents/stop", post(async |State(q): Qb, Form(f): Form<Fields>| stop(&q, &f, true)))
         .route("/api/v2/torrents/start", post(async |State(q): Qb, Form(f): Form<Fields>| stop(&q, &f, false)))
+        .route(
+            "/api/v2/torrents/recheck",
+            post(async |State(q): Qb, Form(f): Form<Fields>| q.lock().unwrap().recheck(field(&f, "hashes"))),
+        )
+        .route("/api/v2/torrents/reannounce", post(async || StatusCode::OK))
         .route("/api/v2/torrents/topPrio", to(|_, _| 0))
         .route("/api/v2/torrents/increasePrio", to(|from, _| from.saturating_sub(1)))
         .route("/api/v2/torrents/decreasePrio", to(|from, last| (from + 1).min(last)))

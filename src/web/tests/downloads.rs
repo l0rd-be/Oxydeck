@@ -241,6 +241,48 @@ async fn a_torrent_is_deleted_alone_and_its_data_only_on_demand() {
 }
 
 #[tokio::test]
+async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
+    let (app, st) = with_mocks(true).await;
+    let go = async |req: Request<Body>| {
+        let r = app.clone().oneshot(req).await.unwrap();
+        (r.status(), body(r).await)
+    };
+    let post = async |inst: i64, what: &str, item: &str| {
+        go(form(&format!("/instances/{inst}/torrents/{what}"), &format!("item={item}"))).await
+    };
+    let refused = |got: (StatusCode, String), text: &str| {
+        assert!(got.0 == StatusCode::UNPROCESSABLE_ENTITY && got.1.contains(text), "{got:?}")
+    };
+    let status = |id: &str| st.hub.snapshot(2).unwrap().status.unwrap().item(id).unwrap().status.clone();
+    let page = go(get_req("/instances/2")).await.1;
+    let (all, contacts) = (targets(&page, "data-recheck"), targets(&page, "data-retry"));
+    let read = st.hub.snapshot(2).unwrap().status.unwrap();
+    let paused = read.queue.iter().find(|q| q.paused).unwrap().id.clone();
+    assert!(all.len() == read.queue.len() + read.complete.len() && all.contains(&paused));
+    assert!(contacts.len() + 1 == all.len() && !contacts.contains(&paused), "not offered for the paused one");
+
+    // Complete or paused, the list shows the check at once.
+    for (id, state) in [(&read.complete[0].id, "checkingUP"), (&paused, "checkingDL")] {
+        assert_eq!(post(2, "recheck", id).await, (StatusCode::OK, "Vérification lancée".into()));
+        assert_eq!(status(id), state);
+    }
+    assert_eq!(post(2, "trackers", &contacts[0]).await, (StatusCode::OK, "Demande envoyée aux trackers".into()));
+
+    // qBittorrent answers "success" in each of these cases.
+    let stopped = read.complete[1].id.clone();
+    go(form("/instances/2/queue", &format!("item={stopped}&action=pause"))).await;
+    refused(post(2, "trackers", &stopped).await, "en pause");
+    for what in ["recheck", "trackers"] {
+        refused(post(2, what, &"0".repeat(40)).await, "n'existe plus");
+        for bad in ["all", "", &format!("{}%7C{}", all[0], all[1])] {
+            refused(post(2, what, bad).await, "invalide");
+        }
+        refused(post(1, what, "SABnzbd_nzo_a").await, "Action inconnue");
+    }
+    assert!(targets(&go(get_req("/instances/1")).await.1, "data-recheck").is_empty());
+}
+
+#[tokio::test]
 async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
     let (app, st) = with_mocks(true).await;
     let page = async |req: Request<Body>| body(app.clone().oneshot(req).await.unwrap()).await;

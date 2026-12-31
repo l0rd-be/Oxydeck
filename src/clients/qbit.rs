@@ -403,6 +403,38 @@ impl QbitClient {
         Ok(())
     }
 
+    /// Reads the data of a torrent again from the disk, paused or not.
+    pub async fn recheck(&self, id: &str) -> Result<()> {
+        self.state(id).await?;
+        self.request(true, "/api/v2/torrents/recheck", &[("hashes", id)]).await?;
+        Ok(())
+    }
+
+    /// Contacts the trackers of a torrent without waiting for their next turn. Paused, qBittorrent would answer
+    /// "success" and contact nobody.
+    pub async fn reannounce(&self, id: &str) -> Result<()> {
+        if STOPPED.contains(&self.state(id).await?.as_str()) {
+            bail!(msg!("A paused torrent does not contact its trackers"));
+        }
+        self.request(true, "/api/v2/torrents/reannounce", &[("hashes", id)]).await?;
+        Ok(())
+    }
+
+    /// Current state of a torrent, which must be there: an action on an unknown one is a "success" to qBittorrent.
+    async fn state(&self, id: &str) -> Result<String> {
+        if !is_hash(id) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        let list: Value = self.json("/api/v2/torrents/info", &[("hashes", id)]).await?;
+        let found = list
+            .as_array()
+            .and_then(|l| l.iter().find(|t| t["hash"].as_str().is_some_and(|hash| hash.eq_ignore_ascii_case(id))));
+        match found {
+            Some(t) => Ok(t["state"].as_str().unwrap_or_default().to_string()),
+            None => bail!(msg!("This torrent no longer exists in qBittorrent")),
+        }
+    }
+
     /// Deletes these torrents and no others: how many are gone, and how many are still there.
     pub async fn clear(&self, ids: &[String], with_data: bool) -> Result<(usize, usize)> {
         if ids.is_empty() || !ids.iter().all(|id| is_hash(id)) {

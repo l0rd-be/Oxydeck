@@ -244,6 +244,18 @@
     };
   })();
 
+  const recheckDialog = $("recheck-dialog") && (() => {
+    let url;
+    const box = modal($("recheck-dialog"), () => url);
+    return (button) => {
+      url = button.dataset.url;
+      box.form.reset();
+      box.form.item.value = button.dataset.recheck;
+      for (const part of ["name", "instance"]) box.form.querySelector(`[data-${part}]`).textContent = button.dataset[part];
+      box.open(button.id);
+    };
+  })();
+
   // Only what the queue holds at opening time is deleted: Sonarr or Radarr may add to it meanwhile.
   const clearDialog = $("clear-dialog") && (() => {
     let url;
@@ -391,6 +403,8 @@
   };
 
   const retry = async (button) => {
+    // Its menu, if any: open, it would hold back the refresh.
+    button.closest(":popover-open")?.hidePopover();
     button.disabled = true;
     const { ok, text } = await send(button.dataset.url, { item: button.dataset.retry });
     say(text, !ok);
@@ -399,7 +413,7 @@
   };
 
   document.addEventListener("click", (e) => {
-    const button = e.target.closest("[data-add], [data-delete], [data-picked], [data-clear], [data-retry], [data-dialog]");
+    const button = e.target.closest("[data-add], [data-delete], [data-recheck], [data-picked], [data-clear], [data-retry], [data-dialog]");
     if (!button) return;
     if (button.dataset.dialog) {
       // A link still opens in a new tab, as a page of its own.
@@ -410,6 +424,7 @@
       openDialog(button);
     } else if (button.dataset.add) addDialog(button.dataset.add);
     else if (button.dataset.delete) deleteDialog(button);
+    else if (button.dataset.recheck) recheckDialog(button);
     else if (button.dataset.picked) pickedDialog(button);
     else if (button.dataset.clear) clearDialog(button);
     else retry(button);
