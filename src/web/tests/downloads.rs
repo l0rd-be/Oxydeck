@@ -281,6 +281,35 @@ async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
 }
 
 #[tokio::test]
+async fn an_action_keeps_the_filters_of_the_columns() {
+    let (app, st) = with_mocks(true).await;
+    let page = async |req: Request<Body>| body(app.clone().oneshot(req).await.unwrap()).await;
+    let status = st.hub.snapshot(2).unwrap().status.unwrap();
+    let movies = |q: &&crate::clients::QueueItem| q.category.as_deref() == Some("movies");
+    let want: Vec<_> = status.queue.iter().chain(&status.complete).filter(movies).map(|q| q.id.clone()).collect();
+    let html = page(get_req("/instances/2?cat=%3Dmovies")).await;
+    let sorted = |html: &str| {
+        let mut ids = targets(html, "data-delete");
+        ids.sort();
+        ids
+    };
+    assert!(
+        want.len() > 1
+            && sorted(&html) == {
+                let mut w = want.clone();
+                w.sort();
+                w
+            }
+    );
+    assert!(html.contains(r#"id="unfilter""#) && html.contains("Catégorie : movies"));
+    let after = page(form("/instances/2/queue", &format!("item={}&action=pause&cat=%3Dmovies&q=", want[0]))).await;
+    assert_eq!(sorted(&after), sorted(&html));
+    // What is typed is text, in the field and in the addresses.
+    let odd = page(get_req("/instances/2?q=%22%3E%3Codd%3E")).await;
+    assert!(odd.contains("Aucun torrent") && odd.contains("%22%3E%3Codd%3E") && !odd.contains("<odd>"));
+}
+
+#[tokio::test]
 async fn ticked_torrents_are_deleted_together_and_no_others() {
     let (app, st) = with_mocks(true).await;
     let go = async |req: Request<Body>| {

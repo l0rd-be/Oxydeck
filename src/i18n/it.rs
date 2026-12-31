@@ -160,7 +160,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("{0}% received", "Ricevuto {0}%"),
     ("Estimated end", "Fine stimata"),
     ("Recent failures", "Errori recenti"),
-    ("Lowest free space", "Spazio libero minore"),
     ("Ratio", "Rapporto"),
     ("Current speed", "Velocità attuale"),
     ("Free", "Libero"),
@@ -465,4 +464,13 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Repairing", "Riparazione"),
     ("Extracting", "Estrazione"),
     ("Running a script", "Esecuzione di uno script"),
+    // Filters of the torrents
+    ("Uploaded", "Inviato"),
+    ("Tag", "Tag"),
+    ("No tag", "Senza tag"),
+    ("Tracker", "Tracker"),
+    ("No tracker", "Senza tracker"),
+    ("No category", "Senza categoria"),
+    ("No filter", "Nessun filtro"),
+    ("Clear filters", "Rimuovi i filtri"),
 ];

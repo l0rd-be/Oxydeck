@@ -24,11 +24,11 @@ not ban its address. It asks again once the instance is saved again, even unchan
 ## Dashboard
 
 - The chart adds up every connected instance. It takes less room when nothing has moved over the whole period
+- On every chart, where the two curves run together, one of them is in dashes
 - **Overview**: what is left to receive, and when it should end at the current speed. The instances work side by side,
   so the slowest one decides
 - "Recent failures" are the downloads that failed in SABnzbd in the last 24 hours, read once a minute, and the torrents
   qBittorrent has in error now
-- "Lowest free space" names the instance that will run out first, in the color of its disk alert if it has one
 - Under "Queued", the bar is the share of the queue already received
 - The version of an instance is on its page. The dashboard only shows a newer one, under the name
 
@@ -71,12 +71,16 @@ SABnzbd resumes on its own a paused download whose priority changes.
 - Under its name is its state: "Waiting for data", "Fetching metadata", "Queued"… While it is "Checking", the striped
   bar shows how much of its data was checked, not received. A state that Oxydeck does not know keeps the raw word of the
   software
-- Each one shows its ratio, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
+- Each one shows its ratio, what was sent since it was added, and its upload speed while it seeds. "∞" is a ratio too large for qBittorrent to give
 - The buttons above the list show all of them, those to download ("Downloading"), the complete ones ("Seeding") or
   those stopped, complete or not ("Paused"), 50 per page
+- Under them, find a torrent by a part of its name, or choose a status, a category, a tag or a tracker. The filters add
+  up, their counts and the pages follow, and the address of the page keeps them. A column where every torrent has the
+  same value is not offered
 - A complete torrent can be paused, resumed and deleted, but has no priority
 - "Queued", here and on the dashboard, only counts what is still to download
 - On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it
+- On a narrow screen too, and for the queue of SABnzbd as well, the actions of a row are in the menu of its three dots
 
 ## Adding a download
 
@@ -96,9 +100,9 @@ SABnzbd resumes on its own a paused download whose priority changes.
 Files stay on disk by default; "Delete the files already downloaded too" erases them for good, and is unticked each
 time the dialog opens. SABnzbd's "Clear queue" follows the same rules and says what stayed queued, if anything did.
 
-Tick several rows, or "Select all", then "Delete selection" to delete them together. "Select all" takes the rows shown,
-50 at most, and what leaves the list, by a filter or another page, is no longer ticked. The history of SABnzbd has no
-such boxes.
+Tick several rows, or "Select all", then "Delete selection" to delete them together. Shift and a click tick every row
+from the last one ticked. "Select all" takes the rows shown, 50 at most, and what leaves the list, by a filter or another
+page, is no longer ticked. The history of SABnzbd has no such boxes.
 
 ## History
 

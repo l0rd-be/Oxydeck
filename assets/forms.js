@@ -121,7 +121,11 @@
     if (queue.id === "history" && e.detail.requestConfig.elt === queue && queue.querySelector(":popover-open")) e.detail.shouldSwap = false;
     if (queue.id !== "queue" || e.detail.serverResponse.includes("data-flash")) return;
     const { elt, parameters } = e.detail.requestConfig;
-    const late = [...queue.querySelectorAll("[data-shown]")].some((now) => parameters[now.name] && parameters[now.name] !== now.value);
+    const late = [...queue.querySelectorAll("[data-shown]")].some((now) => {
+      // A search starts again from the first page.
+      if (now.name === "page" && elt.id === "find-torrent") return false;
+      return parameters[now.name] !== undefined && parameters[now.name] !== now.value;
+    });
     if (late || (elt === queue && queue.querySelector(":popover-open"))) e.detail.shouldSwap = false;
   });
 

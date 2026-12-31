@@ -1,4 +1,6 @@
 //! View models (askama templates), and values formatted in the language of the request.
+use std::collections::HashSet;
+
 use askama::Template;
 
 use super::account::{Accent, Me};
@@ -185,8 +187,8 @@ impl CardView {
 
     /// Attributes of a link to a page of its torrents. It replaces the address without adding to the browser's history, so
     /// that Back leaves the page, and cuts short a refresh of what was shown until then.
-    pub fn shown(&self, show: &str, page: usize) -> String {
-        let url = format!("/instances/{}?show={show}&amp;page={page}", self.id);
+    pub fn shown(&self, query: impl std::fmt::Display) -> String {
+        let url = format!("/instances/{}?{query}", self.id);
         if self.state == "off" {
             // Nothing refreshes itself there: a plain link.
             return format!(r#"href="{url}""#);
@@ -392,6 +394,7 @@ pub struct QueueRow {
     /// Host of its tracker, empty if unknown.
     pub source: String,
     pub ratio: Value,
+    pub sent: Value,
     /// Upload speed, while it seeds.
     pub up: Value,
 }
@@ -415,6 +418,7 @@ impl QueueRow {
             level,
             source: q.source.clone().unwrap_or_default(),
             ratio: Value(q.ratio.map(|r| if r < 0.0 { "∞".into() } else { decimal(r) })),
+            sent: Value::with_zero(q.sent_bytes, fmt_bytes),
             up: Value::new(q.up_bps, fmt_speed),
         }
     }
@@ -427,12 +431,56 @@ pub struct QueueFilter {
     pub count: usize,
 }
 
+/// Filter of a column: the values found in the torrents, one of which can be chosen.
+pub struct ColumnFilter {
+    /// Its name in the address.
+    pub key: &'static str,
+    pub label: String,
+    pub choices: Vec<Choice>,
+    /// The choice in force.
+    pub chosen: Option<String>,
+}
+
+pub struct Choice {
+    /// As in `QueueQuery`.
+    pub value: String,
+    pub label: String,
+    pub current: bool,
+}
+
+impl ColumnFilter {
+    /// `found`: the value of each torrent, empty when it has none.
+    fn new(key: &'static str, label: String, none: String, asked: &str, found: impl Iterator<Item = String>) -> Self {
+        let mut names: Vec<String> = found.collect::<HashSet<_>>().into_iter().collect();
+        // The chosen one stays offered, even once no torrent has it.
+        if let Some(name) = asked.strip_prefix('=').filter(|name| !names.iter().any(|n| n == name)) {
+            names.push(name.to_string());
+        }
+        names.sort_by_cached_key(|n| (n.is_empty(), n.to_lowercase(), n.clone()));
+        let choice = |name: String| {
+            let value = format!("={name}");
+            Choice { current: value == asked, value, label: if name.is_empty() { none.clone() } else { name } }
+        };
+        let choices: Vec<_> = names.into_iter().map(choice).collect();
+        let chosen = choices.iter().find(|c| c.current).map(|c| c.label.clone());
+        ColumnFilter { key, label, choices, chosen }
+    }
+}
+
+/// Whether a value answers a filter of `QueueQuery`.
+fn chosen(asked: &str, value: &str) -> bool {
+    asked.strip_prefix('=').is_none_or(|name| name == value)
+}
+
 /// A page of the queue, or of the torrents: those to download, in their order, then those that seed, then the paused ones.
 pub struct QueueList {
     /// Empty for SABnzbd, and without any torrent.
     pub filters: Vec<QueueFilter>,
+    /// Those with something to choose from.
+    pub columns: Vec<ColumnFilter>,
     /// The filter in force.
     pub show: &'static str,
+    pub asked: QueueQuery,
     pub rows: Vec<QueueRow>,
     pub page: usize,
     pub pages: usize,
@@ -441,12 +489,24 @@ pub struct QueueList {
 impl QueueList {
     pub fn new(inst: &Instance, s: &Status, q: &QueueQuery) -> Self {
         let torrents = inst.kind == Kind::Qbittorrent;
+        let asked = if torrents { q.clone() } else { QueueQuery::default() };
+        let category = |i: &QueueItem| i.category.clone().unwrap_or_default();
+        let source = |i: &QueueItem| i.source.clone().unwrap_or_default();
+        let tags = |i: &QueueItem| if i.tags.is_empty() { vec![String::new()] } else { i.tags.clone() };
+        let name = asked.q.trim().to_lowercase();
+        let wanted = |i: &&QueueItem| {
+            (name.is_empty() || i.name.to_lowercase().contains(&name))
+                && chosen(&asked.cat, &category(i))
+                && chosen(&asked.from, &source(i))
+                && tags(i).iter().any(|t| chosen(&asked.tag, t))
+                && chosen(&asked.state, &state_label(&i.status))
+        };
         // The queue of SABnzbd keeps its order, whatever is paused in it.
-        let (paused, left): (Vec<_>, Vec<_>) = s.queue.iter().partition(|q| torrents && q.paused);
-        let (stopped, seeding): (Vec<_>, Vec<_>) = s.complete.iter().partition(|q| q.paused);
+        let (paused, left): (Vec<_>, Vec<_>) = s.queue.iter().filter(wanted).partition(|q| torrents && q.paused);
+        let (stopped, seeding): (Vec<_>, Vec<_>) = s.complete.iter().filter(wanted).partition(|q| q.paused);
         let paused = [paused, stopped].concat();
-        let mut filters = vec![];
-        if torrents && !(left.is_empty() && seeding.is_empty() && paused.is_empty()) {
+        let (mut filters, mut columns) = (vec![], vec![]);
+        if torrents && !(s.queue.is_empty() && s.complete.is_empty()) {
             let count = left.len() + seeding.len() + paused.len();
             filters = vec![
                 QueueFilter { show: "all", label: t!("[[torrents]] All"), count },
@@ -454,6 +514,15 @@ impl QueueList {
                 QueueFilter { show: "seeding", label: t!("Seeding"), count: seeding.len() },
                 QueueFilter { show: "paused", label: t!("[[torrents]] Paused"), count: paused.len() },
             ];
+            let all = || s.queue.iter().chain(&s.complete);
+            let status = |i: &QueueItem| state_label(&i.status);
+            columns = vec![
+                ColumnFilter::new("state", t!("Status"), String::new(), &asked.state, all().map(status)),
+                ColumnFilter::new("cat", t!("Category"), t!("No category"), &asked.cat, all().map(category)),
+                ColumnFilter::new("tag", t!("Tag"), t!("No tag"), &asked.tag, all().flat_map(tags)),
+                ColumnFilter::new("from", t!("Tracker"), t!("No tracker"), &asked.from, all().map(source)),
+            ];
+            columns.retain(|c| c.choices.len() > 1 || c.chosen.is_some());
         }
         // Kept even without any torrent to show: they may be back at the next reading.
         let known = ["downloading", "seeding", "paused"].into_iter().find(|show| *show == q.show);
@@ -468,7 +537,39 @@ impl QueueList {
         let pages = list.len().div_ceil(QUEUE_MAX).max(1);
         let page = q.page.parse().unwrap_or(1).clamp(1, pages);
         let shown = list.into_iter().skip((page - 1) * QUEUE_MAX).take(QUEUE_MAX);
-        QueueList { filters, show, rows: shown.map(|q| QueueRow::new(q, s.queue_count)).collect(), page, pages }
+        let rows = shown.map(|q| QueueRow::new(q, s.queue_count)).collect();
+        QueueList { filters, columns, show, asked, rows, page, pages }
+    }
+
+    /// The name and the columns: what "Clear filters" undoes.
+    pub fn filtered(&self) -> bool {
+        self.asked.fields().iter().any(|(_, value)| !value.is_empty())
+    }
+
+    /// The same torrents, another page.
+    pub fn at(&self, page: usize) -> String {
+        self.asked.address(self.show, page)
+    }
+
+    /// Another of the lists, with the same filters.
+    pub fn list(&self, show: &str) -> String {
+        self.asked.address(show, 1)
+    }
+
+    /// Another choice in a column; empty: none.
+    pub fn choose(&self, key: &str, value: &str) -> String {
+        let mut asked = self.asked.clone();
+        match key {
+            "cat" => asked.cat = value.into(),
+            "tag" => asked.tag = value.into(),
+            "from" => asked.from = value.into(),
+            _ => asked.state = value.into(),
+        }
+        asked.address(self.show, 1)
+    }
+
+    pub fn unfiltered(&self) -> String {
+        QueueQuery::default().address(self.show, 1)
     }
 }
 
@@ -826,16 +927,6 @@ pub struct Totals {
     pub failures: Value,
     /// Instances they are on: id, name, how many.
     pub failed: Vec<(i64, String, u32)>,
-    pub lowest: Option<Lowest>,
-}
-
-/// Instance with the least free space.
-pub struct Lowest {
-    pub id: i64,
-    pub name: String,
-    pub free: Value,
-    /// Level of its disk alert, empty if there is none.
-    pub level: &'static str,
 }
 
 impl Totals {
@@ -848,7 +939,6 @@ impl Totals {
         let live: Vec<&Status> = on.iter().map(|(_, s)| *s).collect();
         let sum = |f: fn(&Status) -> Option<u64>| live.iter().copied().filter_map(f).reduce(|a, b| a + b);
         let eta = live.iter().copied().filter_map(time_left).max();
-        let lowest = on.iter().filter_map(|(i, s)| Some((s.free_bytes?, *i, *s))).min_by_key(|(free, ..)| *free);
         Totals {
             enabled: all.iter().filter(|(i, _)| i.enabled).count(),
             online: live.len(),
@@ -869,12 +959,6 @@ impl Totals {
                 .iter()
                 .filter_map(|(i, s)| Some((i.id, i.name.clone(), s.failures.filter(|n| *n > 0)?)))
                 .collect(),
-            lowest: lowest.map(|(free, i, s)| Lowest {
-                id: i.id,
-                name: i.name.clone(),
-                free: Value::with_zero(Some(free), fmt_bytes),
-                level: DiskView::of(i, s).alert.map_or("", |a| a.level),
-            }),
         }
     }
 }
@@ -1277,6 +1361,7 @@ mod tests {
             status: String::new(),
             source: None,
             ratio: None,
+            sent_bytes: None,
             up_bps: 0,
         }
     }
@@ -1353,6 +1438,7 @@ mod tests {
             status: String::new(),
             source: None,
             ratio: None,
+            sent_bytes: None,
             up_bps: 0,
         };
         let busy = |speed_bps, eta_secs| Status {
@@ -1408,6 +1494,7 @@ mod tests {
             status: String::new(),
             source: None,
             ratio: None,
+            sent_bytes: None,
             up_bps: 0,
         };
         assert_eq!(QueueRow::new(&item(3000, 1000), 1).done, Value::new(2000, fmt_bytes));
@@ -1476,7 +1563,7 @@ mod tests {
         };
         let (qbit, sab) = (instance(Kind::Qbittorrent), instance(Kind::Sabnzbd));
         let list = |inst: &Instance, s: &Status, show: &str, page: &str| {
-            let l = QueueList::new(inst, s, &QueueQuery { show: show.into(), page: page.into() });
+            let l = QueueList::new(inst, s, &QueueQuery { show: show.into(), page: page.into(), ..Default::default() });
             let name = |r: Option<&QueueRow>| r.map(|r| r.name.clone()).unwrap_or_default();
             (l.show, l.rows.len(), name(l.rows.first()), name(l.rows.last()), l.page, l.pages)
         };
@@ -1500,6 +1587,58 @@ mod tests {
         // No filter for SABnzbd, nor over an empty list.
         assert!(QueueList::new(&sab, &s, &QueueQuery::default()).filters.is_empty());
         assert!(QueueList::new(&qbit, &Status::default(), &QueueQuery::default()).filters.is_empty());
+    }
+
+    #[test]
+    fn the_columns_filter_the_torrents() {
+        let one = |name: &str, cat: &str, tags: &[&str], state: &str| QueueItem {
+            category: Some(cat.to_string()).filter(|c| !c.is_empty()),
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            status: state.into(),
+            ..torrent(name, Priority::Done)
+        };
+        let s = Status {
+            queue: vec![one("Alpha", "tv", &["4k", "vo"], "error")],
+            complete: vec![one("Beta", "R&D \"x\"", &[], "uploading"), one("Gamma", "", &["4k"], "stalledUP")],
+            ..Default::default()
+        };
+        let inst = Instance {
+            id: 1,
+            kind: Kind::Qbittorrent,
+            name: String::new(),
+            base_url: String::new(),
+            username: None,
+            secret: String::new(),
+            enabled: true,
+            disk_bytes: None,
+        };
+        let list = |q: QueueQuery| QueueList::new(&inst, &s, &q);
+        let names = |q: QueueQuery| list(q).rows.iter().map(|r| r.name.clone()).collect::<Vec<_>>().join(" ");
+        let base = QueueQuery::default;
+        assert_eq!(names(base()), "Alpha Beta Gamma");
+        assert_eq!(names(QueueQuery { q: " AM ".into(), ..base() }), "Gamma");
+        assert_eq!(names(QueueQuery { cat: "=tv".into(), ..base() }), "Alpha");
+        assert_eq!(names(QueueQuery { cat: "=".into(), ..base() }), "Gamma", "without a category");
+        assert_eq!(names(QueueQuery { tag: "=4k".into(), ..base() }), "Alpha Gamma");
+        assert_eq!(names(QueueQuery { tag: "=".into(), ..base() }), "Beta");
+        assert_eq!(names(QueueQuery { state: "=Seeding".into(), show: "seeding".into(), ..base() }), "Beta Gamma");
+        assert_eq!(names(QueueQuery { tag: "=4k".into(), cat: "=".into(), ..base() }), "Gamma", "together");
+
+        // The counts follow, the choices stay, and the one in force too once no torrent has it.
+        let l = list(QueueQuery { cat: "=gone".into(), ..base() });
+        assert!(l.rows.is_empty() && l.filtered() && l.filters.iter().all(|f| f.count == 0));
+        let cat = l.columns.iter().find(|c| c.key == "cat").unwrap();
+        let choices: Vec<_> = cat.choices.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!((choices, cat.chosen.as_deref()), (vec!["gone", "R&D \"x\"", "tv", "No category"], Some("gone")));
+        // Nothing to choose from: every torrent is from the same place.
+        assert!(!l.columns.iter().any(|c| c.key == "from") && !list(base()).filtered());
+
+        // In an address, and in the page.
+        assert_eq!(l.choose("cat", "=R&D \"x\""), "show=all&amp;page=1&amp;cat=%3DR%26D+%22x%22");
+        assert_eq!(
+            (l.at(2), l.unfiltered()),
+            ("show=all&amp;page=2&amp;cat=%3Dgone".into(), "show=all&amp;page=1".into())
+        );
     }
 
     /// Beside the disk: what the queue still has to receive, and whether the free space takes it.
@@ -1681,8 +1820,6 @@ mod tests {
         assert_eq!((t.online, t.enabled, t.queue, t.seeding, t.idle), (2, 3, 3, Some(2), false));
         assert_eq!([&t.down, &t.left, &t.failures].map(ToString::to_string), ["2,00 Mo/s", "7,00 Go", "2"]);
         assert_eq!(t.failed, [(1, "nas".into(), 2)], "only where there are some");
-        let lowest = t.lowest.unwrap();
-        assert_eq!((lowest.name.as_str(), lowest.free.to_string()), ("seedbox", "5,00 Go".into()));
         // The slowest one: 5 GB at 1 MB/s.
         let secs = (t.end.unwrap() - crate::hub::now_ms()) / 1000;
         assert!((5110..=5120).contains(&secs), "{secs}");

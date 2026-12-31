@@ -168,6 +168,32 @@
     return { stroke, fill, clip: null, band: null, gaps: null, flags: 1 };
   }
 
+  // Where the two curves run together, the one drawn last hides the other, which is drawn again over it, in dashes.
+  function showBoth(u, width, color) {
+    const [xs, under, over] = u.data, path = u.series[1]._paths?.stroke;
+    if (!over || !path) return;
+    const { ctx, bbox } = u, thick = width * devicePixelRatio;
+    const y = (v) => u.valToPos(v, "y", true), x = (i) => u.valToPos(xs[i], "x", true);
+    const together = (i) => under[i] != null && over[i] != null && Math.abs(y(under[i]) - y(over[i])) < thick / 2;
+    const shared = new Path2D();
+    for (let a = 0; a < xs.length; a++) {
+      if (!together(a)) continue;
+      let b = a;
+      while (b + 1 < xs.length && together(b + 1)) b++;
+      const from = Math.max(x(a), bbox.left), to = Math.min(x(b), bbox.left + bbox.width);
+      if (to > from) shared.rect(from, 0, to - from, ctx.canvas.height);
+      a = b;
+    }
+    ctx.save();
+    ctx.clip(shared);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thick;
+    ctx.lineCap = "butt";
+    ctx.setLineDash([3 * thick, 3 * thick]);
+    ctx.stroke(path);
+    ctx.restore();
+  }
+
   function tooltipPlugin() {
     let tip;
     return {
@@ -238,7 +264,7 @@
       ],
       plugins: [tooltipPlugin()],
       // A stretch of time dragged over is zoomed into: any span that is not the one drawn last comes from the pointer.
-      hooks: { setScale: [(u, key) => { const { min, max } = u.scales.x; if (key === "x" && live && min != null && (min !== live.min || max !== live.max)) hold({ min, max }); }] },
+      hooks: { drawSeries: [(u, i) => { if (i === 2) showBoth(u, width, css(colors[0])); }], setScale: [(u, key) => { const { min, max } = u.scales.x; if (key === "x" && live && min != null && (min !== live.min || max !== live.max)) hold({ min, max }); }] },
     };
     // Zoomed in, the chart holds still: the readings keep coming but wait for a double click, or for the other
     // range, to be drawn. Under it, the two ends say which stretch is shown.
