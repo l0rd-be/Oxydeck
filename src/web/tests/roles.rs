@@ -245,7 +245,8 @@ async fn a_hidden_instance_leaves_no_trace() {
             id,
             Ok(Status {
                 speed_bps: n * 3_000_000,
-                total_down: Some(n << 40),
+                left_bytes: Some(n << 40),
+                failures: Some(n as u32),
                 queue_count: n as u32 * 7,
                 version: "5.1.0".into(),
                 ..Default::default()

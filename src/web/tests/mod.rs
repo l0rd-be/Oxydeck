@@ -1496,7 +1496,7 @@ async fn versions_point_to_a_newer_release_only() {
         r#"href="https://github.com/sabnzbd/sabnzbd/releases/tag/5.2.0" target="_blank" rel="noopener noreferrer""#;
     let pages = ["/".to_string(), format!("/instances/{id}"), format!("/fragments/stats/{id}")];
 
-    // (installed, published, link to the new one, "up to date" tick)
+    // (installed, published, link to the new one, "up to date" tick). The dashboard only has the link.
     for (have, latest, update, fresh) in [
         ("5.1.3", None, false, false),
         ("5.1.3", Some("5.2.0"), true, false),
@@ -1514,10 +1514,10 @@ async fn versions_point_to_a_newer_release_only() {
             let page = html(uri).await;
             assert_eq!(
                 (page.contains(link), page.contains(r#"aria-label="À jour""#)),
-                (update, fresh),
+                (update, fresh && uri != "/"),
                 "{have} {latest:?} {uri}"
             );
-            assert!(!page.contains("<b>1</b>") && (have.contains('<') || page.contains(have)));
+            assert!(!page.contains("<b>1</b>") && (uri == "/" || have.contains('<') || page.contains(have)));
         }
     }
 }
