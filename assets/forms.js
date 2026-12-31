@@ -256,4 +256,30 @@
     folded();
   });
   document.addEventListener("htmx:afterSwap", folded);
+
+  // The bell of the warnings rings once when the pointer or the keyboard reaches it. A refresh replaces it under a still
+  // pointer: the new one does not ring again, and ends what the old one had begun.
+  let rung;
+  const RING = 900;
+  const ring = (bell) => {
+    const since = performance.now() - rung.at;
+    if (since >= RING) return;
+    bell.dataset.ringing = "";
+    for (const a of bell.getAnimations({ subtree: true })) if (["ring", "clap"].includes(a.animationName)) a.currentTime = since;
+  };
+  const reach = (e) => {
+    const bell = e.target.closest?.("[data-bell]");
+    if (!bell) { if (e.type === "pointerover") rung = null; return; }
+    if (rung?.id === bell.dataset.bell) return;
+    rung = { id: bell.dataset.bell, at: performance.now() };
+    ring(bell);
+  };
+  document.addEventListener("pointerover", reach);
+  document.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) reach(e); });
+  for (const left of ["focusout", "pointerout"]) document.addEventListener(left, (e) => { if (!e.relatedTarget && e.target.isConnected) rung = null; });
+  document.addEventListener("animationend", (e) => { if (e.animationName === "ring") delete e.target.closest("[data-bell]").dataset.ringing; });
+  document.addEventListener("htmx:afterSwap", () => {
+    const bell = rung && document.querySelector(`[data-bell="${rung.id}"]:not([data-ringing])`);
+    if (bell) ring(bell);
+  });
 })();

@@ -157,6 +157,8 @@ pub struct Status {
     pub left_bytes: Option<u64>,
     /// Downloads that failed in the last day (SABnzbd), or torrents in error now (qBittorrent). `None`: not known.
     pub failures: Option<u32>,
+    /// Warnings and errors that the software keeps in a list until it is cleared (SABnzbd only).
+    pub warnings: Option<u32>,
     /// What is still to download.
     pub queue: Vec<QueueItem>,
     /// Complete torrents still in qBittorrent, seeding or not, most recent first.
@@ -177,6 +179,17 @@ impl Status {
     pub fn item(&self, id: &str) -> Option<&QueueItem> {
         self.queue.iter().chain(&self.complete).find(|q| q.id == id)
     }
+}
+
+/// What SABnzbd reports in its list of warnings.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Warning {
+    /// An error, not only a warning.
+    pub error: bool,
+    /// Its first line, addresses cut down to their host.
+    pub text: String,
+    /// In seconds; 0 if unknown.
+    pub at: i64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -349,6 +362,22 @@ impl Client {
         match self {
             Client::Qbit(c) => c.reannounce(id).await,
             Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// The list of warnings, most recent first (SABnzbd only).
+    pub async fn warnings(&self) -> Result<Vec<Warning>> {
+        match self {
+            Client::Sab(c) => c.warnings().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Empties the list of warnings, in the software too (SABnzbd only).
+    pub async fn clear_warnings(&self) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.clear_warnings().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
         }
     }
 

@@ -226,6 +226,31 @@ async fn the_alternative_limits_are_switched_and_the_usual_ones_kept() {
     assert!(switch(1, "on=1").await.contains("Action inconnue"));
 }
 
+#[tokio::test]
+async fn the_warnings_of_sabnzbd_are_read_and_cleared() {
+    let (app, st) = with_mocks(true).await;
+    let go = async |req: Request<Body>| {
+        let r = app.clone().oneshot(req).await.unwrap();
+        (r.status(), body(r).await)
+    };
+    assert!(go(get_req("/")).await.1.contains(r#"data-why="3 avertissements""#));
+    assert!(go(get_req("/instances/1")).await.1.contains(r#"id="warnings-1""#));
+    let list = go(get_req("/instances/1/warnings")).await.1;
+    let at = |text: &str| list.find(text).unwrap_or_else(|| panic!("{text}: {list}"));
+    assert!(at("Disk error") < at("URL Fetching failed: indexer.example<"), "most recent first");
+    assert!(!list.contains("PERSONALKEY") && !list.contains("Traceback"));
+
+    assert_eq!(go(form("/instances/1/warnings", "")).await, (StatusCode::OK, "Avertissements effacés".into()));
+    assert_eq!(st.hub.snapshot(1).unwrap().status.unwrap().warnings, Some(0));
+    assert!(go(get_req("/instances/1/warnings")).await.1.contains("Plus aucun avertissement"));
+    for page in ["/", "/instances/1"] {
+        let html = go(get_req(page)).await.1;
+        assert!(!html.contains("avertissement") && !html.contains(r#"id="warnings-1""#), "{page}");
+    }
+    // qBittorrent keeps no such list.
+    assert_eq!(go(get_req("/instances/2/warnings")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 /// First target of a page button: `data-delete="…"`.
 fn targets(page: &str, button: &str) -> Vec<String> {
     page.split(&format!("{button}=\"")).skip(1).map(|s| s.split('"').next().unwrap().to_string()).collect()

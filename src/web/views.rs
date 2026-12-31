@@ -175,9 +175,15 @@ pub struct CardView {
     pub up_to_date: bool,
     /// The account may pause and set limits here.
     pub can_control: bool,
+    /// Warnings waiting in SABnzbd, 0 for an account that may not read them.
+    pub warnings: u32,
 }
 
 impl CardView {
+    pub fn said_warnings(&self) -> String {
+        tn!(self.warnings, "{0} warning|{0} warnings", self.warnings)
+    }
+
     /// Limit forms: (direction, title). The direction is also the icon name. SABnzbd sends nothing.
     pub fn limit_forms(&self) -> Vec<(&'static str, String)> {
         let mut forms = vec![("down", t!("DL limit"))];
@@ -234,6 +240,7 @@ impl CardView {
             update: latest.filter(|_| newer == Some(true)),
             up_to_date: newer == Some(false),
             can_control: false,
+            warnings: 0,
         }
     }
 }
@@ -1154,6 +1161,15 @@ pub struct InstanceFormPage {
 /// The empty form of "Add an instance", for the page that offers it.
 pub fn new_instance_form() -> String {
     InstanceDialog { form: InstanceFields::default(), error: None }.render().unwrap_or_default()
+}
+
+/// The warnings of SABnzbd, for their dialog.
+#[derive(Template)]
+#[template(path = "warnings_dialog.html")]
+pub struct WarningsDialog {
+    pub id: i64,
+    pub name: String,
+    pub list: Vec<crate::clients::Warning>,
 }
 
 /// The instance form without the page around it, for its dialog.

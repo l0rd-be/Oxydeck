@@ -32,6 +32,9 @@
 {% endif %}
 {% endif %}
 
+{% if s.card.warnings > 0 %}
+<button type="button" class="btn ghost small warnings-btn" id="warnings-{{ s.card.id }}" data-dialog="warnings-dialog" data-src="/instances/{{ s.card.id }}/warnings" data-bell="{{ s.card.id }}">{% include "bell.html" %}{{ s.card.said_warnings() }}</button>
+{% endif %}
 {% if let Some(err) = s.card.error %}<p class="alert">{{ err }}</p>{% endif %}
 {% if let Some(msg) = s.flash %}<p class="alert">{{ msg }}</p>{% endif %}
 

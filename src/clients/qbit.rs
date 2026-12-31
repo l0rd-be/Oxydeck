@@ -159,6 +159,7 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
         queue_count: incomplete.len() as u32,
         left_bytes: None,
         failures: Some(torrents.iter().filter(|t| FAILED.contains(&state(t).as_str())).count() as u32),
+        warnings: None,
         queue: incomplete.into_iter().map(item).collect(),
         complete: complete.into_iter().map(item).collect(),
         version: version.trim_start_matches('v').to_string(),
