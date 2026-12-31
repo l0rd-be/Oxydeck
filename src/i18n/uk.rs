@@ -167,6 +167,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Queued", "У черзі"),
     ("DL limit", "Ліміт DL"),
     ("UP limit", "Ліміт UP"),
+    ("Speed limits", "Обмеження швидкості"),
     ("Resume", "Відновити"),
     ("Pause", "Призупинити"),
     ("Pause 30 min", "Пауза 30 хв"),
