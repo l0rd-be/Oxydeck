@@ -199,7 +199,7 @@ async fn a_torrent_is_deleted_alone_and_its_data_only_on_demand() {
         let r = app.clone().oneshot(req).await.unwrap();
         (r.status(), body(r).await)
     };
-    let hashes = targets(&go(get_req("/history?instance=2&per=50")).await.1, "data-delete");
+    let hashes = targets(&go(get_req("/instances/2?show=seeding")).await.1, "data-delete");
     assert!(hashes.len() == 12);
     let delete = async |fields: String| go(form("/instances/2/downloads/delete", &fields)).await;
     let is = |got: (StatusCode, String), status: StatusCode, text: &str| {
@@ -218,7 +218,7 @@ async fn a_torrent_is_deleted_alone_and_its_data_only_on_demand() {
     for bad in ["item=all&data=true".to_string(), "data=true".into(), format!("item={}%7C{}", hashes[6], hashes[7])] {
         is(delete(bad).await, StatusCode::UNPROCESSABLE_ENTITY, "invalide");
     }
-    let left = go(get_req("/history?instance=2&per=50")).await.1;
+    let left = go(get_req("/instances/2?show=seeding")).await.1;
     assert_eq!(targets(&left, "data-delete"), hashes[6..]);
     // In the queue too, and the reading follows at once.
     let queued = targets(&go(get_req("/instances/2")).await.1, "data-delete");
@@ -241,11 +241,17 @@ async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
     let shown = async |show: &str| targets(&page(get_req(&format!("/instances/2?show={show}"))).await, "data-delete");
     let status = st.hub.snapshot(2).unwrap().status.unwrap();
     let ids = |list: &[crate::clients::QueueItem]| list.iter().map(|q| q.id.clone()).collect::<Vec<_>>();
-    let (queue, complete) = (ids(&status.queue), ids(&status.complete));
-    assert!(queue.len() == status.queue_count as usize && complete.len() == 12);
-    assert_eq!(shown("downloading").await, queue);
+    let stopped = |list: &[crate::clients::QueueItem], paused: bool| {
+        ids(&list.iter().filter(|q| q.paused == paused).cloned().collect::<Vec<_>>())
+    };
+    assert!(status.queue.len() == status.queue_count as usize && status.complete.len() == 12);
+    let (left, complete) = (stopped(&status.queue, false), stopped(&status.complete, false));
+    let paused = [stopped(&status.queue, true), stopped(&status.complete, true)].concat();
+    assert!(!paused.is_empty());
+    assert_eq!(shown("downloading").await, left);
     assert_eq!(shown("seeding").await, complete);
-    assert_eq!(shown("all").await, [queue, complete.clone()].concat());
+    assert_eq!(shown("paused").await, paused);
+    assert_eq!(shown("all").await, [left, complete.clone(), paused].concat());
 
     let html = page(get_req("/instances/2")).await;
     assert!(html.contains("</svg>Torrents <span") && html.contains(r##"hx-include="#queue [data-shown]""##));
@@ -261,10 +267,11 @@ async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
     assert!(empty.contains("Aucun torrent") && empty.contains(r#"name="show" value="seeding" data-shown"#));
     st.hub.record(2, Ok((*status).clone()));
 
-    let paused =
+    // Paused, it leaves the list it was in for that of the paused ones.
+    let after =
         page(form("/instances/2/queue", &format!("item={}&action=pause&show=seeding&page=1", complete[0]))).await;
-    assert_eq!(targets(&paused, "data-delete"), complete);
-    assert!(paused.contains("stoppedUP") && !paused.contains("data-flash"));
+    assert_eq!(targets(&after, "data-delete"), complete[1..]);
+    assert!(shown("paused").await.contains(&complete[0]) && !after.contains("data-flash"));
 }
 
 #[tokio::test]
@@ -332,7 +339,7 @@ async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
 #[tokio::test]
 async fn a_failed_download_is_retried_from_the_history() {
     let (app, _) = with_mocks(true).await;
-    let history = async || body(app.clone().oneshot(get_req("/history?instance=1&per=50")).await.unwrap()).await;
+    let history = async || body(app.clone().oneshot(get_req("/instances/1/history?per=50")).await.unwrap()).await;
     let page = history().await;
     let ids = targets(&page, "data-retry");
     // One button per failure, the reason stays written.
@@ -365,8 +372,8 @@ async fn a_viewer_sees_neither_delete_nor_retry() {
     let (app, st) = with_mocks(false).await;
     for (role, buttons) in [(Role::Viewer, false), (Role::InstanceAdmin, true)] {
         st.store.create_user(role.code(), HASH, &Access { role, instances: [1, 2].into() }).unwrap();
-        let page = body(send(&app, get_req("/history?per=50"), &session(&st, role)).await).await;
-        for button in ["data-delete=", "data-retry="] {
+        for (uri, button) in [("/instances/1/history?per=50", "data-retry="), ("/instances/2", "data-delete=")] {
+            let page = body(send(&app, get_req(uri), &session(&st, role)).await).await;
             assert!(page.contains("Demo.") && page.contains(button) == buttons, "{role:?} {button}");
         }
         let page = body(send(&app, get_req("/instances/1"), &session(&st, role)).await).await;
@@ -574,8 +581,8 @@ async fn a_download_shows_the_host_it_comes_from_and_never_its_key() {
     let page = async |uri: &str| body(app.clone().oneshot(get_req(uri)).await.unwrap()).await;
     for (uri, host) in [
         ("/instances/2", "tracker.example"),
-        ("/history?instance=2&per=50", "tracker.example"),
-        ("/history?instance=1&per=50", "indexer.example"),
+        ("/instances/2?show=seeding", "tracker.example"),
+        ("/instances/1/history?per=50", "indexer.example"),
     ] {
         let html = page(uri).await;
         assert!(html.contains(&format!(r#"<span class="sub source">{host}</span>"#)), "{uri}: {html}");

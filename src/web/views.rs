@@ -365,7 +365,7 @@ pub struct QueueFilter {
     pub count: usize,
 }
 
-/// A page of the queue, or of the torrents: those to download first, in their order, then the complete ones.
+/// A page of the queue, or of the torrents: those to download, in their order, then those that seed, then the paused ones.
 pub struct QueueList {
     /// Empty for SABnzbd, and without any torrent.
     pub filters: Vec<QueueFilter>,
@@ -378,35 +378,40 @@ pub struct QueueList {
 
 impl QueueList {
     pub fn new(inst: &Instance, s: &Status, q: &QueueQuery) -> Self {
-        let (left, complete) = (s.queue.len(), s.complete.len());
+        let torrents = inst.kind == Kind::Qbittorrent;
+        // The queue of SABnzbd keeps its order, whatever is paused in it.
+        let (paused, left): (Vec<_>, Vec<_>) = s.queue.iter().partition(|q| torrents && q.paused);
+        let (stopped, seeding): (Vec<_>, Vec<_>) = s.complete.iter().partition(|q| q.paused);
+        let paused = [paused, stopped].concat();
         let mut filters = vec![];
-        if inst.kind == Kind::Qbittorrent && left + complete > 0 {
+        if torrents && !(left.is_empty() && seeding.is_empty() && paused.is_empty()) {
+            let count = left.len() + seeding.len() + paused.len();
             filters = vec![
-                QueueFilter { show: "all", label: t!("[[torrents]] All"), count: left + complete },
-                QueueFilter { show: "downloading", label: t!("Downloading"), count: left },
-                QueueFilter { show: "seeding", label: t!("Seeding"), count: complete },
+                QueueFilter { show: "all", label: t!("[[torrents]] All"), count },
+                QueueFilter { show: "downloading", label: t!("Downloading"), count: left.len() },
+                QueueFilter { show: "seeding", label: t!("Seeding"), count: seeding.len() },
+                QueueFilter { show: "paused", label: t!("[[torrents]] Paused"), count: paused.len() },
             ];
         }
         // Kept even without any torrent to show: they may be back at the next reading.
-        let known = ["downloading", "seeding"].into_iter().find(|show| *show == q.show);
-        let show = known.filter(|_| inst.kind == Kind::Qbittorrent).unwrap_or("all");
-        let (queue, complete) = match show {
-            "downloading" => (&s.queue[..], &[][..]),
-            "seeding" => (&[][..], &s.complete[..]),
-            _ => (&s.queue[..], &s.complete[..]),
+        let known = ["downloading", "seeding", "paused"].into_iter().find(|show| *show == q.show);
+        let show = known.filter(|_| torrents).unwrap_or("all");
+        let list = match show {
+            "downloading" => left,
+            "seeding" => seeding,
+            "paused" => paused,
+            _ => [left, seeding, paused].concat(),
         };
         // Beyond the last page, as when its torrents are gone: the last one.
-        let pages = (queue.len() + complete.len()).div_ceil(QUEUE_MAX).max(1);
+        let pages = list.len().div_ceil(QUEUE_MAX).max(1);
         let page = q.page.parse().unwrap_or(1).clamp(1, pages);
-        let shown = queue.iter().chain(complete).skip((page - 1) * QUEUE_MAX).take(QUEUE_MAX);
+        let shown = list.into_iter().skip((page - 1) * QUEUE_MAX).take(QUEUE_MAX);
         QueueList { filters, show, rows: shown.map(|q| QueueRow::new(q, s.queue_count)).collect(), page, pages }
     }
 }
 
+/// A download that SABnzbd has finished with.
 pub struct HistoryRow {
-    pub instance_id: i64,
-    pub instance: String,
-    pub kind: &'static str,
     pub name: String,
     pub labels: Labels,
     pub size: Value,
@@ -416,38 +421,25 @@ pub struct HistoryRow {
     pub duration: Value,
     pub postproc: String,
     pub fail: String,
-    /// Host of its tracker or indexer, empty if unknown.
+    /// Host of its indexer, empty if unknown.
     pub source: String,
     /// Identifier within the software.
     pub id: String,
-    /// "delete" for a torrent, "retry" for a SABnzbd failure; nothing else, nor without the right to control the instance.
-    pub action: Option<&'static str>,
-}
-
-/// Is an actions column needed?
-pub fn any_action(rows: &[HistoryRow]) -> bool {
-    rows.iter().any(|r| r.action.is_some())
+    /// It failed, and the account may control the instance.
+    pub retry: bool,
 }
 
 impl HistoryRow {
     /// `n`: position in the list, to tell the page's rows apart.
-    pub fn new(inst: &Instance, h: &HistoryItem, n: usize, control: bool) -> Self {
-        let action = match inst.kind {
-            _ if !control || h.id.is_empty() => None,
-            Kind::Qbittorrent => Some("delete"),
-            Kind::Sabnzbd => (h.outcome() == Some(false)).then_some("retry"),
-        };
+    pub fn new(h: &HistoryItem, n: usize, control: bool) -> Self {
         let (status_class, status) = match h.outcome() {
             Some(true) => ("ok", t!("finished")),
             Some(false) => ("bad", t!("failed")),
             None => ("neutral", h.status.to_lowercase()),
         };
         HistoryRow {
-            instance_id: inst.id,
-            instance: inst.name.clone(),
-            kind: inst.kind.label(),
             name: h.name.clone(),
-            labels: Labels::new(format!("{}-{n}", inst.id), &h.category, &h.tags),
+            labels: Labels::new(format!("ended-{n}"), &h.category, &h.tags),
             size: Value::new(h.size_bytes, fmt_bytes),
             completed_ms: h.completed_at * 1000,
             status,
@@ -457,7 +449,7 @@ impl HistoryRow {
             fail: h.fail_message.clone().unwrap_or_default(),
             source: h.source.clone().unwrap_or_default(),
             id: h.id.clone(),
-            action,
+            retry: control && !h.id.is_empty() && h.outcome() == Some(false),
         }
     }
 }
@@ -867,19 +859,10 @@ pub struct InstancePage {
 }
 
 #[derive(Template)]
-#[template(path = "history.html")]
-pub struct HistoryPageView {
-    pub nav: Nav,
-    pub instances: Vec<(i64, String)>,
-    pub list: HistoryList,
-}
-
-#[derive(Template)]
 #[template(path = "history_rows.html")]
-/// A page of the history, alone when only the list changes.
+/// A page of the history of a SABnzbd instance, asked for once its page is there.
 pub struct HistoryList {
-    /// 0: all instances.
-    pub selected: i64,
+    pub id: i64,
     pub q: String,
     /// Rows per page.
     pub per: u64,
@@ -887,7 +870,21 @@ pub struct HistoryList {
     pub total: u64,
     pub page: u64,
     pub pages: u64,
-    pub errors: Vec<String>,
+    pub error: Option<String>,
+}
+
+impl HistoryList {
+    /// Is an actions column needed?
+    pub fn any_retry(&self) -> bool {
+        self.rows.iter().any(|r| r.retry)
+    }
+
+    /// Address of one of its pages.
+    pub fn at(&self, page: u64) -> String {
+        let query = [("q", self.q.clone()), ("per", self.per.to_string()), ("page", page.to_string())];
+        let url = reqwest::Url::parse_with_params("http://oxydeck/", query).expect("valid URL");
+        format!("/instances/{}/history?{}", self.id, url.query().unwrap_or_default())
+    }
 }
 
 pub struct InstanceRow {
@@ -1343,7 +1340,16 @@ mod tests {
         assert_eq!(got("seeding", "9"), ("seeding", 10, "c50".into(), "c59".into(), 2, 2));
         assert_eq!(got("<b>", "0"), ("all", 50, "q0".into(), "c46".into(), 1, 2));
         let l = QueueList::new(&qbit, &s, &QueueQuery::default());
-        assert_eq!(l.filters.iter().map(|f| f.count).collect::<Vec<_>>(), [63, 3, 60]);
+        assert_eq!(l.filters.iter().map(|f| f.count).collect::<Vec<_>>(), [63, 3, 60, 0]);
+        // Paused, complete or not: a list of their own, after the others.
+        let mut some = Status { queue: many("q", 2), complete: many("c", 2), ..Default::default() };
+        (some.queue[0].paused, some.complete[0].paused) = (true, true);
+        assert_eq!(list(&qbit, &some, "all", ""), ("all", 4, "q1".into(), "c0".into(), 1, 1));
+        assert_eq!(list(&qbit, &some, "paused", ""), ("paused", 2, "q0".into(), "c0".into(), 1, 1));
+        assert_eq!(list(&qbit, &some, "downloading", ""), ("downloading", 1, "q1".into(), "q1".into(), 1, 1));
+        // That of SABnzbd stays in its order.
+        some.complete.clear();
+        assert_eq!(list(&sab, &some, "paused", ""), ("all", 2, "q0".into(), "q1".into(), 1, 1));
         // No filter for SABnzbd, nor over an empty list.
         assert!(QueueList::new(&sab, &s, &QueueQuery::default()).filters.is_empty());
         assert!(QueueList::new(&qbit, &Status::default(), &QueueQuery::default()).filters.is_empty());

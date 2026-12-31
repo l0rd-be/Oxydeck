@@ -426,8 +426,8 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 
 /* ---- Dashboard ---- */
 /* The inner corner stays at 8 px, whatever the border thickness. */
-.panel, .empty, #history .table { border: var(--block) solid var(--border); border-radius: calc(0.5rem + var(--block)); }
-.panel, #history .table { background: var(--card); }
+.panel, .empty { border: var(--block) solid var(--border); border-radius: calc(0.5rem + var(--block)); }
+.panel { background: var(--card); }
 /* The "Add an instance" button and the overview share the right column: same width, same edges. */
 .dash { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr) 18.25rem; align-items: start; }
 .dash > .page-head { grid-column: 1 / -1; margin: 0; }
@@ -843,14 +843,18 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 @container (max-width: 36rem) { .filters .search { order: 1; flex-basis: 100%; max-width: none; } }
 .pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; white-space: nowrap; margin-top: 1rem; font-size: calc(0.8125 * var(--size)); }
 .pager > span:last-child { display: flex; align-items: center; gap: 0.75rem; }
-#history .table { border-collapse: separate; border-spacing: 0; overflow: hidden; }
-/* Enough room: instance and date on one line, it is the name that gives way. */
+/* The history of SABnzbd, under its queue. */
+.ended { margin-top: var(--gap); }
+.ended .filters { flex: 1; align-items: center; justify-content: flex-end; margin: 0; }
+.ended .per-page { display: flex; align-items: center; margin: 0; white-space: nowrap; }
+@container (max-width: 40rem) { .ended .filters { flex-basis: 100%; } .ended .search { order: 0; } .ended .filters .search { flex-basis: 0; } }
+/* Until SABnzbd has given it, a light passes over the place of its first rows. */
+#history.loading { position: relative; min-height: 10rem; }
 #history th.act { width: 3.25rem; }
 #history td.act { padding-block: 0; }
 /* The date fits on one line if room allows, otherwise the time drops below. */
 #history time { display: inline-block; min-width: 6.25rem; }
-@container (min-width: 60rem) { #history :is(td:nth-child(2), time) { white-space: nowrap; } }
-.empty-inline { padding: 2rem 0; text-align: center; }
+@container (min-width: 60rem) { #history time { white-space: nowrap; } }
 /* Narrow page: a row becomes a small block, with the name or the buttons at full width. Nothing is cut off. */
 @container (max-width: 48rem) {
   .stack, .stack tbody { display: block; }
@@ -1030,7 +1034,7 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 .plot.held .u-over { cursor: zoom-out; }
 /* Waiting for its script: faint lines where the grid will be. Then for its first readings: the grid is there, empty.
    Both times a light passes over, to say that something is coming. */
-.plot:is(:empty, .loading)::before {
+.plot:is(:empty, .loading)::before, #history.loading::before {
   content: ""; position: absolute; inset: 0 0 0 var(--axis, 0px); pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--text) 7%, transparent) 50%, transparent) -150% 0 / 40% 100% no-repeat;
   animation: plot-wait 1.4s linear infinite;
@@ -1038,7 +1042,7 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 .plot:empty { background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 33.33%); }
 @keyframes plot-wait { to { background-position: 250% 0; } }
 .plot:is(:empty, .loading)::after { content: none; }
-@media (prefers-reduced-motion: reduce) { .plot:is(:empty, .loading)::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .plot:is(:empty, .loading)::before, #history.loading::before { animation: none; } }
 /* How to zoom, then how to come back: just above the chart, on the right, clear of the curve and of its figures. */
 .plot::after {
   content: attr(data-zoom); position: absolute; bottom: 100%; right: 0; pointer-events: none; line-height: 1.1;
@@ -1130,7 +1134,7 @@ button.choice[aria-pressed="true"]::before {
 /* An instance name reads as a name, as on the dashboard: the underline comes on hover only. */
 .table td > a.name { color: var(--text); font-weight: 600; text-decoration: none; }
 .table td > a.name:hover { text-decoration: underline; text-underline-offset: 3px; }
-#history > .alert { margin: 0 0 1rem; }
+#history > .alert { margin: 0; }
 /* Response area still empty: it stays announced to screen readers, without leaving a gap. */
 .form > :empty { margin-top: -1rem; }
 

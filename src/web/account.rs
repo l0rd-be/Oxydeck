@@ -366,7 +366,6 @@ fn back(headers: &HeaderMap) -> String {
     let Some(url) = url else { return "/".into() };
     let parts: Vec<&str> = url.path().split('/').filter(|p| !p.is_empty()).collect();
     match parts[..] {
-        ["history"] => format!("/history?{}", url.query().unwrap_or_default()).trim_end_matches('?').into(),
         ["instances", id] | ["instances", id, "edit"] if id.parse::<i64>().is_ok() => {
             format!("/{}", parts.join("/"))
         }
