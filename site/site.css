@@ -92,8 +92,10 @@ p { margin: 0; }
 .clip .window { max-width: 64rem; margin-inline: auto; }
 .screen { position: relative; }
 .screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
-.screen .btn.play { position: absolute; inset: 0; margin: auto; width: max-content; gap: 0.625rem; cursor: pointer; font: 600 1rem var(--font-text); }
+/* Above the words of the first image, well apart from them. */
+.screen .btn.play { position: absolute; inset: 0 0 46%; margin: auto; width: max-content; gap: 0.625rem; cursor: pointer; font: 600 1rem var(--font-text); }
 .screen .btn.play[hidden] { display: none; }
+@media (max-width: 40rem) { .screen .btn.play { height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; } }
 .screen .play svg { fill: currentColor; }
 .strip { border-block: 2px solid var(--border); background: var(--card); }
 .strip ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 2.5rem; margin-block: 0; padding: 1.5rem 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
