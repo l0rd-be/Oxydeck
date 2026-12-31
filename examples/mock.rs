@@ -1,5 +1,5 @@
-//! Fake SABnzbd and fake qBittorrent, to try Oxydeck without touching the real ones: `cargo run --example mock`.
-//! A port as argument changes SABnzbd's; qBittorrent takes the next one.
+//! Two fake SABnzbd and two fake qBittorrent, to try Oxydeck without touching the real ones: `cargo run --example mock`.
+//! They take four ports in a row, SABnzbd then qBittorrent, twice. A port as argument changes the first one.
 //!
 //! They only answer the calls Oxydeck makes, on 127.0.0.1. Everything is made up and kept in memory:
 //! the queues advance every second and refill, except what has been deleted, and rerunning the command starts from scratch.
@@ -880,32 +880,39 @@ async fn qbit_login(Form(f): Form<Fields>) -> Response {
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
-    let (sab, qbit) = (Arc::new(Mutex::new(Sab::demo())), Arc::new(Mutex::new(Qbit::demo())));
+    let (mut sabs, mut qbits) = ([Sab::demo(), Sab::demo()], [Qbit::demo(), Qbit::demo()]);
     // Limits in force, to see their badges; the tests start from none.
-    (qbit.lock().unwrap().down_limit, qbit.lock().unwrap().up_limit) = (40_000_000.0, 5_000_000.0);
-    let port = std::env::args().nth(1).and_then(|p| p.parse().ok()).unwrap_or(PORT);
-    let (sab_port, qbit_port) =
-        (TcpListener::bind(("127.0.0.1", port)).await?, TcpListener::bind(("127.0.0.1", port + 1)).await?);
-    println!("Fake SABnzbd     : http://{}  API key: {SAB_KEY}", sab_port.local_addr()?);
-    println!(
-        "Fake qBittorrent : http://{}  user name: {QBIT_USER}  password: {QBIT_PASSWORD}",
-        qbit_port.local_addr()?
-    );
+    (qbits[0].down_limit, qbits[0].up_limit) = (40_000_000.0, 5_000_000.0);
+    // The second of each has been at it for longer: other downloads, other figures.
+    for _ in 0..900 {
+        sabs[1].advance(1.0);
+        qbits[1].advance(1.0);
+    }
+    let (sabs, qbits) = (sabs.map(|s| Arc::new(Mutex::new(s))), qbits.map(|q| Arc::new(Mutex::new(q))));
+    let first = std::env::args().nth(1).and_then(|p| p.parse().ok()).unwrap_or(PORT);
+    let mut servers = tokio::task::JoinSet::new();
+    for (port, (sab, qbit)) in (first..).step_by(2).zip(sabs.iter().cloned().zip(qbits.iter().cloned())) {
+        let (sab_port, qbit_port) =
+            (TcpListener::bind(("127.0.0.1", port)).await?, TcpListener::bind(("127.0.0.1", port + 1)).await?);
+        println!("Fake SABnzbd     : http://{}  API key: {SAB_KEY}", sab_port.local_addr()?);
+        println!(
+            "Fake qBittorrent : http://{}  user name: {QBIT_USER}  password: {QBIT_PASSWORD}",
+            qbit_port.local_addr()?
+        );
+        servers.spawn(async { axum::serve(sab_port, sab_app(sab)).await });
+        servers.spawn(async { axum::serve(qbit_port, qbit_app(qbit)).await });
+    }
     println!("Add them in Oxydeck, Instances page. Ctrl+C to stop.");
-    let clock = {
-        let (sab, qbit) = (sab.clone(), qbit.clone());
-        async move {
-            let mut tick = tokio::time::interval(Duration::from_secs(1));
-            loop {
-                tick.tick().await;
-                sab.lock().unwrap().advance(1.0);
-                qbit.lock().unwrap().advance(1.0);
-            }
+    let clock = async {
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+            sabs.iter().for_each(|sab| sab.lock().unwrap().advance(1.0));
+            qbits.iter().for_each(|qbit| qbit.lock().unwrap().advance(1.0));
         }
     };
     tokio::select! {
-        r = axum::serve(sab_port, sab_app(sab)) => r,
-        r = axum::serve(qbit_port, qbit_app(qbit)) => r,
-        _ = clock => Ok(()),
+        Some(ended) = servers.join_next() => ended?,
+        () = clock => Ok(()),
     }
 }
