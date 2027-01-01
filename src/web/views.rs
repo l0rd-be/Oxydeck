@@ -463,6 +463,8 @@ impl QueueRow {
 /// Choice of the torrents to show.
 pub struct QueueFilter {
     pub show: &'static str,
+    /// In place of the label on a narrow page, where all of them fit on one line. Empty: the label stays.
+    pub icon: &'static str,
     pub label: String,
     pub count: usize,
 }
@@ -567,10 +569,10 @@ impl QueueList {
         if torrents && !(s.queue.is_empty() && s.complete.is_empty()) {
             let count = left.len() + seeding.len() + paused.len();
             filters = vec![
-                QueueFilter { show: "all", label: t!("[[torrents]] All"), count },
-                QueueFilter { show: "downloading", label: t!("Downloading"), count: left.len() },
-                QueueFilter { show: "seeding", label: t!("Seeding"), count: seeding.len() },
-                QueueFilter { show: "paused", label: t!("[[torrents]] Paused"), count: paused.len() },
+                QueueFilter { show: "all", icon: "", label: t!("[[torrents]] All"), count },
+                QueueFilter { show: "downloading", icon: "down", label: t!("Downloading"), count: left.len() },
+                QueueFilter { show: "seeding", icon: "up", label: t!("Seeding"), count: seeding.len() },
+                QueueFilter { show: "paused", icon: "pause", label: t!("[[torrents]] Paused"), count: paused.len() },
             ];
             let all = || s.queue.iter().chain(&s.complete);
             let status = |i: &QueueItem| state_label(&i.status);

@@ -137,7 +137,7 @@
     {% endif %}
     {% if !queue.filters.is_empty() %}
     <nav class="pills queue-filters" aria-label="{{ t!("Torrents") }}">
-      {% for f in queue.filters %}<a id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(queue.list(f.show))|safe }}>{{ f.label }} <span>{{ f.count }}</span></a>{% endfor %}
+      {% for f in queue.filters %}<a id="show-{{ f.show }}"{% if f.show == queue.show %} aria-current="true"{% endif %} {{ s.card.shown(queue.list(f.show))|safe }} title="{{ f.label }}">{% if !f.icon.is_empty() %}{{ crate::web::icon(f.icon) }}{% endif %}<span class="word">{{ f.label }}</span> <span>{{ f.count }}</span></a>{% endfor %}
     </nav>
     {% endif %}
     {% if s.card.is_qbit %}
