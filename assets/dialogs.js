@@ -100,7 +100,7 @@
       busy = false;
       form.removeAttribute("aria-busy");
       if (!ok) {
-        for (const secret of form.querySelectorAll("[type=password]")) secret.value = "";
+        for (const secret of form.querySelectorAll("[type=password]:not([data-keep])")) secret.value = "";
         return show(text);
       }
       dialog.close();
@@ -108,7 +108,7 @@
       // An instance added, changed or deleted also shows in the menu, the totals and the buttons: the whole page again.
       if (dialog.id.startsWith("instance-")) return location.reload();
       say(text);
-      await (dialog.id === "warnings-dialog" ? refreshStats(document.querySelector(".stats")) : refresh());
+      await (["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) ? refreshStats(document.querySelector(".stats")) : refresh());
       back();
     });
     // `data-warning`: what the server already has to say about the form it sent.
@@ -120,10 +120,21 @@
     };
   };
 
+  // The eye of a password shows it or hides it; a form emptied or closed hides it again.
+  const reveal = (eye, on) => {
+    eye.setAttribute("aria-pressed", on);
+    $(eye.dataset.reveal).type = on ? "text" : "password";
+  };
+  document.addEventListener("click", (e) => {
+    const eye = e.target.closest?.("[data-reveal]");
+    if (eye) reveal(eye, eye.getAttribute("aria-pressed") !== "true");
+  });
+  document.addEventListener("reset", (e) => { for (const eye of e.target.querySelectorAll("[data-reveal]")) reveal(eye, false); });
+
   const addDialog = $("add-dialog") && (() => {
     const picked = [];
     const box = modal($("add-dialog"), (form) => `/instances/${form.instance.value}/add`, () => picked.length ? sendFiles() : undefined);
-    const { instance, link, category } = box.form;
+    const { instance, link, category, password } = box.form;
     const targets = [...instance.options], none = category.options[0];
     const titles = [...box.form.querySelectorAll("h2")];
     let kind, asked = 0;
@@ -177,6 +188,7 @@
       for (const item of waiting) {
         const form = new FormData();
         form.append("category", category.value);
+        if (!password.disabled) form.append("password", password.value);
         form.append("sent", picked.filter((p) => p.sent).length);
         if (item !== waiting.at(-1)) form.append("more", "1");
         form.append("file", item.file);
@@ -214,6 +226,8 @@
       for (const span of drop.querySelectorAll("[data-kind]")) span.hidden = span.dataset.kind !== kind;
       // On a phone, an extension its system does not know would grey out every file.
       if (matchMedia("(pointer: fine)").matches) input.accept = rules().extensions.split(" ").join(",");
+      // qBittorrent unpacks nothing.
+      part("archive").hidden = password.disabled = kind !== "sabnzbd";
       link.placeholder = kind === "qbittorrent" ? "magnet: / https://" : "https://";
       loadCategories();
     };
@@ -246,17 +260,19 @@
     };
   })();
 
-  const recheckDialog = $("recheck-dialog") && (() => {
+  // About one download, which its button names: `key` is the attribute that holds its identifier.
+  const itemDialog = (key) => $(`${key}-dialog`) && (() => {
     let url;
-    const box = modal($("recheck-dialog"), () => url);
+    const box = modal($(`${key}-dialog`), () => url);
     return (button) => {
       url = button.dataset.url;
       box.form.reset();
-      box.form.item.value = button.dataset.recheck;
-      for (const part of ["name", "instance"]) box.form.querySelector(`[data-${part}]`).textContent = button.dataset[part];
+      box.form.item.value = button.dataset[key];
+      for (const line of box.form.querySelectorAll("[data-name], [data-instance]")) line.textContent = button.dataset["name" in line.dataset ? "name" : "instance"];
       box.open(button.id);
     };
   })();
+  const recheckDialog = itemDialog("recheck"), unlockDialog = itemDialog("unlock");
 
   // Only what the queue holds at opening time is deleted: Sonarr or Radarr may add to it meanwhile.
   const clearDialog = $("clear-dialog") && (() => {
@@ -419,7 +435,7 @@
   };
 
   document.addEventListener("click", (e) => {
-    const button = e.target.closest("[data-add], [data-delete], [data-recheck], [data-picked], [data-clear], [data-retry], [data-dialog]");
+    const button = e.target.closest("[data-add], [data-delete], [data-recheck], [data-unlock], [data-picked], [data-clear], [data-retry], [data-dialog]");
     if (!button) return;
     if (button.dataset.dialog) {
       // A link still opens in a new tab, as a page of its own.
@@ -431,6 +447,7 @@
     } else if (button.dataset.add) addDialog(button.dataset.add);
     else if (button.dataset.delete) deleteDialog(button);
     else if (button.dataset.recheck) recheckDialog(button);
+    else if (button.dataset.unlock) unlockDialog(button);
     else if (button.dataset.picked) pickedDialog(button);
     else if (button.dataset.clear) clearDialog(button);
     else retry(button);

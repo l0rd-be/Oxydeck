@@ -1,0 +1,11 @@
+{% import "macros.html" as m %}
+<dialog class="modal" id="history-dialog" aria-labelledby="history-title" aria-describedby="history-target">
+  <form class="form">
+    <h2 id="history-title" class="danger">{{ crate::web::icon("alert-triangle") }}{{ t!("Clear history") }}</h2>
+    <p class="danger-note">{{ t!("This can't be undone") }}</p>
+    <p class="target" id="history-target"><b>{{ s.card.name }}</b></p>
+    <p>{{ t!("The files stay on the disk") }}</p>
+    <p class="muted">{{ t!("Sonarr and Radarr will no longer find the downloads they have not imported yet") }}</p>
+    {% call m::dialog_end(t!("Delete all"), true) %}{% endcall %}
+  </form>
+</dialog>

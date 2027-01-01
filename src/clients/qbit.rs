@@ -5,6 +5,7 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::i18n::msg;
@@ -17,6 +18,9 @@ use super::{
 
 /// qBittorrent's "infinite" ETA (100 days).
 const ETA_INFINITE: u64 = 8_640_000;
+
+/// How long the alternative limits are taken as read: they are not in `sync/maindata`, and seldom change.
+const ALT_PAIR_FOR: Duration = Duration::from_secs(60);
 
 const DOWNLOADING: &[&str] =
     &["downloading", "forcedDL", "metaDL", "forcedMetaDL", "stalledDL", "queuedDL", "checkingDL"];
@@ -31,9 +35,24 @@ pub struct QbitClient {
     session: Mutex<Option<String>>,
     /// Version and its major number, asked once per session.
     version: Mutex<Option<(String, u32)>>,
+    /// The alternative limits, and when they were read. `None` inside: they could not be.
+    alt_pair: Mutex<Option<(Instant, Option<AltPair>)>>,
     /// qBittorrent refused these credentials: asking again at every reading would get this address banned.
     // ponytail: never retried. The client is rebuilt, hence asked once more, when the instance is saved or tested.
     refused: AtomicBool,
+}
+
+/// The alternative limits among the preferences, in bytes per second, 0 for none. The others, which hold passwords, are
+/// skipped as they are read.
+#[derive(Clone, Copy, Debug, Deserialize)]
+struct AltPair {
+    alt_dl_limit: u64,
+    alt_up_limit: u64,
+}
+
+/// qBittorrent keeps whole KiB/s and drops the rest: under one, a limit would become none.
+fn whole_kib(bps: Option<u64>) -> u64 {
+    bps.map_or(0, |b| ((b + 512) / 1024).max(1) * 1024)
 }
 
 fn u(v: &Value) -> u64 {
@@ -159,6 +178,7 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
         limit: limit_of(u(&st["dl_rate_limit"])),
         up_limit: Some(limit_of(u(&st["up_rate_limit"]))),
         alt_limits: st["use_alt_speed_limits"].as_bool(),
+        alt_pair: None,
         queue_count: incomplete.len() as u32,
         left_bytes: None,
         failures: Some(torrents.iter().filter(|t| FAILED.contains(&state(t).as_str())).count() as u32),
@@ -262,6 +282,7 @@ impl QbitClient {
             password: password.to_string(),
             session: Mutex::new(None),
             version: Mutex::new(None),
+            alt_pair: Mutex::new(None),
             refused: AtomicBool::new(false),
         }
     }
@@ -372,7 +393,44 @@ impl QbitClient {
 
     pub async fn status(&self) -> Result<Status> {
         let (version, _) = self.version().await?;
-        parse_maindata(self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)
+        let mut status = parse_maindata(self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)?;
+        // In force, they are the limits of the reading itself, and may be changed there.
+        if status.alt_limits == Some(false) {
+            let mut known = self.alt_pair.lock().await;
+            if known.is_none_or(|(at, _)| at.elapsed() > ALT_PAIR_FOR) {
+                // Nothing worth losing the reading for.
+                *known = Some((Instant::now(), self.read_alt_pair().await.ok()));
+            }
+            let pair = known.and_then(|(_, pair)| pair);
+            status.alt_pair = pair.map(|p| (limit_of(p.alt_dl_limit), limit_of(p.alt_up_limit)));
+        } else {
+            *self.alt_pair.lock().await = None;
+        }
+        Ok(status)
+    }
+
+    async fn read_alt_pair(&self) -> Result<AltPair> {
+        self.json("/api/v2/app/preferences", &[]).await
+    }
+
+    /// The alternative limits, in force or not: download, then upload.
+    pub async fn alt_pair(&self) -> Result<(Limit, Limit)> {
+        let p = self.read_alt_pair().await?;
+        Ok((limit_of(p.alt_dl_limit), limit_of(p.alt_up_limit)))
+    }
+
+    /// Sets the alternative limits without putting them in force. qBittorrent answers "success" whatever it does of them:
+    /// they are read again.
+    pub async fn set_alt_pair(&self, down: Option<u64>, up: Option<u64>) -> Result<()> {
+        let (down, up) = (whole_kib(down), whole_kib(up));
+        let wanted = serde_json::json!({"alt_dl_limit": down, "alt_up_limit": up}).to_string();
+        self.request(true, "/api/v2/app/setPreferences", &[("json", &wanted)]).await?;
+        *self.alt_pair.lock().await = None;
+        let kept = self.read_alt_pair().await?;
+        if (kept.alt_dl_limit, kept.alt_up_limit) != (down, up) {
+            bail!(msg!("qBittorrent did not keep these limits"));
+        }
+        Ok(())
     }
 
     pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
@@ -463,6 +521,14 @@ impl QbitClient {
     pub async fn recheck(&self, id: &str) -> Result<()> {
         self.state(id).await?;
         self.request(true, "/api/v2/torrents/recheck", &[("hashes", id)]).await?;
+        Ok(())
+    }
+
+    /// Files a torrent in this category, which has to exist, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        self.state(id).await?;
+        let wanted = [("hashes", id), ("category", category.unwrap_or_default())];
+        self.request(true, "/api/v2/torrents/setCategory", &wanted).await?;
         Ok(())
     }
 
@@ -864,6 +930,31 @@ mod tests {
         let srv = server("v5.0.4").await;
         let err = QbitClient::new(http(), &srv.uri(), "admin", "nope").status().await.unwrap_err().to_string();
         assert!(err.contains("mot de passe incorrect"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn the_alternative_limits_are_read_now_and_then_and_checked_once_set() {
+        let srv = server("v5.0.4").await;
+        let mut data = super::tests::maindata();
+        data["server_state"]["use_alt_speed_limits"] = false.into();
+        let maindata = Mock::given(path("/api/v2/sync/maindata"));
+        maindata.respond_with(ResponseTemplate::new(200).set_body_json(data)).mount(&srv).await;
+        let kept = serde_json::json!({"alt_dl_limit": 2_097_152, "alt_up_limit": 1024, "proxy_password": "secret"});
+        let preferences = Mock::given(path("/api/v2/app/preferences"));
+        preferences.respond_with(ResponseTemplate::new(200).set_body_json(kept)).mount(&srv).await;
+        Mock::given(path("/api/v2/app/setPreferences")).respond_with(ResponseTemplate::new(200)).mount(&srv).await;
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
+        for _ in 0..3 {
+            let pair = c.status().await.unwrap().alt_pair;
+            assert_eq!(pair, Some((Limit::Bps(2_097_152), Limit::Bps(1024))));
+        }
+        let asked = srv.received_requests().await.unwrap();
+        assert_eq!(asked.iter().filter(|r| r.url.path() == "/api/v2/app/preferences").count(), 1);
+
+        // Under 1 KiB/s, it would become no limit at all.
+        c.set_alt_pair(Some(2_097_000), Some(3)).await.unwrap();
+        let err = c.set_alt_pair(None, Some(1024)).await.unwrap_err().to_string();
+        assert!(err.contains("did not keep"), "{err}");
     }
 
     #[test]

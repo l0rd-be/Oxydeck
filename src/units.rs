@@ -67,6 +67,13 @@ impl Units {
         (v * f64::from(self.base()).powi(2)).ceil() as u64
     }
 
+    /// The reverse, to fill a form: at most four decimals, enough to fall on the same KiB.
+    pub fn speed_input(self, bps: u64) -> String {
+        let s = format!("{:.4}", bps as f64 / f64::from(self.base()).powi(2));
+        let s = s.trim_end_matches('0').trim_end_matches('.');
+        if lang() == Lang::En { s.into() } else { s.replace('.', ",") }
+    }
+
     /// Disk size typed in giga (`tera` false) or tera → bytes.
     pub fn disk_bytes(self, v: f64, tera: bool) -> u64 {
         (v * f64::from(self.base()).powi(if tera { 4 } else { 3 })).round() as u64

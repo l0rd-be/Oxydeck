@@ -213,11 +213,13 @@
           </div>
           {% endif %}
           {% endif %}
+          {% if !s.card.is_qbit %}<button type="button" class="icon-btn" id="category-{{ q.id }}" data-dialog="category-dialog" data-src="/instances/{{ s.card.id }}/category?item={{ q.id }}" title="{{ t!("Change the category") }}" aria-label="{{ t!("Change the category of {0}", q.name) }}">{{ crate::web::icon("folder") }}<span class="act-label">{{ t!("Change the category") }}</span></button>{% endif %}
           <button type="button" class="icon-btn" id="del-{{ q.id }}" data-delete="{{ q.id }}" data-url="/instances/{{ s.card.id }}/downloads/delete" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" title="{{ t!("Delete") }}" aria-label="{{ t!("Delete {0}", q.name) }}">{{ crate::web::icon("trash") }}<span class="act-label">{{ t!("Delete") }}</span></button>
           {% if s.card.is_qbit %}
           {# What serves less often: behind three dots in a table, with the rest in the menu of a narrow page. #}
           <button type="button" class="icon-btn others" id="more-{{ q.id }}" popovertarget="others-{{ q.id }}" title="{{ t!("Actions") }}" aria-label="{{ t!("Actions for {0}", q.name) }}">{{ crate::web::icon("dots-vertical") }}</button>
           <div class="others-menu" id="others-{{ q.id }}" popover>
+            <button type="button" class="icon-btn" id="category-{{ q.id }}" data-dialog="category-dialog" data-src="/instances/{{ s.card.id }}/category?item={{ q.id }}" aria-label="{{ t!("Change the category of {0}", q.name) }}">{{ crate::web::icon("folder") }}<span class="act-label">{{ t!("Change the category") }}</span></button>
             <button type="button" class="icon-btn" id="recheck-{{ q.id }}" data-recheck="{{ q.id }}" data-url="/instances/{{ s.card.id }}/torrents/recheck" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" aria-label="{{ t!("Check {0} again", q.name) }}">{{ crate::web::icon("circle-check") }}<span class="act-label">{{ t!("Check again") }}</span></button>
             <button type="button" class="icon-btn" id="contacts-{{ q.id }}" data-dialog="trackers-dialog" data-src="/instances/{{ s.card.id }}/torrents/trackers?item={{ q.id }}" aria-label="{{ t!("Trackers and peers of {0}", q.name) }}">{{ crate::web::icon("world") }}<span class="act-label">{{ t!("Trackers and peers") }}</span></button>
           </div>
@@ -263,6 +265,7 @@
         </select>
       </label>
     </form>
+    {% if s.can_control %}<button type="button" class="btn ghost small" id="clear-history" data-dialog="history-dialog" data-url="/instances/{{ s.card.id }}/history/clear">{{ crate::web::icon("trash") }}{{ t!("Clear history") }}</button>{% endif %}
   </div>
   <div id="history" class="loading" hx-get="/instances/{{ s.card.id }}/history" hx-trigger="load" hx-swap="outerHTML" aria-busy="true"></div>
 </section>
@@ -271,5 +274,5 @@
 {% include "add_dialog.html" %}
 {# Filled in by dialogs.js when the instance is edited. #}
 {% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% if !s.card.is_qbit %}<dialog class="modal" id="warnings-dialog" aria-labelledby="warnings-title"></dialog>{% endif %}{% endif %}
-{% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if s.card.is_qbit %}{% include "recheck_dialog.html" %}{% else %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
+{% if s.can_control %}<dialog class="modal" id="category-dialog" aria-labelledby="category-title"></dialog>{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if s.card.is_qbit %}{% include "recheck_dialog.html" %}<dialog class="modal" id="alt-limits-dialog" aria-labelledby="alt-limits-title"></dialog>{% else %}{% include "clear_dialog.html" %}{% include "unlock_dialog.html" %}{% if s.card.state != "off" %}{% include "clear_history_dialog.html" %}{% endif %}{% endif %}{% endif %}
 {% endblock %}

@@ -165,6 +165,8 @@ pub struct Status {
     pub up_limit: Option<Limit>,
     /// The second pair of limits is in force, and it is the one that `limit` and `up_limit` give (qBittorrent only).
     pub alt_limits: Option<bool>,
+    /// The second pair of limits while it is not in force, download then upload, if it could be read (qBittorrent only).
+    pub alt_pair: Option<(Limit, Limit)>,
     /// What is still to download, even beyond what `queue` holds.
     pub queue_count: u32,
     /// Bytes still to receive for the whole queue, even beyond what `queue` holds, if the software gives them.
@@ -312,7 +314,7 @@ pub fn check_link(kind: Kind, raw: &str) -> Result<&str> {
 
 pub enum Client {
     Sab(sab::SabClient),
-    Qbit(qbit::QbitClient),
+    Qbit(Box<qbit::QbitClient>),
 }
 
 /// Same call on either software.
@@ -329,12 +331,12 @@ impl Client {
     pub fn new(inst: &Instance, http: reqwest::Client) -> Self {
         match inst.kind {
             Kind::Sabnzbd => Client::Sab(sab::SabClient::new(http, &inst.base_url, &inst.secret)),
-            Kind::Qbittorrent => Client::Qbit(qbit::QbitClient::new(
+            Kind::Qbittorrent => Client::Qbit(Box::new(qbit::QbitClient::new(
                 http,
                 &inst.base_url,
                 inst.username.as_deref().unwrap_or_default(),
                 &inst.secret,
-            )),
+            ))),
         }
     }
 
@@ -375,9 +377,30 @@ impl Client {
         }
     }
 
+    /// The second pair of limits, in force or not: download, then upload (qBittorrent only).
+    pub async fn alt_pair(&self) -> Result<(Limit, Limit)> {
+        match self {
+            Client::Qbit(c) => c.alt_pair().await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Sets that second pair, in bytes per second; `None` = unlimited (qBittorrent only).
+    pub async fn set_alt_pair(&self, down: Option<u64>, up: Option<u64>) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.set_alt_pair(down, up).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
     /// Acts on a single download. An identifier of unexpected form is refused before anything is sent.
     pub async fn act_on(&self, id: &str, action: ItemAction) -> Result<()> {
         each!(self, c => c.act_on(id, action).await)
+    }
+
+    /// Files a torrent, or a download from the queue of SABnzbd, in one of `categories`, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        each!(self, c => c.set_category(id, category).await)
     }
 
     /// Deletes a torrent, or a download from the queue of SABnzbd, along with its files if `with_data`.
@@ -439,10 +462,18 @@ impl Client {
         }
     }
 
-    /// Retries a failed download from the history (SABnzbd only).
-    pub async fn retry(&self, id: &str) -> Result<()> {
+    /// Empties the history, in the software too; the files stay (SABnzbd only).
+    pub async fn clear_history(&self) -> Result<()> {
         match self {
-            Client::Sab(c) => c.retry(id).await,
+            Client::Sab(c) => c.clear_history().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Retries a failed download from the history, with the password of its archive if one is given (SABnzbd only).
+    pub async fn retry(&self, id: &str, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.retry(id, password).await,
             Client::Qbit(_) => bail!(msg!("Unknown action")),
         }
     }
@@ -451,14 +482,23 @@ impl Client {
         each!(self, c => c.categories().await)
     }
 
-    /// Hands over a link already checked by `check_link`. Oxydeck never opens it.
-    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
-        each!(self, c => c.add(link, category).await)
+    /// Hands over a link already checked by `check_link`. Oxydeck never opens it. Only SABnzbd unpacks, and takes the
+    /// password of an archive.
+    pub async fn add(&self, link: &str, category: Option<&str>, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.add(link, category, password).await,
+            Client::Qbit(_) if password.is_some() => bail!(msg!("Unknown action")),
+            Client::Qbit(c) => c.add(link, category).await,
+        }
     }
 
     /// Hands over a file already seen by `check_file`.
-    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>) -> Result<()> {
-        each!(self, c => c.add_file(file, category).await)
+    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.add_file(file, category, password).await,
+            Client::Qbit(_) if password.is_some() => bail!(msg!("Unknown action")),
+            Client::Qbit(c) => c.add_file(file, category).await,
+        }
     }
 
     /// Upload limit (qBittorrent only).
