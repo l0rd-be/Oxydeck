@@ -128,6 +128,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         limit,
         up_limit: None,
         alt_limits: None,
+        alt_pair: None,
         queue_count,
         left_bytes: num(&q["mbleft"]).map(|mb| (mb * MIB) as u64),
         failures: None,
@@ -291,6 +292,15 @@ impl SabClient {
         parse_history(self.call(&p).await?)
     }
 
+    /// What has ended or failed, not what is still being checked or unpacked. The files stay. Since 4.3, SABnzbd moves these
+    /// rows to its archive, which `history` does not read.
+    pub async fn clear_history(&self) -> Result<()> {
+        self.call(&[("mode", "history"), ("name", "delete"), ("value", "all"), ("del_files", "0")]).await?;
+        // The failures counted were in it.
+        *self.failures.lock().unwrap() = None;
+        Ok(())
+    }
+
     pub async fn set_limit(&self, bps: Option<u64>) -> Result<()> {
         let v = limit_value(bps);
         self.call(&[("mode", "config"), ("name", "speedlimit"), ("value", &v)]).await?;
@@ -336,6 +346,21 @@ impl SabClient {
             bail!(msg!("This download is no longer in the queue"));
         }
         Ok(())
+    }
+
+    /// Files a download of the queue in this category, or in the default one. SABnzbd gives it the priority, the script and
+    /// the processing of that category as well.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        if !is_nzo_id(id) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        let wanted = [("mode", "change_cat"), ("value", id), ("value2", category.unwrap_or("*"))];
+        let body = self.answer(self.form(&wanted)).await?;
+        match body["error"].as_str() {
+            _ if body["status"] == true => Ok(()),
+            Some(e) => bail!(msg!("SABnzbd: {0}", e)),
+            None => bail!(msg!("This download is no longer in the queue")),
+        }
     }
 
     /// Every download of the queue, including those beyond the ones shown.

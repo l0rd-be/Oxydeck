@@ -151,6 +151,8 @@ pub struct Status {
     pub up_limit: Option<Limit>,
     /// The second pair of limits is in force, and it is the one that `limit` and `up_limit` give (qBittorrent only).
     pub alt_limits: Option<bool>,
+    /// The second pair of limits while it is not in force, download then upload, if it could be read (qBittorrent only).
+    pub alt_pair: Option<(Limit, Limit)>,
     /// What is still to download, even beyond what `queue` holds.
     pub queue_count: u32,
     /// Bytes still to receive for the whole queue, even beyond what `queue` holds, if the software gives them.
@@ -262,7 +264,7 @@ pub fn check_link(kind: Kind, raw: &str) -> Result<&str> {
 
 pub enum Client {
     Sab(sab::SabClient),
-    Qbit(qbit::QbitClient),
+    Qbit(Box<qbit::QbitClient>),
 }
 
 /// Same call on either software.
@@ -279,12 +281,12 @@ impl Client {
     pub fn new(inst: &Instance, http: reqwest::Client) -> Self {
         match inst.kind {
             Kind::Sabnzbd => Client::Sab(sab::SabClient::new(http, &inst.base_url, &inst.secret)),
-            Kind::Qbittorrent => Client::Qbit(qbit::QbitClient::new(
+            Kind::Qbittorrent => Client::Qbit(Box::new(qbit::QbitClient::new(
                 http,
                 &inst.base_url,
                 inst.username.as_deref().unwrap_or_default(),
                 &inst.secret,
-            )),
+            ))),
         }
     }
 
@@ -325,9 +327,30 @@ impl Client {
         }
     }
 
+    /// The second pair of limits, in force or not: download, then upload (qBittorrent only).
+    pub async fn alt_pair(&self) -> Result<(Limit, Limit)> {
+        match self {
+            Client::Qbit(c) => c.alt_pair().await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Sets that second pair, in bytes per second; `None` = unlimited (qBittorrent only).
+    pub async fn set_alt_pair(&self, down: Option<u64>, up: Option<u64>) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.set_alt_pair(down, up).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
     /// Acts on a single download. An identifier of unexpected form is refused before anything is sent.
     pub async fn act_on(&self, id: &str, action: ItemAction) -> Result<()> {
         each!(self, c => c.act_on(id, action).await)
+    }
+
+    /// Files a torrent, or a download from the queue of SABnzbd, in one of `categories`, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        each!(self, c => c.set_category(id, category).await)
     }
 
     /// Deletes a torrent, or a download from the queue of SABnzbd, along with its files if `with_data`.
@@ -377,6 +400,14 @@ impl Client {
     pub async fn clear_warnings(&self) -> Result<()> {
         match self {
             Client::Sab(c) => c.clear_warnings().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Empties the history, in the software too; the files stay (SABnzbd only).
+    pub async fn clear_history(&self) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.clear_history().await,
             Client::Qbit(_) => bail!(msg!("Unknown action")),
         }
     }

@@ -1,0 +1,11 @@
+{% import "macros.html" as m %}
+{# Content of #alt-limits-dialog, read from qBittorrent each time it opens. #}
+{% let unit = crate::units::current().speed_unit() %}
+<form class="form" data-url="/instances/{{ id }}/limits/alternative/values">
+  <h2 id="alt-limits-title">{{ t!("Alternative limits") }}</h2>
+  <p class="target"><b>{{ name }}</b></p>
+  <label>{{ t!("DL limit") }} ({{ unit }})<input name="down" value="{{ down }}" inputmode="decimal" placeholder="{{ t!("No limit") }}" autocomplete="off"></label>
+  <label>{{ t!("UP limit") }} ({{ unit }})<input name="up" value="{{ up }}" inputmode="decimal" placeholder="{{ t!("No limit") }}" autocomplete="off"></label>
+  <p class="muted">{{ t!("Setting them does not put them in force") }}</p>
+  {% call m::dialog_end(t!("Save"), false) %}{% endcall %}
+</form>

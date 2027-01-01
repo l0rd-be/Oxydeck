@@ -108,7 +108,7 @@
       // An instance added, changed or deleted also shows in the menu, the totals and the buttons: the whole page again.
       if (dialog.id.startsWith("instance-")) return location.reload();
       say(text);
-      await (dialog.id === "warnings-dialog" ? refreshStats(document.querySelector(".stats")) : refresh());
+      await (["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) ? refreshStats(document.querySelector(".stats")) : refresh());
       back();
     });
     // `data-warning`: what the server already has to say about the form it sent.
@@ -412,13 +412,15 @@
       box.form.reset();
       box.form.dataset.url = opener.dataset.url;
     }
-    if (menu) {
+    // The menu of a person; that of a download holds nothing for the dialog.
+    const person = menu?.id.startsWith("menu-");
+    if (person) {
       const { name, role, instances } = menu.dataset;
       for (const line of box.form.querySelectorAll("[data-name]")) line.textContent = name;
       for (const radio of box.form.querySelectorAll("[name=role]")) radio.checked = radio.value === role;
       for (const check of box.form.querySelectorAll("[name=instances]")) check.checked = instances.split(" ").includes(check.value);
     }
-    box.open(menu ? menu.id.replace("menu-", "act-") : opener.id);
+    box.open(person ? menu.id.replace("menu-", "act-") : opener.id);
     if (id === "access-dialog") box.form.querySelector(":checked").focus();
   };
 
