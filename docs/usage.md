@@ -42,7 +42,7 @@ not ban its address. It asks again once the instance is saved again, even unchan
   without putting it in force. The switch puts it in force, or goes back to the usual one. While it is on, the limits shown
   and set here are those of the second pair, and the usual ones are kept. At first, qBittorrent sets it to 10 KiB/s
 - **Warnings**: SABnzbd keeps a list of what goes wrong, such as a refused server or a full disk. Their number shows
-  here and as a bell on the dashboard, and opens the list, addresses cut down to their host. Clearing it empties the one of
+  here, and a bell on the dashboard: both open the list, addresses cut down to their host. Clearing it empties the one of
   SABnzbd too. Only a global admin sees them: they can name a folder or an address of the server
 - **Disk space**: SABnzbd gives the disk size; qBittorrent does not, so type it under "Edit", otherwise only the free
   space shows, without alerts

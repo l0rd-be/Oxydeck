@@ -393,6 +393,17 @@
   });
   document.addEventListener("htmx:afterSwap", folded);
 
+  // A finger has no pointer to leave over a sign: a tap shows its bubble, a tap elsewhere or on it again hides it. The
+  // focus holds it, which a refresh gives back.
+  document.addEventListener("pointerup", (e) => {
+    if (e.pointerType === "mouse") return;
+    const sign = e.target.closest?.("span.why"), open = document.activeElement?.closest("span.why");
+    open?.blur();
+    if (sign && sign !== open) setTimeout(() => sign.focus({ preventScroll: true }));
+  });
+  // The click that follows the tap would take the focus again.
+  document.addEventListener("mousedown", (e) => { if (e.target.closest?.("span.why")) e.preventDefault(); });
+
   // The bell of the warnings rings once when the pointer or the keyboard reaches it. A refresh replaces it under a still
   // pointer: the new one does not ring again, and ends what the old one had begun.
   let rung;

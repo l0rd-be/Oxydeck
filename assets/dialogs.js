@@ -115,7 +115,8 @@
         return location.reload();
       }
       say(text);
-      await (["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) ? refreshStats(document.querySelector(".stats")) : refresh());
+      const stats = ["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) && document.querySelector(".stats");
+      await (stats ? refreshStats(stats) : refresh());
       back();
     });
     // `data-warning`: what the server already has to say about the form it sent.

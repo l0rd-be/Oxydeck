@@ -609,6 +609,8 @@ async fn warnings_are_for_the_general_admin() {
         for uri in ["/", "/instances/1", "/fragments/stats/1"] {
             let page = body(send(&app, get_req(uri), &session(&st, role)).await).await;
             assert_eq!(page.contains("3 avertissements"), role == Role::Admin, "{role:?} {uri}");
+            // On the dashboard too, the bell opens the list.
+            assert_eq!(page.contains(r#"data-src="/instances/1/warnings""#), role == Role::Admin, "{role:?} {uri}");
         }
     }
 }
