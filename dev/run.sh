@@ -37,7 +37,7 @@ case "${1:-demo}" in
     target/debug/examples/mock &
     mock=$!
     trap 'kill "$mock" 2>/dev/null || true' EXIT
-    echo "Fake servers: SABnzbd on http://127.0.0.1:8085 and 8087 (API key demo-sab), qBittorrent on http://127.0.0.1:8086 and 8088 (demo / demo-qbit), Prowlarr on http://127.0.0.1:8089 (API key demo-prowlarr), Jackett on http://127.0.0.1:8094 (API key demo-jackett)"
+    echo "Fake servers: SABnzbd on http://127.0.0.1:8085 and 8087 (API key demo-sab), qBittorrent on http://127.0.0.1:8086 and 8088 (demo / demo-qbit), Prowlarr on http://127.0.0.1:8089 and 8091 (API key demo-prowlarr), Jackett on http://127.0.0.1:8094 and 8092 (API key demo-jackett)"
     url="${OXYDECK_PUBLIC_URL:-http://127.0.0.1:8080}"
     # An admin fixed by the environment, demo / demo, unless the caller chose its own or no sign-in at all.
     if [ -z "${OXYDECK_AUTH:-}${OXYDECK_ADMIN_USER:-}" ]; then
@@ -74,6 +74,8 @@ case "${1:-demo}" in
       }
       index 8089 Prowlarr prowlarr demo-prowlarr
       index 8094 Jackett jackett demo-jackett
+      index 8091 "Prowlarr 2" prowlarr demo-prowlarr
+      index 8092 "Jackett 2" jackett demo-jackett
     ) &
     OXYDECK_SECRET_KEY_FILE="$key" \
     OXYDECK_DATA_DIR="${OXYDECK_DATA_DIR:-./data/dev}" \

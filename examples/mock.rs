@@ -996,7 +996,8 @@ async fn qbit_login(Form(f): Form<Fields>) -> Response {
 
 /// Like the real one: every link leads back to it, with its key. A search finds made-up names that begin with what was
 /// typed, and nothing for "nothing".
-pub fn prowlarr_app() -> Router {
+/// `end`: added to the names of its indexers and results, to tell several apart.
+pub fn prowlarr_app(end: &'static str) -> Router {
     Router::new()
         .route(
             "/api/v1/indexer",
@@ -1004,10 +1005,10 @@ pub fn prowlarr_app() -> Router {
         )
         .route(
             "/api/v1/search",
-            get(async |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| {
+            get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
                 tokio::time::sleep(Duration::from_millis(700)).await;
                 let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
-                prowlarr(&h, || releases(host, &q))
+                prowlarr(&h, || releases(host, &q, end))
             }),
         )
         .route("/{indexer}/download", get(prowlarr_download))
@@ -1020,7 +1021,7 @@ fn prowlarr(headers: &HeaderMap, answer: impl FnOnce() -> Value) -> Response {
     Json(answer()).into_response()
 }
 
-fn releases(host: &str, asked: &[(String, String)]) -> Value {
+fn releases(host: &str, asked: &[(String, String)], last: &str) -> Value {
     let all = |name: &str| asked.iter().filter(|(k, _)| k == name).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
     let query = all("query").concat();
     // A category stands for those under it. -1: every Usenet indexer; -2: every torrent indexer.
@@ -1062,13 +1063,13 @@ fn releases(host: &str, asked: &[(String, String)]) -> Value {
             && (indexers.is_empty() || indexers.contains(&if *link == "nzb" { "-1" } else { "-2" }))
     });
     let found = kept.map(|(end, link, size, age, peers, categories)| {
-        let title = format!("{start}.{end}");
+        let title = format!("{start}.{end}{last}");
         let mut url = reqwest::Url::parse(&format!("http://{host}/1/download")).unwrap();
         url.query_pairs_mut().append_pair("apikey", PROWLARR_KEY).append_pair("link", link).append_pair("file", &title);
         let usenet = *link == "nzb";
         json!({
             "guid": title, "title": title, "size": (size * GIB) as u64, "ageMinutes": age * 60.0,
-            "indexer": if usenet { "Demo Usenet" } else { "Demo Torrents" },
+            "indexer": format!("{}{last}", if usenet { "Demo Usenet" } else { "Demo Torrents" }),
             "protocol": if usenet { "usenet" } else { "torrent" },
             "seeders": peers.map(|p| p.0), "leechers": peers.map(|p| p.1),
             "categories": categories.iter().map(|id| json!({"id": id, "name": "", "subCategories": []})).collect::<Vec<_>>(),
@@ -1091,7 +1092,8 @@ async fn prowlarr_download(Query(q): Query<Fields>) -> Response {
     (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, to)]).into_response()
 }
 
-pub fn jackett_app() -> Router {
+/// `end`: see `prowlarr_app`.
+pub fn jackett_app(end: &'static str) -> Router {
     async fn check(Query(q): Query<Fields>, req: Request, next: Next) -> Response {
         if field(&q, if req.uri().path().starts_with("/dl/") { "jackett_apikey" } else { "apikey" }) != JACKETT_KEY {
             // Asked for its indexers, it says so in its own way.
@@ -1107,10 +1109,10 @@ pub fn jackett_app() -> Router {
         .route("/api/v2.0/indexers/all/results/torznab/api", get(move || async move { indexers }))
         .route(
             "/api/v2.0/indexers/all/results",
-            get(async |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| {
+            get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
                 tokio::time::sleep(Duration::from_millis(400)).await;
                 let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
-                Json(jackett_results(host, &q))
+                Json(jackett_results(host, &q, end))
             }),
         )
         .route(
@@ -1124,7 +1126,7 @@ pub fn jackett_app() -> Router {
 }
 
 /// "partial" in the search: one of its indexers fails.
-fn jackett_results(host: &str, asked: &[(String, String)]) -> Value {
+fn jackett_results(host: &str, asked: &[(String, String)], last: &str) -> Value {
     let query = asked.iter().find(|(k, _)| k == "Query").map_or("", |(_, v)| v.as_str());
     let wanted: Vec<u32> =
         asked.iter().filter(|(k, _)| k == "Category[]").filter_map(|(_, v)| v.parse().ok()).collect();
@@ -1138,12 +1140,12 @@ fn jackett_results(host: &str, asked: &[(String, String)]) -> Value {
     let kept = list.iter().filter(|r| query != "nothing" && fits(r.1));
     let results: Vec<Value> = kept
         .map(|(end, category, size, seeds, peers, magnet)| {
-            let title = format!("{start}.{end}");
+            let title = format!("{start}.{end}{last}");
             let mut link = reqwest::Url::parse(&format!("http://{host}/dl/one/")).unwrap();
             link.query_pairs_mut().append_pair("jackett_apikey", JACKETT_KEY).append_pair("file", &title);
             let to = format!("magnet:?xt=urn:btih:{:040x}&dn={title}", title.len());
             json!({
-                "Tracker": "Demo Tracker", "TrackerId": "one", "Title": title, "Category": [category, 100_002],
+                "Tracker": format!("Demo Tracker{last}"), "TrackerId": "one", "Title": title, "Category": [category, 100_002],
                 "Size": (size * GIB) as u64, "PublishDate": "2026-12-30T18:00:00.5569381+01:00",
                 "Seeders": seeds, "Peers": peers,
                 "Link": (!magnet).then_some(link.as_str()), "MagnetUri": magnet.then_some(to),
@@ -1152,8 +1154,8 @@ fn jackett_results(host: &str, asked: &[(String, String)]) -> Value {
         .collect();
     let error = query.contains("partial").then_some("Exception (two): https://indexer.example/?passkey=demo-indexer");
     json!({"Results": results, "Indexers": [
-        {"ID": "one", "Name": "Demo Tracker", "Status": 2, "Error": null},
-        {"ID": "two", "Name": "Demo Second", "Status": 2, "Error": error},
+        {"ID": "one", "Name": format!("Demo Tracker{last}"), "Status": 2, "Error": null},
+        {"ID": "two", "Name": format!("Demo Second{last}"), "Status": 2, "Error": error},
     ]})
 }
 
@@ -1181,13 +1183,17 @@ async fn main() -> std::io::Result<()> {
         servers.spawn(async { axum::serve(sab_port, sab_app(sab)).await });
         servers.spawn(async { axum::serve(qbit_port, qbit_app(qbit)).await });
     }
-    let prowlarr_port = TcpListener::bind(("127.0.0.1", first + 4)).await?;
-    println!("Fake Prowlarr    : http://{}  API key: {PROWLARR_KEY}", prowlarr_port.local_addr()?);
-    servers.spawn(async { axum::serve(prowlarr_port, prowlarr_app()).await });
-    // Further: 8090, 8095 and 8096 are those of the compose stack.
-    let jackett_port = TcpListener::bind(("127.0.0.1", first + 9)).await?;
-    println!("Fake Jackett     : http://{}  API key: {JACKETT_KEY}", jackett_port.local_addr()?);
-    servers.spawn(async { axum::serve(jackett_port, jackett_app()).await });
+    // 8090, 8095 and 8096 are those of the compose stack.
+    for (port, end) in [(first + 4, ""), (first + 6, ".2")] {
+        let port = TcpListener::bind(("127.0.0.1", port)).await?;
+        println!("Fake Prowlarr    : http://{}  API key: {PROWLARR_KEY}", port.local_addr()?);
+        servers.spawn(async move { axum::serve(port, prowlarr_app(end)).await });
+    }
+    for (port, end) in [(first + 9, ""), (first + 7, ".2")] {
+        let port = TcpListener::bind(("127.0.0.1", port)).await?;
+        println!("Fake Jackett     : http://{}  API key: {JACKETT_KEY}", port.local_addr()?);
+        servers.spawn(async move { axum::serve(port, jackett_app(end)).await });
+    }
     println!("Add them in Oxydeck, Instances page, Prowlarr and Jackett in its settings. Ctrl+C to stop.");
     let clock = async {
         let mut tick = tokio::time::interval(Duration::from_secs(1));

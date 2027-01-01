@@ -81,6 +81,8 @@ services:
         }
         index 8089 Prowlarr prowlarr demo-prowlarr
         index 8094 Jackett jackett demo-jackett
+        index 8091 "Prowlarr 2" prowlarr demo-prowlarr
+        index 8092 "Jackett 2" jackett demo-jackett
         echo "Oxydeck is ready on $$url: sign in with demo / demo"
 
 volumes:
