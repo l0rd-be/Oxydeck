@@ -398,6 +398,21 @@
     turned = null;
   });
 
+  // A refresh leaves the page where it is. Firefox on an iPhone, which has its own way with the scroll, has been seen going
+  // back up at each of them: what moves the page just after one, when nobody touches it, is undone.
+  let rest, moved = 0;
+  const free = () => { rest = null; };
+  for (const act of ["touchstart", "wheel", "pointerdown", "keydown"]) addEventListener(act, free, { passive: true, capture: true });
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    // By itself, and not in the middle of a scroll.
+    const now = performance.now();
+    rest = e.detail.requestConfig.elt === e.target && now - moved > 200 ? { top: scrollY, until: now + 800 } : null;
+  });
+  addEventListener("scroll", () => {
+    moved = performance.now();
+    if (rest && moved < rest.until && scrollY < rest.top - 40) scrollTo({ top: rest.top, behavior: "instant" });
+  }, { passive: true });
+
   // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
   // content, the button does not.
   const folded = () => {
