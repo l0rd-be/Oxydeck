@@ -16,7 +16,7 @@
       <tr>
         <td class="name" title="{{ r.title }}"><span class="emoji" aria-hidden="true">{{ r.emoji }}</span>{{ r.title }}{% if !r.topics.is_empty() %}<span class="sub">{% for topic in r.topics %}<span class="tag">{{ topic }}</span> {% endfor %}</span>{% endif %}</td>
         <td class="chips"><span class="badge {{ r.kind|lower }}">{{ r.kind }}</span></td>
-        <td class="indexer" title="{{ r.indexer }}">{{ r.indexer }}</td>
+        <td class="indexer" title="{{ r.indexer }}">{{ r.indexer }}{% if !r.source.is_empty() %}<span class="sub">{{ r.source }}</span>{% endif %}</td>
         <td class="num">{{ r.size }}</td>
         <td class="num">{% if !r.seeds.is_empty() %}<span title="{{ t!("Seeds: {0}, peers: {1}", r.seeds, r.peers) }}">{{ r.seeds }} <span class="muted">/ {{ r.peers }}</span></span>{% endif %}</td>
         <td><time data-ts="{{ r.published_ms }}"></time></td>

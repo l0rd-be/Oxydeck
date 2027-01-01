@@ -577,6 +577,7 @@ pub async fn search(mut sources: Vec<Source>, query: &str, scope: &Scope) -> Res
     if sources.is_empty() {
         bail!(msg!("No indexer is set"));
     }
+    sources.retain(|s| scope.sources.is_empty() || scope.sources.contains(&s.id));
     if scope.kind == Some(Kind::Sabnzbd) {
         sources.retain(|s| s.app != App::Jackett);
         if sources.is_empty() {
@@ -656,6 +657,8 @@ pub struct Filter {
     pub kind: Option<Kind>,
     /// Any of them.
     pub topics: Vec<Topic>,
+    /// Any of these Prowlarr and Jackett.
+    pub sources: Vec<i64>,
     /// At least that many. An NZB has none, so either leaves it out.
     pub seeds: u64,
     pub peers: u64,
@@ -663,10 +666,14 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// Whatever the topics.
+    /// Whatever the topics and the sources.
     pub fn fits(&self, f: &Found) -> bool {
         let enough = |n: Option<u64>, min: u64| min == 0 || n.is_some_and(|n| n >= min);
         self.kind.is_none_or(|k| k == f.kind) && enough(f.seeds, self.seeds) && enough(f.peers, self.peers)
+    }
+
+    pub fn from(&self, f: &Found) -> bool {
+        self.sources.is_empty() || self.sources.contains(&f.source.id)
     }
 
     pub fn about(&self, f: &Found) -> bool {
@@ -679,20 +686,25 @@ impl Filter {
 pub struct Scope {
     pub kind: Option<Kind>,
     pub topics: Vec<Topic>,
+    pub sources: Vec<i64>,
 }
 
 impl Scope {
     /// `only`: the one kind that the instances of the account take, if there is only one.
     pub fn new(filter: &Filter, only: Option<Kind>) -> Scope {
         let all = filter.topics.contains(&Topic::Other);
-        Scope { kind: only.or(filter.kind), topics: if all { Vec::new() } else { filter.topics.clone() } }
+        let topics = if all { Vec::new() } else { filter.topics.clone() };
+        Scope { kind: only.or(filter.kind), topics, sources: filter.sources.clone() }
     }
 
     /// Everything the filter lets through was asked for.
     pub fn covers(&self, filter: &Filter) -> bool {
-        let topics = self.topics.is_empty()
-            || !filter.topics.is_empty() && filter.topics.iter().all(|t| self.topics.contains(t));
-        topics && (self.kind.is_none() || self.kind == filter.kind)
+        fn all<T: PartialEq>(asked: &[T], wanted: &[T]) -> bool {
+            asked.is_empty() || !wanted.is_empty() && wanted.iter().all(|w| asked.contains(w))
+        }
+        all(&self.topics, &filter.topics)
+            && all(&self.sources, &filter.sources)
+            && (self.kind.is_none() || self.kind == filter.kind)
     }
 }
 

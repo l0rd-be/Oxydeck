@@ -60,26 +60,40 @@
     e.target.parentElement.animate([start, {}], { pseudoElement: "::before", duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" });
   });
 
-  // Categories of a search: what is ticked is written on the button that opens them. None is all of them.
-  const topics = document.getElementById("topics");
-  if (topics) {
-    const boxes = [...topics.querySelectorAll("[name=topic]")], untick = document.getElementById("untick-topics");
-    const shown = document.getElementById("topics-chosen");
+  // Categories and indexers of a search: what is ticked is written on the button that opens them. None is all of them.
+  for (const id of ["topics", "sources"]) {
+    const menu = document.getElementById(id);
+    if (!menu) continue;
+    const boxes = [...menu.querySelectorAll("[type=checkbox]")], untick = document.getElementById(`untick-${id}`);
+    const shown = document.getElementById(`${id}-chosen`);
     const write = () => {
       const names = boxes.filter((box) => box.checked).map((box) => box.parentElement.querySelector("[data-name]").textContent);
       shown.textContent = names.join(", ") || shown.dataset.none;
       shown.parentElement.title = names.length > 1 ? shown.textContent : "";
       untick.disabled = !names.length;
     };
-    topics.addEventListener("change", write);
+    menu.addEventListener("change", write);
     untick.addEventListener("click", () => {
       for (const box of boxes) box.checked = false;
       // The button turns off: the focus stays in the menu.
       boxes[0].focus();
-      topics.dispatchEvent(new Event("change", { bubbles: true }));
+      menu.dispatchEvent(new Event("change", { bubbles: true }));
     });
     // The browser may put back what was ticked.
     addEventListener("pageshow", write);
+  }
+
+  // A section of the settings that one unfolds comes to the top. Once more when it has its full height: near the end of
+  // the page, there was not enough below it yet.
+  for (const title of document.querySelectorAll(".fold > summary")) {
+    const fold = title.parentElement, panel = title.closest(".form-panel");
+    title.addEventListener("click", () => fold.addEventListener("toggle", async () => {
+      if (!fold.open) return;
+      const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      panel.scrollIntoView({ behavior });
+      await Promise.allSettled(fold.getAnimations({ subtree: true }).map((a) => a.finished));
+      if (fold.open) panel.scrollIntoView({ behavior });
+    }, { once: true }));
   }
 
   // The bar of the disk alerts follows its two fields as they are typed: red up to "critical", orange up to "warning".

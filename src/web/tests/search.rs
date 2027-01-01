@@ -20,7 +20,7 @@ async fn go(app: &Router, req: Request<Body>) -> (StatusCode, String) {
 
 async fn searching() -> (Router, AppState) {
     let (app, st) = with_mocks(true).await;
-    let url = serve(mock::prowlarr_app()).await;
+    let url = serve(mock::prowlarr_app("")).await;
     let r = go(&app, form("/settings/indexers", &format!("kind=prowlarr&url={url}&key={PROWLARR_KEY}"))).await;
     assert_eq!(r.0, StatusCode::OK);
     (app, st)
@@ -44,7 +44,7 @@ async fn prowlarr_settings_are_tested_then_saved() {
     assert!(go(&app, get_req("/search")).await.1.contains("/settings?open=indexers#indexers"));
     assert!(go(&app, form("/search", "q=x")).await.1.contains("Aucun indexeur n"));
 
-    let url = serve(mock::prowlarr_app()).await;
+    let url = serve(mock::prowlarr_app("")).await;
     let post = async |to: &str, fields: &str| {
         go(&app, form(&format!("/settings/indexers{to}"), &format!("kind=prowlarr&{fields}"))).await
     };
@@ -202,7 +202,7 @@ async fn results_stay_with_their_account() {
 #[tokio::test]
 async fn jackett_is_searched_too() {
     let (app, st) = with_mocks(true).await;
-    let url = serve(mock::jackett_app()).await;
+    let url = serve(mock::jackett_app("")).await;
     let test = async |key: &str| {
         go(&app, form("/settings/indexers/test", &format!("kind=jackett&url={url}&key={key}"))).await.1
     };
@@ -217,6 +217,7 @@ async fn jackett_is_searched_too() {
     let page = go(&app, get_req("/search")).await.1;
     assert!(page.contains("name=\"q\"") && page.contains("/settings?open=indexers#indexers"));
 
+    assert!(!page.contains("name=\"source\""), "only one");
     let search = async |fields: &str| go(&app, form("/search", fields)).await.1;
     let page = search("q=Hills").await;
     assert!(page.contains("3 résultats") && page.contains("Demo Tracker") && !page.contains("échoué"), "{page}");
@@ -237,17 +238,30 @@ async fn jackett_is_searched_too() {
     }
 
     // One more of each.
-    let prowlarr = serve(mock::prowlarr_app()).await;
+    let prowlarr = serve(mock::prowlarr_app("")).await;
     save("", &format!("kind=prowlarr&url={prowlarr}&key={PROWLARR_KEY}")).await;
     let both = search("q=Hills").await;
     assert!(both.contains("18 résultats") && both.contains("Demo Usenet") && both.contains("Demo Tracker"));
     assert!(search("q=Hills&kind=sabnzbd").await.contains("5 résultats"));
-    save("", &format!("kind=jackett&name=Cave&url={}&key={JACKETT_KEY}", serve(mock::jackett_app()).await)).await;
+    save("", &format!("kind=jackett&name=Cave&url={}&key={JACKETT_KEY}", serve(mock::jackett_app("")).await)).await;
     let partial = search("q=partial").await;
     assert!(partial.contains("21 résultats") && partial.contains("de Jackett ont échoué : Demo Second"), "{partial}");
     assert!(partial.contains("de Cave ont échoué : Demo Second"));
     let ids: Vec<i64> = sources(&st).iter().map(|s| s.id).collect();
     assert!(ids.len() == 3 && ids[0] < ids[1] && ids[1] < ids[2]);
+    // Chosen before the search, only that one is asked; chosen afterwards, it filters.
+    assert!(go(&app, get_req("/search")).await.1.contains("<span data-name>Cave</span>"));
+    let count = |page: &str, id: i64, n: &str| page.contains(&format!("id=\"found-s{id}\" hx-swap-oob=\"true\">{n}<"));
+    let cave = search(&format!("q=partial&source={}", ids[2])).await;
+    assert!(cave.contains("3 résultats") && !cave.contains("de Jackett ont échoué"), "{cave}");
+    assert!(count(&cave, ids[2], "3") && count(&cave, ids[1], ""));
+    let id = item(&partial, "partial.Comic.Tracker.Demo").split('-').next().unwrap().to_string();
+    let only = async |rest: &str| go(&app, get_req(&format!("/search/results?search={id}{rest}"))).await.1;
+    let two = only(&format!("&source={}&source={}&topic=books", ids[0], ids[1])).await;
+    assert!(two.contains("3 résultats") && count(&two, ids[0], "1") && count(&two, ids[2], "1"), "{two}");
+    let id = item(&cave, "partial.Comic.Tracker.Demo").split('-').next().unwrap().to_string();
+    let beyond = go(&app, get_req(&format!("/search/results?search={id}&source={}", ids[0]))).await.1;
+    assert!(beyond.contains("dépasse"), "{beyond}");
     // One of them gone: its error beside the results of the others.
     save(&format!("/{}", ids[2]), "kind=jackett&name=Cave&url=http://127.0.0.1:9&key=k").await;
     let some = search("q=Hills").await;

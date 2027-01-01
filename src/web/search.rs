@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     i18n::{msg, told},
-    indexers::{self, Filter, Order, QUERY_MAX, Scope, Source, Topic},
+    indexers::{self, App, Filter, Order, QUERY_MAX, Scope, Source, Topic},
     store::{Instance, Kind},
 };
 
@@ -28,9 +28,17 @@ fn only(instances: &[Instance]) -> Option<Kind> {
     instances.iter().all(|i| i.kind == first).then_some(first)
 }
 
+/// Those to choose from: none when there is only one that these instances can use.
+fn choices(st: &AppState, only: Option<Kind>) -> Vec<Source> {
+    let mut sources = Source::all(&st.store).unwrap_or_default();
+    sources.retain(|s| only != Some(Kind::Sabnzbd) || s.app != App::Jackett);
+    if sources.len() > 1 { sources } else { Vec::new() }
+}
+
 pub async fn page(Searching(instances): Searching, State(st): State<AppState>) -> Response {
     let set = Source::any(&st.store);
-    render(SearchPage { nav: nav(&st, "search"), set, only: only(&instances) })
+    let only = only(&instances);
+    render(SearchPage { nav: nav(&st, "search"), set, only, sources: choices(&st, only) })
 }
 
 #[derive(Default, Deserialize)]
@@ -42,18 +50,20 @@ pub struct SearchForm {
     sort: String,
     kind: String,
     topic: Vec<String>,
+    source: Vec<i64>,
     seeds: u64,
     peers: u64,
 }
 
 impl SearchForm {
-    fn filter(&self, only: Option<Kind>) -> Filter {
+    fn filter(&self, only: Option<Kind>, sources: &[Source]) -> Filter {
         let kind = only.or(Kind::parse(&self.kind).ok());
         // Their lists are out of sight with the torrents.
         let least = |n: u64| if kind == Some(Kind::Sabnzbd) { 0 } else { n };
         Filter {
             kind,
             topics: self.topic.iter().filter_map(|t| Topic::parse(t)).collect(),
+            sources: self.source.iter().copied().filter(|id| sources.iter().any(|s| s.id == *id)).collect(),
             seeds: least(self.seeds),
             peers: least(self.peers),
             order: Order::parse(&self.sort),
@@ -67,21 +77,22 @@ pub async fn search(
     State(st): State<AppState>,
     ListForm(f): ListForm<SearchForm>,
 ) -> Response {
+    let only = only(&instances);
+    let sources = choices(&st, only);
     let run = async {
         let q = f.q.trim();
         if q.is_empty() || q.chars().count() > QUERY_MAX {
             anyhow::bail!(msg!("Type what to search for, {0} characters at most", QUERY_MAX));
         }
-        let only = only(&instances);
-        let filter = f.filter(only);
+        let filter = f.filter(only, &sources);
         let scope = Scope::new(&filter, only);
         let mut answer = indexers::search(Source::all(&st.store)?, q, &scope).await?;
         // Nothing that no instance of this account could take.
         answer.found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
         let account = account::me().unwrap_or_default();
-        anyhow::Ok(FoundList::new(&st.searches.keep(account.key(), q, scope, answer), &filter))
+        anyhow::Ok(FoundList::new(&st.searches.keep(account.key(), q, scope, answer), &filter, &sources))
     };
-    render(run.await.unwrap_or_else(|e| FoundList::failed(told(&e))))
+    render(run.await.unwrap_or_else(|e| FoundList::failed(told(&e), &sources)))
 }
 
 /// The same results, in another order or only some of them: the indexers are not asked again.
@@ -95,8 +106,10 @@ pub async fn results(
         return StatusCode::NO_CONTENT.into_response();
     }
     let kept = st.searches.get(account::me().unwrap_or_default().key(), f.search);
-    let list = kept.map(|kept| FoundList::new(&kept, &f.filter(only(&instances))));
-    render(list.unwrap_or_else(|e| FoundList::failed(told(&e))))
+    let only = only(&instances);
+    let sources = choices(&st, only);
+    let list = kept.map(|kept| FoundList::new(&kept, &f.filter(only, &sources), &sources));
+    render(list.unwrap_or_else(|e| FoundList::failed(told(&e), &sources)))
 }
 
 #[derive(Deserialize)]

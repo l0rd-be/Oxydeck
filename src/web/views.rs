@@ -10,7 +10,7 @@ use crate::clients::files;
 use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, Status};
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
-use crate::indexers::{App, Filter, Order, Search, Source, Topic};
+use crate::indexers::{App, Filter, Found, Order, Search, Source, Topic};
 use crate::options::{self, Thresholds};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
@@ -1201,6 +1201,8 @@ pub struct SearchPage {
     pub set: bool,
     /// The one kind that the instances of the account take: there is then none to choose.
     pub only: Option<Kind>,
+    /// The Prowlarr and Jackett to choose from, if there are several.
+    pub sources: Vec<Source>,
 }
 
 impl SearchPage {
@@ -1246,6 +1248,8 @@ pub struct FoundRow {
     pub item: String,
     pub title: String,
     pub indexer: String,
+    /// The Prowlarr or Jackett that gave it, if there are several.
+    pub source: String,
     pub kind: &'static str,
     /// Of its first category.
     pub emoji: &'static str,
@@ -1300,8 +1304,9 @@ pub struct FoundList {
     pub partial: bool,
     /// Those the filters keep, shown or not.
     pub total: u64,
-    /// Results of each category, with the other filters as they are. Shown in the form, and empty without a search.
-    pub counts: Vec<(&'static str, String)>,
+    /// Results of each category and source, with the other filters as they are. Shown in the form, and empty without a
+    /// search.
+    pub counts: Vec<(String, String)>,
     pub error: Option<String>,
 }
 
@@ -1309,21 +1314,32 @@ impl FoundList {
     /// Rows on the page: further down, a more precise search does better.
     const SHOWN: usize = 200;
 
-    pub fn new(kept: &Search, filter: &Filter) -> Self {
+    pub fn new(kept: &Search, filter: &Filter, sources: &[Source]) -> Self {
         let Search { id: search, query, scope, notes, found, .. } = kept;
         // Each keeps its number, whatever the order.
         let fit: Vec<_> = found.iter().enumerate().filter(|(_, f)| filter.fits(f)).collect();
-        // None is not zero for a category that was not asked for.
-        let asked = |t: &Topic| scope.topics.is_empty() || scope.topics.contains(t);
-        let count_of = |t: &Topic| fit.iter().filter(|(_, f)| f.topics.contains(t)).count().to_string();
-        let counts = Topic::ALL.map(|t| (t.code(), if asked(&t) { count_of(&t) } else { String::new() }));
-        let mut list: Vec<_> = fit.into_iter().filter(|(_, f)| filter.about(f)).collect();
+        // None is not zero for what was not asked for.
+        let count_of = |asked: bool, fits: &dyn Fn(&Found) -> bool| match asked {
+            true => fit.iter().filter(|(_, f)| fits(f)).count().to_string(),
+            false => String::new(),
+        };
+        let of_topic = |t: Topic| {
+            let asked = scope.topics.is_empty() || scope.topics.contains(&t);
+            (t.code().to_string(), count_of(asked, &|f| filter.from(f) && f.topics.contains(&t)))
+        };
+        let of_source = |s: &Source| {
+            let asked = scope.sources.is_empty() || scope.sources.contains(&s.id);
+            (format!("s{}", s.id), count_of(asked, &|f| filter.about(f) && f.source.id == s.id))
+        };
+        let counts = Topic::ALL.into_iter().map(of_topic).chain(sources.iter().map(of_source)).collect();
+        let mut list: Vec<_> = fit.iter().filter(|(_, f)| filter.about(f) && filter.from(f)).collect();
         list.sort_by_key(|(_, f)| filter.order.rank(f));
         let count = |n: Option<u64>| n.map(|n| n.to_string()).unwrap_or_default();
         let rows = list.iter().take(Self::SHOWN).map(|(n, f)| FoundRow {
             item: format!("{search}-{n}"),
             title: f.title.clone(),
             indexer: f.indexer.clone(),
+            source: if sources.is_empty() { String::new() } else { f.source.name.clone() },
             kind: if f.kind == Kind::Qbittorrent { "Torrent" } else { "NZB" },
             emoji: topic_emoji(f.topics[0]),
             topics: f.topics.iter().filter(|t| **t != Topic::Other).map(|t| topic_label(*t)).collect(),
@@ -1340,13 +1356,15 @@ impl FoundList {
             notes: notes.clone(),
             partial: !scope.covers(filter),
             total: list.len() as u64,
-            counts: counts.into(),
+            counts,
             error: None,
         }
     }
 
-    pub fn failed(why: String) -> Self {
-        let counts = Topic::ALL.map(|t| (t.code(), String::new())).into();
+    pub fn failed(why: String, sources: &[Source]) -> Self {
+        let codes = Topic::ALL.into_iter().map(|t| t.code().to_string());
+        let codes = codes.chain(sources.iter().map(|s| format!("s{}", s.id)));
+        let counts = codes.map(|code| (code, String::new())).collect();
         FoundList { error: Some(why), counts, ..Self::default() }
     }
 }

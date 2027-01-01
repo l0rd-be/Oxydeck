@@ -131,6 +131,7 @@ searched together. Once there is one, "Search" appears in the menu of whoever ca
 - The category is the one the indexer gives: some file everything under "Other"
 - A least number of seeds or peers leaves the NZBs out, as they have none
 - The results can be sent for 30 minutes, or until Oxydeck restarts
+- With several Prowlarr or Jackett, "Indexer" chooses which ones are asked, and each result says which one gave it
 - Jackett only finds torrents: NZBs need Prowlarr
 - When an indexer does not answer, the page names it with Jackett. Prowlarr leaves it out without saying so: its own page
   tells which one fails
