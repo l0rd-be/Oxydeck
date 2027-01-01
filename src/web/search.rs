@@ -1,10 +1,10 @@
 //! Search page: one request to Prowlarr per search, asked for by hand. Sending a result is in `downloads.rs`.
 use axum::{
-    Form,
     extract::{Query, State},
-    response::Response,
+    http::StatusCode,
+    response::{IntoResponse, Response},
 };
-use axum_extra::extract::Query as ListQuery;
+use axum_extra::extract::{Form as ListForm, Query as ListQuery};
 use serde::Deserialize;
 
 use super::{
@@ -18,72 +18,88 @@ use super::{
 };
 use crate::{
     i18n::{msg, told},
-    prowlarr::{Filter, Order, Prowlarr, QUERY_MAX, Topic},
-    store::Kind,
+    prowlarr::{Filter, Order, Prowlarr, QUERY_MAX, Scope, Topic},
+    store::{Instance, Kind},
 };
 
 pub fn prowlarr(st: &AppState) -> anyhow::Result<Prowlarr> {
     Ok(Prowlarr::saved(&st.store)?.ok_or_else(|| msg!("Prowlarr is not set"))?)
 }
 
-pub async fn page(_: Searching, State(st): State<AppState>) -> Response {
-    render(SearchPage { nav: nav(&st, "search"), set: matches!(Prowlarr::saved(&st.store), Ok(Some(_))) })
+/// The one kind that these instances take, if there is only one.
+fn only(instances: &[Instance]) -> Option<Kind> {
+    let first = instances.first()?.kind;
+    instances.iter().all(|i| i.kind == first).then_some(first)
 }
 
-#[derive(Deserialize)]
+pub async fn page(Searching(instances): Searching, State(st): State<AppState>) -> Response {
+    let set = matches!(Prowlarr::saved(&st.store), Ok(Some(_)));
+    render(SearchPage { nav: nav(&st, "search"), set, only: only(&instances) })
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
 pub struct SearchForm {
-    #[serde(default)]
     q: String,
+    /// Number of the search whose results are filtered.
+    search: u64,
+    sort: String,
+    kind: String,
+    topic: Vec<String>,
+    seeds: u64,
+    peers: u64,
+}
+
+impl SearchForm {
+    fn filter(&self, only: Option<Kind>) -> Filter {
+        let kind = only.or(Kind::parse(&self.kind).ok());
+        // Their lists are out of sight with the torrents.
+        let least = |n: u64| if kind == Some(Kind::Sabnzbd) { 0 } else { n };
+        Filter {
+            kind,
+            topics: self.topic.iter().filter_map(|t| Topic::parse(t)).collect(),
+            seeds: least(self.seeds),
+            peers: least(self.peers),
+            order: Order::parse(&self.sort),
+        }
+    }
 }
 
 /// By POST: what is searched for stays out of access logs and of the history of the browser.
 pub async fn search(
     Searching(instances): Searching,
     State(st): State<AppState>,
-    Form(f): Form<SearchForm>,
+    ListForm(f): ListForm<SearchForm>,
 ) -> Response {
     let run = async {
         let q = f.q.trim();
         if q.is_empty() || q.chars().count() > QUERY_MAX {
             anyhow::bail!(msg!("Type what to search for, {0} characters at most", QUERY_MAX));
         }
-        let mut found = prowlarr(&st)?.search(q).await?;
+        let only = only(&instances);
+        let filter = f.filter(only);
+        let scope = Scope::new(&filter, only);
+        let mut found = prowlarr(&st)?.search(q, &scope).await?;
         // Nothing that no instance of this account could take.
         found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
         let account = account::me().unwrap_or_default();
-        let kept = st.searches.keep(account.key(), q, found);
-        anyhow::Ok(FoundList::new(kept.id, q, &kept.found, &Filter::default()))
+        anyhow::Ok(FoundList::new(&st.searches.keep(account.key(), q, scope, found), &filter))
     };
     render(run.await.unwrap_or_else(|e| FoundList::failed(told(&e))))
 }
 
-#[derive(Deserialize)]
-pub struct ShownForm {
-    #[serde(default)]
-    search: u64,
-    #[serde(default)]
-    sort: String,
-    #[serde(default)]
-    kind: String,
-    #[serde(default)]
-    topic: Vec<String>,
-    #[serde(default)]
-    seeds: u64,
-    #[serde(default)]
-    peers: u64,
-}
-
 /// The same results, in another order or only some of them: the indexers are not asked again.
-pub async fn results(_: Searching, State(st): State<AppState>, ListQuery(f): ListQuery<ShownForm>) -> Response {
+pub async fn results(
+    Searching(instances): Searching,
+    State(st): State<AppState>,
+    ListQuery(f): ListQuery<SearchForm>,
+) -> Response {
+    // The filters can be chosen before the first search.
+    if f.search == 0 {
+        return StatusCode::NO_CONTENT.into_response();
+    }
     let kept = st.searches.get(account::me().unwrap_or_default().key(), f.search);
-    let filter = Filter {
-        kind: Kind::parse(&f.kind).ok(),
-        topics: f.topic.iter().filter_map(|t| Topic::parse(t)).collect(),
-        seeds: f.seeds,
-        peers: f.peers,
-        order: Order::parse(&f.sort),
-    };
-    let list = kept.map(|kept| FoundList::new(kept.id, &kept.query, &kept.found, &filter));
+    let list = kept.map(|kept| FoundList::new(&kept, &f.filter(only(&instances))));
     render(list.unwrap_or_else(|e| FoundList::failed(told(&e))))
 }
 

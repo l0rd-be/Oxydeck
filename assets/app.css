@@ -1060,7 +1060,7 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .bar.checking { background: linear-gradient(90deg, transparent var(--p), var(--raised) var(--p)), repeating-linear-gradient(115deg, var(--muted) 0 0.25rem, var(--raised) 0.25rem 0.4375rem); }
 
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 1rem; }
-.filters label:where(:not(.choice)) { display: grid; gap: 0.25rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); }
+.filters label { display: grid; gap: 0.25rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); }
 .filters .search { flex: 1; max-width: 26rem; }
 .filters .search input { width: 100%; }
 .filters .per-page { margin-left: auto; }
@@ -1068,27 +1068,35 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 @container (max-width: 36rem) { .filters .search { order: 1; flex-basis: 100%; max-width: none; } }
 .pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; white-space: nowrap; margin-top: 1rem; font-size: calc(0.8125 * var(--size)); }
 .pager > span:last-child { display: flex; align-items: center; gap: 0.75rem; }
-/* Search through Prowlarr. */
-.search-bar { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-.search-bar input { flex: 1; min-width: 0; }
-.search-bar .waiting { display: none; flex-basis: 100%; }
+/* Search through Prowlarr: the text, the filters, then the button. */
+/* As wide as its longest line: the button ends where the categories do, however wide the page. */
+.search-bar .under { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0.875rem 0.75rem; max-width: 100%; }
+.search-bar .lists { display: flex; flex-wrap: wrap; gap: 0.875rem 0.75rem; }
+.search-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.875rem 0.75rem; }
+.search-bar > input { flex: 1 0 100%; min-width: 0; }
+.search-bar .narrow { display: contents; }
+.search-bar .sets { display: flex; flex-wrap: wrap; gap: 0.875rem 1.75rem; grid-column: 1 / -1; }
+.search-bar .choices { gap: 0.375rem; }
+.search-bar legend { padding-bottom: 0.25rem; }
+.search-bar .choice { height: 2rem; padding: 0 0.7rem; font-size: calc(0.8125 * var(--size)); }
+.search-bar .choice span:empty { display: none; }
+.search-bar .lists > label { display: grid; gap: 0.25rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); }
+.search-bar:has([name="kind"][value="sabnzbd"]:checked) .least { display: none; }
+.search-bar .waiting { display: none; flex-basis: 100%; margin: 0; }
 .search-bar.htmx-request .waiting { display: block; }
-#found:not(:empty) { margin-top: var(--gap); }
-.found .filters > p { margin-right: auto; }
-.found .filters .sub { display: block; color: var(--faint); }
-/* The type and the categories, on lines of their own under the lists. */
-.found .narrow { display: flex; flex-wrap: wrap; gap: 0.75rem 1.75rem; flex-basis: 100%; }
-.found .narrow:not(:has(fieldset)) { display: none; }
-.found .narrow .choice { height: 2rem; padding: 0 0.7rem; font-size: calc(0.8125 * var(--size)); }
-.found .narrow .choices { gap: 0.375rem; }
-.found .narrow legend { padding-bottom: 0.25rem; }
-/* Small screen: the count alone, then the lists side by side. */
-@container (max-width: 36rem) {
-  .found .filters > p { flex-basis: 100%; margin: 0; }
-  .found .filters > label { flex: 1 1 auto; }
-  .found .filters select { width: 100%; white-space: nowrap; }
-}
+#found:has(#found-search, .alert) { margin-top: var(--gap); }
+.hint-line { margin: 0 0 0.75rem; color: var(--orange); font-size: calc(0.875 * var(--size)); }
+.found .total { margin: 0 0 0.75rem; }
+.found .total .sub { display: block; color: var(--faint); font-size: calc(0.8125 * var(--size)); }
 .found .none { margin: 0; padding: 1.5rem 0; color: var(--muted); text-align: center; }
+/* Small screen: the lists side by side, the button on a line of its own. */
+@container (max-width: 36rem) {
+  .search-bar .lists > label { flex: 1 1 auto; }
+  .search-bar select { width: 100%; white-space: nowrap; }
+  .search-bar .under { flex: 1; }
+  .search-bar :is(.lists, .btn) { grid-column: 1 / -1; }
+  .search-bar .btn { justify-content: center; }
+}
 @container (max-width: 48rem) { .found .table.stack td.chips { margin-left: 0; } .found .stack td.num:empty { display: none; } }
 /* The history of SABnzbd, under its queue. */
 .ended { margin-top: var(--gap); }
@@ -1398,6 +1406,13 @@ input:is([readonly], :disabled) { color: var(--muted); background: var(--raised)
 /* A choice sent by its button carries its highlight as a layer of its own, which can leave it for another button. */
 button.choice { isolation: isolate; }
 button.choice[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--bw)); z-index: -1; pointer-events: none;
+  border: var(--bw) solid var(--accent); border-radius: inherit; background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+/* The same for a radio button: forms.js makes it slide from the one chosen before. */
+[data-slide] .choice { isolation: isolate; }
+[data-slide] .choice:has(:checked) { border-color: var(--border-strong); background: none; }
+[data-slide] .choice:has(:checked)::before {
   content: ""; position: absolute; inset: calc(-1 * var(--bw)); z-index: -1; pointer-events: none;
   border: var(--bw) solid var(--accent); border-radius: inherit; background: color-mix(in oklab, var(--accent) 10%, transparent);
 }

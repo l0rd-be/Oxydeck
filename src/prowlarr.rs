@@ -117,6 +117,21 @@ impl Topic {
         })
     }
 
+    /// What to ask the indexers for. `None`: everything, as what they file nowhere has no number.
+    fn asked(self) -> Option<&'static [u32]> {
+        Some(match self {
+            Topic::Movies => &[2000],
+            Topic::Tv => &[5000],
+            Topic::Anime => &[5070],
+            Topic::Music => &[3000],
+            Topic::Books => &[7000, 3030],
+            Topic::Games => &[1000, 4050],
+            Topic::Software => &[4000],
+            Topic::Adult => &[6000],
+            Topic::Other => return None,
+        })
+    }
+
     /// A category comes with the one above it ("PC", then "PC/Games"), which then says nothing more.
     fn all_of(categories: &[u32]) -> Vec<Topic> {
         let precise = |c: u32| !c.is_multiple_of(1000) || !categories.iter().any(|o| *o != c && o / 1000 == c / 1000);
@@ -232,6 +247,8 @@ impl Prowlarr {
         let answer = asked.header("X-Api-Key", &self.key).send().await.map_err(unreachable)?;
         match answer.status() {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(msg!("Prowlarr refuses the API key")),
+            // Its answer when none of this type is there, or when they all failed a moment ago.
+            StatusCode::BAD_REQUEST => bail!(msg!("No indexer of Prowlarr can answer this search for now")),
             s if s.is_success() => {}
             s => bail!(msg!("Prowlarr answered HTTP {0}", s.as_u16())),
         }
@@ -249,8 +266,16 @@ impl Prowlarr {
         Ok(list.iter().filter(|i| i.enable).count() as u64)
     }
 
-    pub async fn search(&self, query: &str) -> Result<Vec<Found>> {
-        let fields = [("query", query), ("type", "search")];
+    pub async fn search(&self, query: &str, scope: &Scope) -> Result<Vec<Found>> {
+        let mut fields = vec![("query", query), ("type", "search")];
+        match scope.kind {
+            Some(Kind::Sabnzbd) => fields.push(("indexerIds", "-1")),
+            Some(Kind::Qbittorrent) => fields.push(("indexerIds", "-2")),
+            None => {}
+        }
+        let categories: Option<Vec<_>> = scope.topics.iter().map(|t| t.asked()).collect();
+        let categories: Vec<String> = categories.unwrap_or_default().concat().iter().map(u32::to_string).collect();
+        fields.extend(categories.iter().map(|c| ("categories", c.as_str())));
         let list: Vec<serde_json::Value> = self.ask("/api/v1/search", &fields, SEARCH_TIMEOUT).await?;
         let now = now_ms();
         // One that can't be read takes none of the others away.
@@ -370,12 +395,35 @@ impl Filter {
     }
 }
 
+/// What the indexers were asked for. Nothing chosen: everything.
+#[derive(Default)]
+pub struct Scope {
+    pub kind: Option<Kind>,
+    pub topics: Vec<Topic>,
+}
+
+impl Scope {
+    /// `only`: the one kind that the instances of the account take, if there is only one.
+    pub fn new(filter: &Filter, only: Option<Kind>) -> Scope {
+        let all = filter.topics.contains(&Topic::Other);
+        Scope { kind: only.or(filter.kind), topics: if all { Vec::new() } else { filter.topics.clone() } }
+    }
+
+    /// Everything the filter lets through was asked for.
+    pub fn covers(&self, filter: &Filter) -> bool {
+        let topics = self.topics.is_empty()
+            || !filter.topics.is_empty() && filter.topics.iter().all(|t| self.topics.contains(t));
+        topics && (self.kind.is_none() || self.kind == filter.kind)
+    }
+}
+
 pub struct Search {
     pub id: u64,
     /// Only the account that searched gets the results.
     account: String,
     at: Instant,
     pub query: String,
+    pub scope: Scope,
     pub found: Vec<Found>,
 }
 
@@ -386,11 +434,11 @@ pub struct Searches {
 }
 
 impl Searches {
-    pub fn keep(&self, account: &str, query: &str, found: Vec<Found>) -> Arc<Search> {
+    pub fn keep(&self, account: &str, query: &str, scope: Scope, found: Vec<Found>) -> Arc<Search> {
         let mut kept = self.kept.lock().unwrap();
         kept.0 += 1;
         let (account, query) = (account.to_string(), query.to_string());
-        let search = Arc::new(Search { id: kept.0, account, at: Instant::now(), query, found });
+        let search = Arc::new(Search { id: kept.0, account, at: Instant::now(), query, scope, found });
         kept.1.retain(|s| s.at.elapsed() < KEPT);
         if kept.1.len() >= SEARCHES_MAX {
             kept.1.pop_front();

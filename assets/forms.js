@@ -40,6 +40,22 @@
     document.startViewTransition(pick).finished.finally(send);
   });
 
+  // The same for one choice among several that is sent without leaving the page: the highlight slides by itself, and
+  // nothing waits for it.
+  document.addEventListener("change", (e) => {
+    const group = e.target.closest?.("[data-slide]");
+    if (!group || e.target.type !== "radio") return;
+    const from = group.querySelector("[data-was]") ?? [...group.querySelectorAll("input")].find((i) => i.defaultChecked);
+    from?.removeAttribute("data-was");
+    e.target.dataset.was = "";
+    if (!from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const a = from.parentElement.getBoundingClientRect(), b = e.target.parentElement.getBoundingClientRect();
+    const start = { left: `${a.left - b.left}px`, right: `${b.right - a.right}px`, top: `${a.top - b.top}px`, bottom: `${b.bottom - a.bottom}px` };
+    // From the border box, which the layer covers, to its place in the style.
+    for (const side in start) start[side] = `calc(${start[side]} - var(--bw))`;
+    e.target.parentElement.animate([start, {}], { pseudoElement: "::before", duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" });
+  });
+
   // The bar of the disk alerts follows its two fields as they are typed: red up to "critical", orange up to "warning".
   for (const zones of document.querySelectorAll(".zones")) {
     const draw = () => { for (const name of ["warning", "critical"]) zones.style.setProperty(`--${name}`, Number(zones.closest("form")[name].value) || 0); };

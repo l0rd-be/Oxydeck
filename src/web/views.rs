@@ -11,7 +11,7 @@ use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, 
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
 use crate::options::{self, Thresholds};
-use crate::prowlarr::{Filter, Found, Order, Topic};
+use crate::prowlarr::{Filter, Order, Search, Topic};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
 use crate::units::{self, decimal};
@@ -1199,6 +1199,45 @@ pub struct SearchPage {
     pub nav: Nav,
     /// Prowlarr is set.
     pub set: bool,
+    /// The one kind that the instances of the account take: there is then none to choose.
+    pub only: Option<Kind>,
+}
+
+impl SearchPage {
+    /// The least seeds or peers that can be asked for. 0: any.
+    const LEAST: [u64; 6] = [0, 1, 5, 10, 50, 100];
+
+    fn orders(&self) -> Vec<(&'static str, String)> {
+        let mut orders = vec![
+            (Order::Seeds.code(), t!("Most seeds")),
+            (Order::Peers.code(), t!("Most peers")),
+            (Order::Size.code(), t!("Largest")),
+            (Order::Date.code(), t!("Most recent")),
+        ];
+        // An NZB has neither seeds nor peers.
+        if self.only == Some(Kind::Sabnzbd) {
+            orders.drain(..2);
+            orders.reverse();
+        }
+        orders
+    }
+
+    fn kinds(&self) -> [(&'static str, String); 3] {
+        [
+            ("", t!("[[kind]] All")),
+            (Kind::Qbittorrent.as_str(), "Torrent".into()),
+            (Kind::Sabnzbd.as_str(), "NZB".into()),
+        ]
+    }
+
+    fn topics(&self) -> impl Iterator<Item = (&'static str, String)> {
+        Topic::ALL.into_iter().map(|t| (t.code(), topic_label(t)))
+    }
+
+    /// Name and label.
+    fn minimums(&self) -> [(&'static str, String); 2] {
+        [("seeds", t!("Seeds")), ("peers", t!("Peers"))]
+    }
 }
 
 pub struct FoundRow {
@@ -1213,14 +1252,6 @@ pub struct FoundRow {
     /// Empty if unknown.
     pub seeds: String,
     pub peers: String,
-}
-
-pub struct TopicChoice {
-    pub code: &'static str,
-    pub label: String,
-    /// Results it would show, with the other filters as they are.
-    pub count: usize,
-    pub chosen: bool,
 }
 
 fn topic_label(topic: Topic) -> String {
@@ -1246,39 +1277,27 @@ pub struct FoundList {
     pub rows: Vec<FoundRow>,
     /// The search found nothing, whatever the filters.
     pub nothing: bool,
+    /// Something chosen since was not asked for.
+    pub partial: bool,
     /// Those the filters keep, shown or not.
     pub total: u64,
-    /// Both kinds are there: one can be chosen.
-    pub both: bool,
-    pub kind: &'static str,
-    /// Those of the whole search: filtering takes none away.
-    pub topics: Vec<TopicChoice>,
-    /// Torrents are there, and not left out: they can be chosen by their seeds and peers.
-    pub shared: bool,
-    pub seeds: u64,
-    pub peers: u64,
-    pub order: &'static str,
+    /// Results of each category, with the other filters as they are. Shown in the form, and empty without a search.
+    pub counts: Vec<(&'static str, String)>,
     pub error: Option<String>,
 }
 
 impl FoundList {
     /// Rows on the page: further down, a more precise search does better.
     const SHOWN: usize = 200;
-    /// The least seeds or peers that can be asked for. 0: any.
-    const LEAST: [u64; 6] = [0, 1, 5, 10, 50, 100];
 
-    pub fn new(search: u64, query: &str, found: &[Found], filter: &Filter) -> Self {
-        let has = |k: Kind| found.iter().any(|f| f.kind == k);
+    pub fn new(kept: &Search, filter: &Filter) -> Self {
+        let Search { id: search, query, scope, found, .. } = kept;
         // Each keeps its number, whatever the order.
         let fit: Vec<_> = found.iter().enumerate().filter(|(_, f)| filter.fits(f)).collect();
-        let topics = Topic::ALL.into_iter().filter(|t| found.iter().any(|f| f.topics.contains(t)));
-        let topics = topics.map(|t| TopicChoice {
-            code: t.code(),
-            label: topic_label(t),
-            count: fit.iter().filter(|(_, f)| f.topics.contains(&t)).count(),
-            chosen: filter.topics.contains(&t),
-        });
-        let topics = topics.collect();
+        // None is not zero for a category that was not asked for.
+        let asked = |t: &Topic| scope.topics.is_empty() || scope.topics.contains(t);
+        let count_of = |t: &Topic| fit.iter().filter(|(_, f)| f.topics.contains(t)).count().to_string();
+        let counts = Topic::ALL.map(|t| (t.code(), if asked(&t) { count_of(&t) } else { String::new() }));
         let mut list: Vec<_> = fit.into_iter().filter(|(_, f)| filter.about(f)).collect();
         list.sort_by_key(|(_, f)| filter.order.rank(f));
         let count = |n: Option<u64>| n.map(|n| n.to_string()).unwrap_or_default();
@@ -1294,46 +1313,20 @@ impl FoundList {
             peers: count(f.peers),
         });
         FoundList {
-            search,
-            query: query.into(),
+            search: *search,
+            query: query.clone(),
             rows: rows.collect(),
             nothing: found.is_empty(),
+            partial: !scope.covers(filter),
             total: list.len() as u64,
-            both: has(Kind::Qbittorrent) && has(Kind::Sabnzbd),
-            kind: filter.kind.map_or("", Kind::as_str),
-            topics,
-            shared: has(Kind::Qbittorrent) && filter.kind != Some(Kind::Sabnzbd),
-            seeds: filter.seeds,
-            peers: filter.peers,
-            order: filter.order.code(),
+            counts: counts.into(),
             error: None,
         }
     }
 
     pub fn failed(why: String) -> Self {
-        FoundList { error: Some(why), ..Self::default() }
-    }
-
-    fn orders(&self) -> [(&'static str, String); 4] {
-        [
-            (Order::Seeds.code(), t!("Most seeds")),
-            (Order::Peers.code(), t!("Most peers")),
-            (Order::Size.code(), t!("Largest")),
-            (Order::Date.code(), t!("Most recent")),
-        ]
-    }
-
-    fn kinds(&self) -> [(&'static str, String); 3] {
-        [
-            ("", t!("[[kind]] All")),
-            (Kind::Qbittorrent.as_str(), "Torrent".into()),
-            (Kind::Sabnzbd.as_str(), "NZB".into()),
-        ]
-    }
-
-    /// Name, label, and what is chosen.
-    fn minimums(&self) -> [(&'static str, String, u64); 2] {
-        [("seeds", t!("Seeds"), self.seeds), ("peers", t!("Peers"), self.peers)]
+        let counts = Topic::ALL.map(|t| (t.code(), String::new())).into();
+        FoundList { error: Some(why), counts, ..Self::default() }
     }
 }
 

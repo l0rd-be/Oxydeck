@@ -588,4 +588,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Peers", "Vertaiset"),
     ("[[number]] Any", "Mikä tahansa"),
     ("No result fits these filters", "Mikään tulos ei vastaa suodattimia"),
+    ("This choice goes beyond what was searched for: search again to get everything", "Valinta ylittää sen, mitä haettiin: hae uudelleen saadaksesi kaiken"),
+    ("No indexer of Prowlarr can answer this search for now", "Mikään Prowlarrin indeksoija ei voi vastata tähän hakuun juuri nyt"),
 ];

@@ -1003,10 +1003,10 @@ pub fn prowlarr_app() -> Router {
         )
         .route(
             "/api/v1/search",
-            get(async |h: HeaderMap, Query(q): Query<Fields>| {
+            get(async |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| {
                 tokio::time::sleep(Duration::from_millis(700)).await;
                 let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
-                prowlarr(&h, || releases(host, field(&q, "query")))
+                prowlarr(&h, || releases(host, &q))
             }),
         )
         .route("/{indexer}/download", get(prowlarr_download))
@@ -1019,7 +1019,13 @@ fn prowlarr(headers: &HeaderMap, answer: impl FnOnce() -> Value) -> Response {
     Json(answer()).into_response()
 }
 
-fn releases(host: &str, query: &str) -> Value {
+fn releases(host: &str, asked: &[(String, String)]) -> Value {
+    let all = |name: &str| asked.iter().filter(|(k, _)| k == name).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+    let query = all("query").concat();
+    // A category stands for those under it. -1: every Usenet indexer; -2: every torrent indexer.
+    let (wanted, indexers) = (all("categories"), all("indexerIds"));
+    let wanted: Vec<u32> = wanted.iter().filter_map(|c| c.parse().ok()).collect();
+    let fits = |c: &u32| wanted.iter().any(|w| w == c || w % 1000 == 0 && w / 1000 == c / 1000);
     if query == "nothing" {
         return json!([]);
     }
@@ -1050,7 +1056,11 @@ fn releases(host: &str, query: &str) -> Value {
         ("Software.x64.Demo", "torrent", 0.2, 5000.0, Some((2, 0)), &[4000, 4010]),
         ("Unsorted.Demo", "nzb", 0.1, 6000.0, None, &[100_999]),
     ];
-    let found = list.iter().map(|(end, link, size, age, peers, categories)| {
+    let kept = list.iter().filter(|(_, link, .., categories)| {
+        (wanted.is_empty() || categories.iter().any(fits))
+            && (indexers.is_empty() || indexers.contains(&if *link == "nzb" { "-1" } else { "-2" }))
+    });
+    let found = kept.map(|(end, link, size, age, peers, categories)| {
         let title = format!("{start}.{end}");
         let mut url = reqwest::Url::parse(&format!("http://{host}/1/download")).unwrap();
         url.query_pairs_mut().append_pair("apikey", PROWLARR_KEY).append_pair("link", link).append_pair("file", &title);
