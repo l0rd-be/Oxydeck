@@ -117,6 +117,8 @@ SABnzbd resumes on its own a paused download whose priority changes.
 
 ## Searching the indexers
 
+![The search page: filters above the search field, then the results with their type, indexer, size, seeds and peers](screenshots/search.png)
+
 Oxydeck searches through [Prowlarr](https://prowlarr.com) or [Jackett](https://github.com/Jackett/Jackett), which know
 the indexers and their accounts. Add one or several of each in Settings, with their address and API key: they are all
 searched together. Once there is one, "Search" appears in the menu of whoever can control an instance.
@@ -173,6 +175,14 @@ The browser remembers the order of each table.
 
 With more than three instances, the title "Instances" of the side menu folds their list. The one whose page is open
 stays. The browser remembers it.
+
+## On a phone
+
+- The dashboard says "Limits active" under the speed of an instance that has some: their values are on its page
+- Touch a bell or a disk sign to read what is wrong, without leaving the page. The badge of a newer version answers the
+  same way: a second touch opens GitHub
+- Slide a finger along a chart to zoom on a stretch of time, then "Zoom out" to come back
+- The choices of the torrents are icons, and all the actions of a row are in the menu of its three dots
 
 ## Language and units
 
