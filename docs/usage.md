@@ -126,6 +126,9 @@ On the page of a SABnzbd instance, under its queue. qBittorrent has none: its co
   origin for a queued download, nor for an NZB sent as a file, as Sonarr and Radarr often do
 - A SABnzbd failure keeps its reason and a "Retry" button. On success the download goes back to the queue and leaves
   the history; SABnzbd refuses if it has nothing left to resume from, and the row then stays
+- "Clear history" empties the one of SABnzbd too, whatever the search shows. The files stay on the disk, and so does what
+  is still being checked or unpacked. From version 4.3, SABnzbd keeps the rows in its archive. Sonarr and Radarr no
+  longer find there what they have not imported yet
 
 ## Language and units
 

@@ -503,6 +503,9 @@ fn sab_call(sab: &Mutex<Sab>, q: &Fields, file: Option<(String, Vec<u8>)>) -> Js
         "queue" if arg("name").is_empty() => return Json(sab.queue(arg("limit").parse().unwrap_or(0))),
         "queue" if arg("name") == "delete" => return Json(sab.delete(arg("value"), arg("del_files") == "1")),
         "queue" => return Json(sab.act(arg("name"), arg("value"), arg("value2"))),
+        "history" if arg("name") == "delete" && arg("value") == "all" => {
+            sab.done.retain(|d| !matches!(d.status(), "Completed" | "Failed"));
+        }
         "history" => {
             return Json(sab.history(
                 arg("start").parse().unwrap_or(0),

@@ -291,6 +291,15 @@ impl SabClient {
         parse_history(self.call(&p).await?)
     }
 
+    /// What has ended or failed, not what is still being checked or unpacked. The files stay. Since 4.3, SABnzbd moves these
+    /// rows to its archive, which `history` does not read.
+    pub async fn clear_history(&self) -> Result<()> {
+        self.call(&[("mode", "history"), ("name", "delete"), ("value", "all"), ("del_files", "0")]).await?;
+        // The failures counted were in it.
+        *self.failures.lock().unwrap() = None;
+        Ok(())
+    }
+
     pub async fn set_limit(&self, bps: Option<u64>) -> Result<()> {
         let v = limit_value(bps);
         self.call(&[("mode", "config"), ("name", "speedlimit"), ("value", &v)]).await?;
