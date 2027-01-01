@@ -49,8 +49,8 @@ not ban its address. It asks again once the instance is saved again, even unchan
 - **After the queue**: how full the disk will be once the queue is received, and when, at the speed of the moment.
   The figure turns amber or red when what will be left crosses a disk threshold, or when the queue does not fit; its
   sign says why under the pointer
-- **Chart**: drag over it to zoom on a stretch of time. The chart stops refreshing while zoomed; double-click to come
-  back, or "Zoom out" on a phone
+- **Chart**: drag over it, with the pointer or a finger, to zoom on a stretch of time. The chart stops refreshing while
+  zoomed; double-click to come back, or "Zoom out" on a phone
 - **Queue**, for SABnzbd: the first 50 downloads, and "Clear queue"
 - **History**, for SABnzbd: what has ended or failed. See [History](#history)
 - **Torrents**, for qBittorrent: every torrent it holds, complete or not. See [Torrents](#torrents)

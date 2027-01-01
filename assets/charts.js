@@ -317,6 +317,30 @@
     };
     const back = () => { release(0); if (last) draw(last, true); };
     el.addEventListener("dblclick", back);
+    // A finger slid sideways zooms too. uPlot only listens to a mouse: it is told what the finger does. Up and down, the
+    // browser takes the finger to scroll the page, and says so.
+    let finger;
+    const tell = (type, x, y) => (type === "mouseup" ? document : u.over).dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, movementX: 1 }));
+    u.over.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && e.isPrimary) finger = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; });
+    u.over.addEventListener("pointermove", (e) => {
+      if (finger?.id !== e.pointerId) return;
+      if (!finger.on) {
+        if (Math.abs(e.clientX - finger.x) < 8) return;
+        finger.on = true;
+        tell("mousemove", finger.x, finger.y);
+        tell("mousedown", finger.x, finger.y);
+      }
+      tell("mousemove", e.clientX, e.clientY);
+    });
+    for (const end of ["pointerup", "pointercancel"]) u.over.addEventListener(end, (e) => {
+      if (finger?.id !== e.pointerId) return;
+      const { on, x, y } = finger;
+      finger = null;
+      if (!on) return;
+      // Taken by the browser: back to where it began, for nothing to be zoomed into.
+      if (end === "pointercancel") tell("mousemove", x, y);
+      tell("mouseup", end === "pointercancel" ? x : e.clientX, e.clientY);
+    });
     // Where there is no pointer to double-click with: shown once zoomed.
     const out = Object.assign(document.createElement("button"), { type: "button", className: "btn small unzoom", textContent: el.dataset.back });
     out.addEventListener("click", back);
