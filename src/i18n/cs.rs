@@ -352,7 +352,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Check GitHub for new versions", "Hledat nové verze na GitHubu"),
     ("Stuck torrents", "Zaseknuté torrenty"),
     ("Contact their trackers again automatically", "Automaticky znovu kontaktovat jejich trackery"),
-    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour. Some private trackers limit these contacts: check their rules.", "Po 5 minutách bez příjmu dat, poté za 30 minut, pak jednou za hodinu. Některé soukromé trackery tyto kontakty omezují: ověřte jejich pravidla."),
+    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour", "Po 5 minutách bez příjmu dat, poté za 30 minut, pak jednou za hodinu"),
+    ("Some private trackers limit these contacts: check their rules", "Některé soukromé trackery tyto kontakty omezují: ověřte jejich pravidla"),
     ("Warning (% free)", "Varování (% volného místa)"),
     ("Critical (% free)", "Kritické (% volného místa)"),
     ("Enter thresholds as whole numbers, from 1 to 99", "Prahy zadat jako celá čísla od 1 do 99"),
@@ -597,4 +598,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Clear search", "Vymazat hledání"),
     ("Tap again for GitHub", "Dalším klepnutím otevřete GitHub"),
     ("Zoom out", "Oddálit"),
+    ("Limit active", "Limit aktivní"),
+    ("Limits active", "Limity aktivní"),
 ];

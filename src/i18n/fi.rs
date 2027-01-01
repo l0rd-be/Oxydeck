@@ -360,7 +360,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Check GitHub for new versions", "Hae uusia versioita GitHubista"),
     ("Stuck torrents", "Jumittuneet torrentit"),
     ("Contact their trackers again automatically", "Ota niiden trackereihin yhteyttä uudelleen automaattisesti"),
-    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour. Some private trackers limit these contacts: check their rules.", "Kun mitään ei ole vastaanotettu 5 minuuttiin, sitten 30 minuutin kuluttua, sitten kerran tunnissa. Jotkin yksityiset trackerit rajoittavat näitä yhteyksiä: tarkista niiden säännöt."),
+    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour", "Kun mitään ei ole vastaanotettu 5 minuuttiin, sitten 30 minuutin kuluttua, sitten kerran tunnissa"),
+    ("Some private trackers limit these contacts: check their rules", "Jotkin yksityiset trackerit rajoittavat näitä yhteyksiä: tarkista niiden säännöt"),
     ("Warning (% free)", "Varoitus (% vapaana)"),
     ("Critical (% free)", "Kriittinen (% vapaana)"),
     ("Enter thresholds as whole numbers, from 1 to 99", "Kynnysarvot kokonaislukuina 1–99"),
@@ -608,4 +609,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Clear search", "Tyhjennä haku"),
     ("Tap again for GitHub", "Avaa GitHub napauttamalla uudelleen"),
     ("Zoom out", "Loitonna"),
+    ("Limit active", "Raja käytössä"),
+    ("Limits active", "Rajat käytössä"),
 ];

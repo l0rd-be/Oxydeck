@@ -352,7 +352,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Check GitHub for new versions", "Buscar nuevas versiones en GitHub"),
     ("Stuck torrents", "Torrents bloqueados"),
     ("Contact their trackers again automatically", "Volver a contactar con sus trackers automáticamente"),
-    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour. Some private trackers limit these contacts: check their rules.", "Tras 5 minutos sin recibir nada, luego 30 minutos después y luego una vez por hora. Algunos trackers privados limitan estos contactos: consulte sus reglas."),
+    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour", "Tras 5 minutos sin recibir nada, luego 30 minutos después y luego una vez por hora"),
+    ("Some private trackers limit these contacts: check their rules", "Algunos trackers privados limitan estos contactos: consulte sus reglas"),
     ("Warning (% free)", "Advertencia (% libre)"),
     ("Critical (% free)", "Crítico (% libre)"),
     ("Enter thresholds as whole numbers, from 1 to 99", "Umbrales en números enteros, de 1 a 99"),
@@ -597,4 +598,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Clear search", "Borrar la búsqueda"),
     ("Tap again for GitHub", "Toca de nuevo para ir a GitHub"),
     ("Zoom out", "Alejar"),
+    ("Limit active", "Límite activo"),
+    ("Limits active", "Límites activos"),
 ];

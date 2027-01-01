@@ -352,7 +352,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Check GitHub for new versions", "Шукати нові версії на GitHub"),
     ("Stuck torrents", "Завислі торенти"),
     ("Contact their trackers again automatically", "Автоматично повторно звертатися до їхніх трекерів"),
-    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour. Some private trackers limit these contacts: check their rules.", "Після 5 хвилин без отримання даних, потім через 30 хвилин, далі раз на годину. Деякі приватні трекери обмежують такі звернення: перевірте їхні правила."),
+    ("After 5 minutes without receiving anything, then 30 minutes later, then once an hour", "Після 5 хвилин без отримання даних, потім через 30 хвилин, далі раз на годину"),
+    ("Some private trackers limit these contacts: check their rules", "Деякі приватні трекери обмежують такі звернення: перевірте їхні правила"),
     ("Warning (% free)", "Попередження (% вільно)"),
     ("Critical (% free)", "Критично (% вільно)"),
     ("Enter thresholds as whole numbers, from 1 to 99", "Пороги вводити цілими числами від 1 до 99"),
@@ -597,4 +598,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Clear search", "Очистити пошук"),
     ("Tap again for GitHub", "Торкніться ще раз, щоб відкрити GitHub"),
     ("Zoom out", "Зменшити масштаб"),
+    ("Limit active", "Обмеження діє"),
+    ("Limits active", "Обмеження діють"),
 ];

@@ -26,8 +26,10 @@
 <section class="panel form-panel">
   <h2>{{ crate::web::icon("refresh") }}{{ t!("Stuck torrents") }}</h2>
   <form method="post" action="/settings/reannounce" class="form" data-quiet>
-    <label class="check"><input type="checkbox" role="switch" name="reannounce" data-change="submit" aria-describedby="reannounce-what" {% if crate::options::current().reannounce %}checked{% endif %}> {{ t!("Contact their trackers again automatically") }}</label>
-    <p class="note" id="reannounce-what">{{ t!("After 5 minutes without receiving anything, then 30 minutes later, then once an hour. Some private trackers limit these contacts: check their rules.") }}</p>
+    <div class="switch-line">
+      <label class="check"><input type="checkbox" role="switch" name="reannounce" data-change="submit" {% if crate::options::current().reannounce %}checked{% endif %}> {{ t!("Contact their trackers again automatically") }}</label>
+      {% let (when, rules) = (t!("After 5 minutes without receiving anything, then 30 minutes later, then once an hour"), t!("Some private trackers limit these contacts: check their rules")) %}<span class="why" id="reannounce-what" tabindex="0" role="img" aria-label="{{ when }} {{ rules }}" data-why="{{ when }}&#10;{{ rules }}">{{ crate::web::icon("question-mark") }}</span>
+    </div>
   </form>
 </section>
 
