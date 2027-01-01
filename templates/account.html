@@ -40,7 +40,8 @@
 
 <section class="panel form-panel">
   <h2 id="units-title">{{ crate::web::icon("ruler") }}{{ t!("Units") }}</h2>
-  <form method="post" action="/account/units">
+  {# This page shows no size: it has nothing to draw again. #}
+  <form method="post" action="/account/units" data-quiet>
     <fieldset class="choices" aria-labelledby="units-title">
       {% for u in crate::units::Units::ALL %}
       <button class="choice" name="units" value="{{ u.code() }}" aria-pressed="{{ u == crate::units::current() }}">{{ u.label() }}</button>
