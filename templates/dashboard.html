@@ -36,8 +36,8 @@
   </section>
 
   <section class="panel flush fleet" id="fleet" hx-get="/" hx-trigger="every {{ crate::options::current().refresh.as_secs() }}s" hx-target="this" hx-swap="outerHTML" hx-select="#fleet" hx-select-oob="#totals,#overview,#side-instances">
-    <table class="table">
-      <thead><tr><th>{{ t!("Instances") }}</th><th class="num">{{ t!("Download") }}</th><th class="num wide">{{ t!("Upload") }}</th><th class="num short">{{ t!("Queued") }}</th><th class="num wide">{{ t!("Time left") }}</th><th class="num wide">{{ t!("Free space") }}</th></tr></thead>
+    <table class="table" data-columns="fleet">
+      <thead><tr><th>{{ t!("Instances") }}</th>{% call m::column("fleet", "down", "num down-col", t!("Download")) %}{% endcall %}{% call m::column("fleet", "up", "num wide up-col", t!("Upload")) %}{% endcall %}{% call m::column("fleet", "queued", "num short", t!("Queued")) %}{% endcall %}{% call m::column("fleet", "time", "num wide", t!("Time left")) %}{% endcall %}{% call m::column("fleet", "free", "num wide", t!("Free space")) %}{% endcall %}</tr></thead>
       <tbody>
         {% for c in cards %}
         <tr data-state="{{ c.state }}">
@@ -49,8 +49,8 @@
             {# Where to read them: the page of the instance. #}
             {% if c.warnings > 0 %}{% let said = c.said_warnings() %}<a class="why disk-sign warning" href="/instances/{{ c.id }}" aria-label="{{ t!("{0}: {1}", c.name, said) }}" data-why="{{ said }}" data-bell="{{ c.id }}">{% include "bell.html" %}</a>{% endif %}
           </div></td>
-          <td class="num">{% if c.idle %}<span class="muted">{{ t!("Idle") }}</span>{% else %}{{ c.speed }}{% endif %}{% if c.limited %}<span class="sub limited">{{ t!("DL limit") }} {% call m::limit_badge(c.id, "down", c.limit, c.can_control && c.state != "off", t!("Remove DL limit")) %}{% endcall %}</span>{% endif %}</td>
-          <td class="num wide">{% if !c.idle %}{{ c.up }}{% endif %}{% if c.up_limited %}<span class="sub limited">{{ t!("UP limit") }} {% call m::limit_badge(c.id, "up", c.up_limit, c.can_control && c.state != "off", t!("Remove UP limit")) %}{% endcall %}</span>{% endif %}</td>
+          <td class="num down-col">{% if c.idle %}<span class="muted">{{ t!("Idle") }}</span>{% else %}{{ c.speed }}{% endif %}{% if c.limited %}<span class="sub limited">{{ t!("DL limit") }} {% call m::limit_badge(c.id, "down", c.limit, c.can_control && c.state != "off", t!("Remove DL limit")) %}{% endcall %}</span>{% endif %}</td>
+          <td class="num wide up-col">{% if !c.idle %}{{ c.up }}{% endif %}{% if c.up_limited %}<span class="sub limited">{{ t!("UP limit") }} {% call m::limit_badge(c.id, "up", c.up_limit, c.can_control && c.state != "off", t!("Remove UP limit")) %}{% endcall %}</span>{% endif %}</td>
           <td class="num">{% if !c.idle %}{{ c.queue }}{% endif %}{% if let Some(p) = c.progress %}<span class="bar" style="--p: {{ p }}%" role="img" aria-label="{{ t!("{0}% received", p) }}" title="{{ t!("{0}% received", p) }}"></span>{% endif %}</td>
           <td class="num wide">{% if !c.idle %}{{ c.eta }}{% endif %}</td>
           <td class="num wide">{{ c.free }}</td>

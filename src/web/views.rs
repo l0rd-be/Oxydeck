@@ -185,6 +185,16 @@ pub struct CardView {
 }
 
 impl CardView {
+    /// The name of the table of its downloads: torrents have more columns.
+    pub fn columns(&self) -> &'static str {
+        if self.is_qbit { "torrents" } else { "queue" }
+    }
+
+    /// Of the title of the categories: a torrent has tags beside its own.
+    pub fn chips(&self) -> &'static str {
+        if self.is_qbit { "chips tagged" } else { "chips" }
+    }
+
     pub fn said_warnings(&self) -> String {
         tn!(self.warnings, "{0} warning|{0} warnings", self.warnings)
     }

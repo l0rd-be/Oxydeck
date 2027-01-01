@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "macros.html" as m %}
 {% block title %}{{ stats.card.name }}{% endblock %}
 {% block content %}
 {% let s = stats %}
@@ -178,8 +179,8 @@
   {% if queue.rows.is_empty() %}
   <p class="muted">{% if s.card.is_qbit %}{{ t!("No torrent") }}{% else %}{{ t!("Nothing queued") }}{% endif %}</p>
   {% else %}
-  <table class="table{% if s.card.is_qbit %} torrents{% endif %}">
-    <thead><tr>{% if s.can_control %}<th class="acts"><label class="check"><input type="checkbox" id="pick-all">{{ t!("Select all") }}</label></th>{% endif %}<th>{{ t!("Name") }}</th><th class="chips{% if s.card.is_qbit %} tagged{% endif %}">{{ t!("Category") }}</th><th class="num">{{ t!("Progress") }}</th><th class="num wide">{{ t!("Size") }}</th>{% if s.card.is_qbit %}<th class="num ratio">{{ t!("Ratio") }}</th><th class="num sent">{{ t!("Uploaded") }}</th>{% endif %}<th class="num">{{ t!("Time") }}</th></tr></thead>
+  <table class="table{% if s.card.is_qbit %} torrents{% endif %}" data-columns="{{ s.card.columns() }}">
+    <thead><tr>{% if s.can_control %}<th class="acts"><label class="check"><input type="checkbox" id="pick-all">{{ t!("Select all") }}</label></th>{% endif %}<th>{{ t!("Name") }}</th>{% call m::column(s.card.columns(), "category", s.card.chips(), t!("Category")) %}{% endcall %}{% call m::column(s.card.columns(), "progress", "num", t!("Progress")) %}{% endcall %}{% call m::column(s.card.columns(), "size", "num wide", t!("Size")) %}{% endcall %}{% if s.card.is_qbit %}{% call m::column(s.card.columns(), "ratio", "num ratio", t!("Ratio")) %}{% endcall %}{% call m::column(s.card.columns(), "sent", "num sent", t!("Uploaded")) %}{% endcall %}{% endif %}{% call m::column(s.card.columns(), "time", "num eta", t!("Time")) %}{% endcall %}</tr></thead>
     <tbody>
       {% for q in queue.rows %}
       <tr>
@@ -234,7 +235,7 @@
         <td class="num"><span class="bar{% if q.checking %} checking{% endif %}" style="--p: {{ q.percent }}%"></span>{{ t!("{0}%", q.percent) }}</td>
         <td class="num wide">{% if q.size.is_none() %}{{ q.size }}{% else %}{{ q.done }} <span class="muted">/ {{ q.size }}</span>{% endif %}</td>
         {% if s.card.is_qbit %}<td class="num ratio"><span class="ratio-label">{{ t!("Ratio") }}</span> {{ q.ratio }}<span class="sub sent-total">{{ t!("Uploaded") }} {{ q.sent }}</span>{% if !q.up.is_none() %}<span class="sub up-speed" title="{{ t!("Upload") }}">{{ crate::web::icon("up") }}<span class="visually-hidden">{{ t!("Upload") }}</span> {{ q.up }}</span>{% endif %}</td><td class="num sent">{{ q.sent }}</td>{% endif %}
-        <td class="num">{{ q.eta }}</td>
+        <td class="num eta">{{ q.eta }}</td>
       </tr>
       {% endfor %}
     </tbody>

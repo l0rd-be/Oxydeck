@@ -26,3 +26,8 @@
   <button type="button" class="icon-btn" data-reveal="{{ id }}" aria-pressed="false" aria-label="{{ t!("Show the password") }}" title="{{ t!("Show the password") }}">{{ crate::web::icon("eye") }}{{ crate::web::icon("eye-off") }}</button>
 </div>
 {%- endmacro %}
+
+{# Title of a column that can be moved: columns.js. `table` is the `data-columns` of its table. #}
+{% macro column(table, key, class, label) -%}
+<th{% if !class.is_empty() %} class="{{ class }}"{% endif %} data-col="{{ key }}"><button type="button" class="move" id="col-{{ table }}-{{ key }}" title="{{ t!("Drag to move this column, or use the left and right arrow keys") }}">{{ crate::web::icon("grip-vertical") }}{{ label }}</button></th>
+{%- endmacro %}

@@ -11,8 +11,8 @@
 <section class="empty"><p>{{ t!("No account") }}</p></section>
 {% else %}
 <section class="panel flush">
-  <table class="table stack">
-    <thead><tr><th>{{ t!("Username") }}</th><th>{{ t!("Sign-in") }}</th><th>{{ t!("Role") }}</th><th>{{ t!("Instances") }}</th><th>{{ t!("Created") }}</th><th><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+  <table class="table stack" data-columns="users">
+    <thead><tr><th>{{ t!("Username") }}</th>{% call m::column("users", "sign-in", "", t!("Sign-in")) %}{% endcall %}{% call m::column("users", "role", "", t!("Role")) %}{% endcall %}{% call m::column("users", "instances", "", t!("Instances")) %}{% endcall %}{% call m::column("users", "created", "", t!("Created")) %}{% endcall %}<th><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
     <tbody>
       {% for u in rows %}
       <tr>

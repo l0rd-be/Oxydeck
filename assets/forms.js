@@ -107,66 +107,6 @@
     }, { once: true }));
   }
 
-  // Columns of the results of a search: their titles are dragged, or moved with the arrows. The name stays first and the
-  // action last. This browser remembers the order, put back before each list is painted.
-  const COLUMNS = "found-columns";
-  let moved;
-  try { moved = JSON.parse(localStorage.getItem(COLUMNS)); } catch { /* without memory */ }
-  const columns = () => [...document.querySelectorAll(".found th[data-col]")];
-  const place = (wanted) => {
-    const table = document.querySelector(".found table");
-    const now = [...table.tHead.rows[0].cells].map((th) => th.dataset.col), kept = wanted.filter((col) => now.includes(col));
-    const all = [...kept, ...now.filter((col) => col && !kept.includes(col))];
-    const from = now.map((col, i) => col ? now.indexOf(all.shift()) : i);
-    if (from.every((n, i) => n === i)) return;
-    for (const row of table.rows) { const cells = [...row.cells]; row.append(...from.map((i) => cells[i])); }
-  };
-  const moveTo = (th, other) => {
-    const list = columns(), was = new Map(list.map((h) => [h, h.offsetLeft]));
-    const order = list.map((h) => h.dataset.col), to = list.indexOf(other);
-    order.splice(list.indexOf(th), 1);
-    order.splice(to, 0, th.dataset.col);
-    // The same results: nothing to read out again.
-    const live = document.getElementById("found"), focused = document.activeElement;
-    live.setAttribute("aria-live", "off");
-    place(order);
-    if (live.contains(focused)) focused.focus({ preventScroll: true });
-    setTimeout(() => live.setAttribute("aria-live", "polite"), 100);
-    moved = order;
-    try { localStorage.setItem(COLUMNS, JSON.stringify(order)); } catch { /* without memory */ }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const rows = [...th.closest("table").rows].filter((r) => { const { top, bottom } = r.getBoundingClientRect(); return bottom > 0 && top < innerHeight; });
-    for (const h of list) {
-      const gone = was.get(h) - h.offsetLeft;
-      if (gone) for (const row of rows) row.cells[h.cellIndex].animate([{ transform: `translateX(${gone}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
-    }
-  };
-  document.addEventListener("htmx:afterSwap", () => { if (Array.isArray(moved) && columns().length) place(moved); });
-  let dragged;
-  document.addEventListener("pointerdown", (e) => {
-    const th = e.button === 0 && e.target.closest?.(".found .move")?.parentElement;
-    if (th) { dragged = th; th.dataset.moving = ""; }
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (!dragged) return;
-    if (!dragged.isConnected) { dragged = null; return; }
-    // Once it would stay under the pointer: two columns of different widths would trade places without end. Where they
-    // are laid out, whatever the animation under way.
-    const x = e.clientX - dragged.closest("table").getBoundingClientRect().left, width = dragged.offsetWidth;
-    const list = columns(), at = list.indexOf(dragged);
-    const right = list.findLast((h, i) => i > at && x > Math.max(h.offsetLeft, h.offsetLeft + h.offsetWidth - width));
-    const left = list.find((h, i) => i < at && x < Math.min(h.offsetLeft + h.offsetWidth, h.offsetLeft + width));
-    if (right ?? left) moveTo(dragged, right ?? left);
-  });
-  for (const end of ["pointerup", "pointercancel"]) document.addEventListener(end, () => { if (dragged) delete dragged.dataset.moving; dragged = null; });
-  document.addEventListener("keydown", (e) => {
-    const th = e.target.closest?.(".found .move")?.parentElement, step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!th || !step) return;
-    e.preventDefault();
-    const list = columns(), other = list[list.indexOf(th) + step];
-    if (other) moveTo(th, other);
-  });
-
   // The bar of the disk alerts follows its two fields as they are typed: red up to "critical", orange up to "warning".
   for (const zones of document.querySelectorAll(".zones")) {
     const draw = () => { for (const name of ["warning", "critical"]) zones.style.setProperty(`--${name}`, Number(zones.closest("form")[name].value) || 0); };

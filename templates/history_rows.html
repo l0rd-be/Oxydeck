@@ -1,11 +1,12 @@
+{% import "macros.html" as m %}
 {# Reads itself again, on the same page and with the same search, for what has ended since. #}
 <div id="history" hx-get="{{ self.at(*page) }}" hx-trigger="every 15s" hx-target="this" hx-swap="outerHTML">
 {% if let Some(err) = error %}<p class="alert">{{ err }}</p>
 {% else if rows.is_empty() %}
 <p class="muted">{% if q.is_empty() %}{{ t!("No finished download") }}{% else %}{{ t!("Nothing matches “{0}”", self.q) }}{% endif %}</p>
 {% else %}
-<table class="table stack">
-  <thead><tr><th>{{ t!("Name") }}</th><th class="chips">{{ t!("Category") }}</th><th class="num wide">{{ t!("Size") }}</th><th class="num wide">{{ t!("Duration") }}</th><th>{{ t!("Finished") }}</th><th class="chips">{{ t!("Status") }}</th>{% if self.any_retry() %}<th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}</tr></thead>
+<table class="table stack" data-columns="history">
+  <thead><tr><th>{{ t!("Name") }}</th>{% call m::column("history", "category", "chips", t!("Category")) %}{% endcall %}{% call m::column("history", "size", "num wide", t!("Size")) %}{% endcall %}{% call m::column("history", "duration", "num wide", t!("Duration")) %}{% endcall %}{% call m::column("history", "finished", "", t!("Finished")) %}{% endcall %}{% call m::column("history", "status", "chips", t!("Status")) %}{% endcall %}{% if self.any_retry() %}<th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th>{% endif %}</tr></thead>
   <tbody>
     {% for r in rows %}
     <tr>

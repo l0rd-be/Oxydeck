@@ -1,3 +1,4 @@
+{% import "macros.html" as m %}
 {% for (code, n) in counts %}<span class="muted" id="found-{{ code }}" hx-swap-oob="true">{{ n }}</span>{% endfor %}
 {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>
 {% else %}
@@ -9,10 +10,8 @@
 <section class="panel found">
   <p class="muted total">{{ tn!(self.total, "{0} result|{0} results", self.total) }}{% if self.total > self.rows.len() as u64 %}<span class="sub">{{ t!("The first {0} are shown", self.rows.len()) }}</span>{% endif %}</p>
   {% if rows.is_empty() %}<p class="none">{{ t!("No result fits these filters") }}</p>{% else %}
-  {# forms.js moves the columns and remembers their order. #}
-  {% let move_hint = t!("Drag to move this column, or use the left and right arrow keys") %}
-  <table class="table stack">
-    <thead><tr><th>{{ t!("Name") }}</th><th class="chips" data-col="kind"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Type") }}</button></th><th data-col="indexer"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Indexer") }}</button></th><th class="num" data-col="size"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Size") }}</button></th><th class="num" data-col="seeds"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Seeds / peers") }}</button></th><th data-col="date"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Published") }}</button></th><th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+  <table class="table stack" data-columns="found">
+    <thead><tr><th>{{ t!("Name") }}</th>{% call m::column("found", "kind", "chips", t!("Type")) %}{% endcall %}{% call m::column("found", "indexer", "", t!("Indexer")) %}{% endcall %}{% call m::column("found", "size", "num", t!("Size")) %}{% endcall %}{% call m::column("found", "seeds", "num", t!("Seeds / peers")) %}{% endcall %}{% call m::column("found", "date", "", t!("Published")) %}{% endcall %}<th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>

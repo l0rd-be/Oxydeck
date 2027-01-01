@@ -133,7 +133,6 @@ searched together. Once there is one, "Search" appears in the menu of whoever ca
 - The results can be sent for 30 minutes, or until Oxydeck restarts
 - With several Prowlarr or Jackett, "Indexer" chooses which ones are asked, and each result says which one gave it.
   With a type chosen, only those that give it are listed
-- Drag the title of a column to move it, or use the left and right arrow keys on it. The browser remembers the order
 - Jackett only finds torrents: NZBs need Prowlarr
 - When an indexer does not answer, the page names it with Jackett. Prowlarr leaves it out without saying so: its own page
   tells which one fails
@@ -162,6 +161,12 @@ On the page of a SABnzbd instance, under its queue. qBittorrent has none: its co
 - "Clear history" empties the one of SABnzbd too, whatever the search shows. The files stay on the disk, and so does what
   is still being checked or unpacked. From version 4.3, SABnzbd keeps the rows in its archive. Sonarr and Radarr no
   longer find there what they have not imported yet
+
+## Moving the columns
+
+In the tables of the dashboard, the downloads, the history, the search, the instances and the accounts, drag the title of
+a column to move it, or use the left and right arrow keys on it. The name stays first and the actions keep their place.
+The browser remembers the order of each table.
 
 ## Language and units
 
