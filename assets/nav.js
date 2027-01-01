@@ -277,3 +277,50 @@
     list[(next + list.length) % list.length].focus();
   });
 })();
+
+// A button gives a little under the finger or the pointer. Not for those who prefer less motion, nor where it would cost
+// too much: a slow network, a small device, or one seen to miss its images. The class `calm` of the page says so.
+(() => {
+  "use strict";
+  const KEY = "oxydeck-calm", PRESS = 220, root = document.documentElement;
+  const calm = (why) => {
+    root.classList.add("calm");
+    try { if (why) sessionStorage.setItem(KEY, why); } catch { /* without memory */ }
+  };
+  const less = matchMedia("(prefers-reduced-motion: reduce)");
+  // What the browser tells: Safari keeps the network and the memory to itself.
+  const { connection: net, deviceMemory: memory = 8, hardwareConcurrency: cores = 8 } = navigator;
+  const slowNet = () => net?.saveData || /2g|3g/.test(net?.effectiveType ?? "");
+  let seen;
+  try { seen = sessionStorage.getItem(KEY); } catch { /* without memory */ }
+  if (seen || memory <= 2 || cores <= 2 || slowNet()) calm();
+  net?.addEventListener?.("change", () => { if (slowNet()) calm(); });
+  // The time the page itself took to answer, which every browser gives.
+  addEventListener("load", () => {
+    const page = performance.getEntriesByType("navigation")[0];
+    if (page && page.responseStart - page.requestStart > 1000) calm();
+  });
+
+  // Under 20 images a second, three times in a row: off until the tab is closed.
+  let poor = 0;
+  const watch = () => {
+    const end = performance.now() + PRESS;
+    let images = 0;
+    const count = (now) => {
+      images++;
+      if (now < end) return requestAnimationFrame(count);
+      poor = images < 5 ? poor + 1 : 0;
+      if (poor === 3) calm("images");
+    };
+    requestAnimationFrame(count);
+  };
+  const press = (e) => {
+    const button = e.target.closest?.(".btn, .icon-btn, .burger");
+    if (!button || button.matches(":disabled, [aria-busy=true] *") || less.matches || root.classList.contains("calm")) return;
+    button.animate({ scale: [1, 0.95, 1], offset: [0, 0.35, 1] }, { duration: PRESS, easing: "ease-out" });
+    watch();
+  };
+  document.addEventListener("pointerdown", (e) => { if (!e.button) press(e); });
+  // From the keyboard.
+  document.addEventListener("click", (e) => { if (e.isTrusted && !e.detail) press(e); }, true);
+})();
