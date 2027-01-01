@@ -1236,7 +1236,9 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
   .search-bar .lists > label { flex: 1 1 auto; }
   .search-bar select { width: 100%; white-space: nowrap; }
 }
-@container (max-width: 48rem) { .found .table.stack td.chips { margin-left: 0; } .found .stack td.num:empty { display: none; } }
+@container (max-width: 48rem) { .found .table.stack td.chips { margin-left: 0; } .found .stack td.num:empty { display: none; }
+  /* Without the title of their column, their colors tell them apart. */
+  .found .seeds { color: var(--green); } .found .peers { color: var(--red); } }
 /* The history of SABnzbd, under its queue. */
 .ended { margin-top: var(--gap); }
 .ended .filters { flex: 1; align-items: center; justify-content: flex-end; margin: 0; }

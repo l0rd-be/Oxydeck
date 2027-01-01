@@ -19,7 +19,7 @@
         <td class="chips"><span class="badge {{ r.kind|lower }}">{{ r.kind }}</span></td>
         <td class="indexer" title="{{ r.indexer }}">{{ r.indexer }}{% if !r.source.is_empty() %}<span class="sub">{{ r.source }}</span>{% endif %}</td>
         <td class="num">{{ r.size }}</td>
-        <td class="num">{% if !r.seeds.is_empty() %}<span title="{{ t!("Seeds: {0}, peers: {1}", r.seeds, r.peers) }}">{{ r.seeds }} <span class="muted">/ {{ r.peers }}</span></span>{% endif %}</td>
+        <td class="num">{% if !r.seeds.is_empty() %}<span title="{{ t!("Seeds: {0}, peers: {1}", r.seeds, r.peers) }}"><span class="seeds">{{ r.seeds }}</span> <span class="muted">/ <span class="peers">{{ r.peers }}</span></span></span>{% endif %}</td>
         <td><time data-ts="{{ r.published_ms }}"></time></td>
         <td class="act"><button type="button" class="icon-btn" id="send-{{ r.item }}" data-dialog="send-dialog" data-src="/search/send?item={{ r.item }}" title="{{ t!("Send to an instance") }}" aria-label="{{ t!("Send {0} to an instance", r.title) }}">{{ crate::web::icon("plus") }}</button></td>
       </tr>
