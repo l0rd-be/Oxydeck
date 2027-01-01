@@ -176,8 +176,14 @@
     }
   };
   const lists = () => document.querySelector("#queue .queue-filters");
+  // A shorter list makes a shorter page, which the browser scrolls up: what was clicked, and the menu of the filters, would
+  // move away. The page keeps the height it needs to stay where it is, and gives it back as it is scrolled up.
+  let room = 0;
+  const keepRoom = (height) => { room = height; document.body.style.minHeight = `${height}px`; };
+  addEventListener("scroll", () => { if (scrollY + innerHeight < room) keepRoom(scrollY + innerHeight); }, { passive: true });
   document.addEventListener("htmx:beforeSwap", (e) => {
     if (e.target.id !== "queue") return;
+    keepRoom(scrollY + innerHeight);
     const menu = e.detail.requestConfig.elt.closest?.("#menu-filters:popover-open");
     // A refresh by itself moves nothing.
     const asked = e.detail.requestConfig.elt !== e.target;
