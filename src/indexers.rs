@@ -782,7 +782,8 @@ impl Searches {
 
     pub fn keep(&self, account: &str, query: &str, scope: Scope, answer: Answer) -> Arc<Search> {
         let mut kept = self.kept.lock().unwrap();
-        kept.0 += 1;
+        // Never a number given before a restart: a page may still ask for it.
+        kept.0 = (kept.0 + 1).max(now_ms() as u64);
         let (account, query) = (account.to_string(), query.to_string());
         let search = Arc::new(Search {
             id: kept.0,

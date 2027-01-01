@@ -60,6 +60,43 @@
     e.target.parentElement.animate([start, {}], { pseudoElement: "::before", duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" });
   });
 
+  // The last search comes back with the page: this tab keeps its text and its filters, the server its results for a while.
+  // Neither in the address nor in the history, and forgotten when signing out.
+  const SEARCH = "oxydeck-search", bar = document.querySelector(".search-bar");
+  const forget = () => { try { sessionStorage.removeItem(SEARCH); } catch { /* without memory */ } };
+  for (const out of document.querySelectorAll("form[action='/logout']")) out.addEventListener("submit", forget);
+  if (bar) {
+    const found = document.getElementById("found"), fields = [...bar.querySelectorAll("[name]")];
+    const ticks = (field) => ["checkbox", "radio"].includes(field.type);
+    const keep = () => {
+      const values = fields.filter((f) => !ticks(f) || f.checked).map((f) => [f.name, f.value]);
+      const search = document.getElementById("found-search")?.value;
+      try { sessionStorage.setItem(SEARCH, JSON.stringify({ account: bar.dataset.account, values, search })); } catch { /* without memory */ }
+    };
+    // Before the lists below write what is ticked.
+    addEventListener("pageshow", (e) => {
+      if (e.persisted) return;
+      let last;
+      try { last = JSON.parse(sessionStorage.getItem(SEARCH)); } catch { /* without memory */ }
+      if (!last) return;
+      // Another account signed in since.
+      if (last.account !== bar.dataset.account) return forget();
+      for (const field of fields) {
+        const values = last.values.filter(([name]) => name === field.name).map(([, value]) => value);
+        if (field.type === "radio") { if (values.includes(field.value)) { field.checked = true; field.dataset.was = ""; } }
+        else if (ticks(field)) field.checked = values.includes(field.value);
+        else if (field.tagName !== "SELECT" || [...field.options].some((o) => o.value === values[0])) field.value = values[0] ?? "";
+      }
+      if (!last.search) return;
+      const number = Object.assign(document.createElement("input"), { type: "hidden", name: "search", id: "found-search", value: last.search });
+      found.replaceChildren(number);
+      // Once the lists below have put aside what does not fit the type.
+      setTimeout(() => htmx.trigger(bar.querySelector(".narrow"), "change"));
+    });
+    for (const type of ["input", "change"]) bar.addEventListener(type, keep);
+    found.addEventListener("htmx:afterSwap", keep);
+  }
+
   // Categories and indexers of a search: what is ticked is written on the button that opens them. None is all of them.
   for (const id of ["topics", "sources"]) {
     const menu = document.getElementById(id);
