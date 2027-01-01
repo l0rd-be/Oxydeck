@@ -3,6 +3,6 @@ The files of this folder come unchanged from Dashboard Icons
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
 Each drawing is the logo of its project and a trademark of its owner:
-Kubernetes, Docker, Keycloak, Rust.
+Kubernetes, Docker, Keycloak, Rust, Prowlarr, Jackett.
 They are shown to name what Oxydeck runs on or talks to. Oxydeck is not
 affiliated with, nor endorsed by, any of them.

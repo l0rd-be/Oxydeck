@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-fr="Oxydeck : un seul tableau de bord pour SABnzbd et qBittorrent">Oxydeck: one dashboard for SABnzbd and qBittorrent</title>
-  <meta name="description" data-fr-content="Oxydeck surveille plusieurs instances SABnzbd et qBittorrent sur une seule page, et cherche dans vos indexeurs avec Prowlarr et Jackett. Open source, auto-hébergé, un seul binaire Rust." content="Oxydeck watches several SABnzbd and qBittorrent instances on one page, and searches your indexers through Prowlarr and Jackett. Open source, self-hosted, one Rust binary.">
+  <meta name="description" data-fr-content="Toutes vos instances SABnzbd et qBittorrent sur une seule page, et la recherche dans vos indexeurs avec Prowlarr et Jackett. Open source, auto-hébergé, un seul binaire Rust." content="All your SABnzbd and qBittorrent instances on a single page, and search across your indexers with Prowlarr and Jackett. Open source, self-hosted, one Rust binary.">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>
@@ -56,11 +56,23 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./">
-      <svg class="mark-hover" viewBox="0 0 512 512" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"><circle class="electron" cx="80" cy="80" r="32"/><path class="trail" d="M192 192 128 128"/><path class="head" d="M128 128v32M128 128h32"/><path d="M165.4 224A160 160 0 1 0 224 165.4"/><g mask="url(#mark-front)"><circle cx="256" cy="320" r="48"/><circle cx="352" cy="320" r="48"/></g><circle cx="304" cy="272" r="48"/></g></svg>Oxydeck
+      <svg class="mark-hover mark-play" viewBox="0 0 512 512" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+          <mask id="mark-top-front" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><circle class="atom" cx="304" cy="272" r="48" fill="#000" stroke="#000"/></mask>
+          <mask id="mark-top-around" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff" stroke="none"/><g fill="#000" stroke="none"><circle class="atom left" cx="256" cy="320" r="48"/><circle class="atom right" cx="352" cy="320" r="48"/><circle class="atom" cx="304" cy="272" r="48"/></g></mask>
+          <g mask="url(#mark-top-around)"><path class="trail" d="M258 258 128 128"/></g>
+          <path class="head" d="M128 128v32M128 128h32"/>
+          <path d="M165.4 224A160 160 0 1 0 224 165.4"/>
+          <g mask="url(#mark-top-front)"><circle class="atom left" cx="256" cy="320" r="48"/><circle class="atom right" cx="352" cy="320" r="48"/></g>
+          <circle class="atom" cx="304" cy="272" r="48"/>
+          <circle class="electron" cx="80" cy="80" r="32"/>
+        </g>
+        <g class="embers" mask="url(#mark-top-around)"><circle cx="246" cy="250" r="9"/><circle cx="240" cy="236" r="7"/><circle cx="230" cy="232" r="10"/><circle cx="224" cy="220" r="7"/><circle cx="216" cy="220" r="9"/><circle cx="208" cy="204" r="7"/><circle cx="200" cy="204" r="9"/><circle cx="194" cy="192" r="7"/></g>
+      </svg>Oxydeck
     </a>
     <nav>
-      <a href="#features">Features</a>
-      <a href="#run">Run it</a>
+      <a href="#features" data-fr="Fonctions">Features</a>
+      <a href="#run" data-fr="Installation">Run it</a>
       <a href="docs/index.html">Docs</a>
     </nav>
     <div class="tools">
@@ -90,11 +102,9 @@
 <section class="hero grid-bg">
   <div class="wrap hero-in">
     <div class="pitch">
-      <p class="eyebrow" data-fr="Tableau de bord open source pour vos téléchargements">Open source dashboard for your downloads</p>
       <div class="title"><svg class="ghost-mark" viewBox="0 0 512 512" aria-hidden="true"><use href="#mark"/></svg>
       <h1 data-fr="Tous vos téléchargements, sur <span class=&quot;shine&quot;>un seul deck</span>">Every download, on <span class="shine">one deck</span></h1></div>
-      <p class="lead" data-fr="Oxydeck surveille toutes vos instances SABnzbd et qBittorrent sur une seule page : vitesse, espace libre, temps restant, file et historique.<br>Ajoutez, mettez en pause, limitez, réordonnez ou relancez un téléchargement sans ouvrir chaque interface.">Oxydeck watches all your SABnzbd and qBittorrent instances on a single page: speed, free space,
-        time left, queue and history.<br>Add, pause, limit, reorder or retry a download without opening each one.</p>
+      <p class="lead" data-fr="Toutes vos instances SABnzbd et qBittorrent sur une seule page : vitesses, espace libre, temps restant, file d'attente et historique.<br>Ajoutez, mettez en pause ou relancez vos téléchargements sans changer d'onglet.">All your SABnzbd and qBittorrent instances on a single page: speeds, free space, time left, queue and history.<br>Add, pause or retry your downloads without switching tabs.</p>
       <p class="actions">
         <a class="btn primary" href="#run" data-fr="Commencer">Get started</a>
         <a class="btn ghost" href="https://github.com/l0rd-be/Oxydeck" data-fr="Voir sur GitHub">View on GitHub</a>
@@ -103,7 +113,7 @@
     <figure class="window lead-in clip">
       <div class="bar"><i></i><i></i><i></i></div>
       <div class="screen">
-        <video src="img/clip.mp4" poster="img/clip.webp" width="1920" height="1080" preload="none" controls playsinline data-fr-label="Oxydeck présenté en un clip de 20 secondes, avec de la musique" aria-label="Oxydeck shown in a 20-second clip, with music"></video>
+        <video src="img/clip.mp4" poster="img/clip.webp" width="1920" height="1080" preload="none" controls playsinline data-fr-label="Oxydeck en 20 secondes, en musique" aria-label="Oxydeck in 20 seconds, with music"></video>
         <button type="button" class="btn primary play" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4v16l13 -8z"/></svg><span data-fr="Voir le clip">Watch the clip</span></button>
       </div>
     </figure>
@@ -113,47 +123,46 @@
 <section class="strip">
   <ul class="wrap reveal">
     <li><svg aria-hidden="true"><use href="#heart"/></svg>GPL-3.0-or-later</li>
-    <li><svg aria-hidden="true"><use href="#fingerprint"/></svg><span data-fr="Intégration OpenID Connect">OpenID Connect integration</span></li>
+    <li><svg aria-hidden="true"><use href="#fingerprint"/></svg><span data-fr="Compatible OpenID Connect">Works with OpenID Connect</span></li>
     <li><svg aria-hidden="true"><use href="#world"/></svg><span data-fr="Disponible en 12 langues">Available in 12 languages</span></li>
   </ul>
 </section>
 
 <section class="feats wrap" id="features">
   <div class="mid reveal">
-    <h2 data-fr="Une seule page pour ce que vous suiviez dans cinq onglets">One page for what you used to check in five tabs</h2>
-    <p class="lead" data-fr="Au lieu d'ouvrir chaque SABnzbd et chaque qBittorrent pour voir ce qui bouge, vous les surveillez et les pilotez tous depuis un seul endroit.">Instead of opening each SABnzbd and each qBittorrent to see what moves, you watch and steer all of
-      them from one place.</p>
+    <h2 data-fr="Fini les cinq onglets ouverts">Close those five tabs</h2>
+    <p class="lead" data-fr="Tous vos SABnzbd et qBittorrent, réunis sur une seule page.">All your SABnzbd and qBittorrent, together on one page.</p>
   </div>
   <div class="feat-grid reveal">
     <article>
       <span class="ico"><svg aria-hidden="true"><use href="#search"/></svg></span>
       <h3 data-fr="Cherchez, choisissez, téléchargez">Search, pick, download</h3>
-      <p data-fr="Une seule recherche dans <b>tous vos indexeurs</b>, à travers <b>Prowlarr</b> et <b>Jackett</b>. Filtrez par type, catégorie ou sources, puis envoyez le résultat vers l'<b>instance de votre choix</b>.">One search across <b>all your indexers</b>, through <b>Prowlarr</b> and <b>Jackett</b>. Filter by type, category or seeds, then send the result to the <b>instance you choose</b>.</p>
+      <p data-fr="Une seule recherche dans <b>tous vos indexeurs</b>, avec <b>Prowlarr</b> et <b>Jackett</b>. Filtrez, puis envoyez le résultat vers l'<b>instance de votre choix</b>.">One search across <b>all your indexers</b>, with <b>Prowlarr</b> and <b>Jackett</b>. Filter, then send the result to the <b>instance you choose</b>.</p>
     </article>
     <article>
       <span class="ico"><svg aria-hidden="true"><use href="#gauge"/></svg></span>
-      <h3 data-fr="Toutes vos instances d'un coup d'œil">Watch every instance at once</h3>
-      <p data-fr="Vitesses de réception et d'envoi, file, temps restant et espace libre de <b>tous vos SABnzbd et qBittorrent</b>, <b>mis à jour en direct</b> sur une seule page.">Download and upload speeds, queue, time left and free space of <b>all your SABnzbd and qBittorrent</b> instances, <b>refreshed live</b> on one page.</p>
+      <h3 data-fr="Suivez tout en direct">Follow everything live</h3>
+      <p data-fr="<b>Vitesses</b>, <b>file d'attente</b>, <b>temps restant</b> et <b>espace libre</b> de chaque instance, sans recharger la page."><b>Speeds</b>, <b>queue</b>, <b>time left</b> and <b>free space</b> of each instance, without reloading the page.</p>
     </article>
     <article>
       <span class="ico"><svg aria-hidden="true"><use href="#arrows-sort"/></svg></span>
-      <h3 data-fr="Agir sans quitter la page">Act without leaving the page</h3>
-      <p data-fr="<b>Ajouter</b> par lien ou fichier, mettre en <b>pause</b>, fixer une <b>limite de vitesse</b>, réordonner, supprimer ou <b>relancer</b> un téléchargement. Plus besoin d'ouvrir chaque interface web."><b>Add</b> by link or file, <b>pause</b>, set a <b>speed limit</b>, reorder, delete or <b>retry</b> a download. No need to open each web interface.</p>
+      <h3 data-fr="Gardez la main">Stay in control</h3>
+      <p data-fr="<b>Ajoutez</b>, mettez en <b>pause</b>, <b>limitez la vitesse</b>, changez l'ordre, supprimez ou <b>relancez</b> un téléchargement."><b>Add</b>, <b>pause</b>, <b>limit the speed</b>, reorder, delete or <b>retry</b> a download.</p>
     </article>
     <article>
       <span class="ico"><svg aria-hidden="true"><use href="#bell"/></svg></span>
-      <h3 data-fr="Soyez prévenu sans regarder">Know it without looking</h3>
-      <p data-fr="Téléchargement terminé ou en échec, instance hors ligne, disque presque plein : un <b>webhook</b> prévient <b>ntfy, Discord, Gotify ou Home Assistant</b>.">Download finished or failed, instance offline, disk almost full: a <b>webhook</b> tells <b>ntfy, Discord, Gotify or Home Assistant</b>.</p>
+      <h3 data-fr="Vous tient au courant">Keeps you posted</h3>
+      <p data-fr="Téléchargement terminé ou échoué, instance hors ligne, disque presque plein : recevez l'alerte par <b>webhook</b> sur <b>ntfy, Discord, Gotify ou Home Assistant</b>.">Download finished or failed, instance offline, disk almost full: get the alert by <b>webhook</b> in <b>ntfy, Discord, Gotify or Home Assistant</b>.</p>
     </article>
     <article>
       <span class="ico"><svg aria-hidden="true"><use href="#fingerprint"/></svg></span>
-      <h3 data-fr="Partagez sans donner les clés">Share without handing over the keys</h3>
-      <p data-fr="Comptes locaux ou <b>OpenID Connect</b>, avec <b>trois rôles</b> : lire, opérer, administrer. Un groupe de votre fournisseur laisse entrer, un autre donne le rôle d'admin global.">Local accounts or <b>OpenID Connect</b>, with <b>three roles</b>: read, operate, administer. A group of your provider lets people in, another makes global admins.</p>
+      <h3 data-fr="Contrôlez les permissions">Control the permissions</h3>
+      <p data-fr="Comptes locaux ou <b>OpenID Connect</b>, et <b>trois rôles</b> : lecture seule, admin d'instance, admin général. Chacun ne voit que <b>ses instances</b>.">Local accounts or <b>OpenID Connect</b>, and <b>three roles</b>: viewer, instance admin, global admin. Everyone sees only <b>their own instances</b>.</p>
     </article>
     <article>
       <span class="ico"><svg aria-hidden="true"><use href="#shield"/></svg></span>
       <h3 data-fr="La sécurité d'abord">Security first</h3>
-      <p data-fr="Secrets <b>chiffrés au repos</b>, mots de passe hachés avec <b>Argon2</b>, une image sans shell qui tourne en <b>non-root</b>. <b>Images signées</b>, une nomenclature logicielle à chaque version, et <b>aucune télémétrie</b>.">Secrets <b>encrypted at rest</b>, passwords hashed with <b>Argon2</b>, an image without a shell running as <b>non-root</b>. <b>Signed images</b>, a bill of materials with each release, and <b>no telemetry</b>.</p>
+      <p data-fr="Secrets <b>chiffrés</b>, mots de passe hachés avec <b>Argon2</b>, <b>image signée</b>, sans shell et <b>non-root</b>. SBOM à chaque version et <b>aucune télémétrie</b>."><b>Encrypted</b> secrets, passwords hashed with <b>Argon2</b>, a <b>signed image</b> with no shell and <b>no root</b>. An SBOM with each release and <b>no telemetry</b>.</p>
     </article>
   </div>
   <p class="more reveal" data-fr="D'autres fonctions arrivent. <a href=&quot;https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement&quot;>Voir les idées</a>">More is on its way. <a href="https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement">See the ideas</a></p>
@@ -161,42 +170,38 @@
 
 <section class="tour wrap" id="tour">
   <div class="tour-head reveal">
-    <p class="eyebrow" data-fr="Visite">Tour</p>
-    <h2 data-fr="Tous vos téléchargements, un seul écran">All your downloads, one screen</h2>
+    <p class="eyebrow" data-fr="Aperçu">Tour</p>
+    <h2 data-fr="Tous vos téléchargements sur un seul écran">All your downloads on one screen</h2>
   </div>
   <div class="steps">
     <article class="step" data-shot="0">
       <h3 data-fr="Le tableau de bord">The dashboard</h3>
-      <p data-fr="Vitesses totales, un graphique en direct et une ligne par instance : ce qu'elle reçoit, ce qui attend, le temps restant et l'espace libre.<br>Un disque bientôt plein et une version plus récente s'affichent avec son nom.">Total speeds, a live chart and one row per instance: what it receives, what is queued, the time left and the
-        free space.<br>A disk running out and a newer version show with its name.</p>
+      <p data-fr="La vitesse totale, un graphique en direct et une ligne par instance : vitesse, file d'attente, temps restant, espace libre.<br>Un disque presque plein ou une mise à jour disponible ? C'est signalé à côté du nom.">The total speed, a live chart and one row per instance: speed, queue, time left, free space.<br>Disk almost full or an update available? It shows next to the name.</p>
       <img data-shot src="img/dashboard.webp" alt="" loading="lazy">
     </article>
     <article class="step" data-shot="1">
-      <h3 data-fr="Une instance, en détail">One instance, in detail</h3>
-      <p data-fr="Limites de vitesse par préréglage ou saisies, le graphique où l'on zoome en glissant, le disque tel qu'il est et tel qu'il sera une fois la file reçue.">Speed limits from presets or typed in, the chart you can zoom by dragging, the disk as it is now and as it
-        will be once the queue is received.</p>
+      <h3 data-fr="Chaque instance en détail">Every instance in detail</h3>
+      <p data-fr="Limitez la vitesse en un clic, zoomez sur le graphique, et voyez la place qui restera sur le disque une fois tout téléchargé.">Limit the speed in one click, zoom in on the chart, and see how much space will be left once everything is downloaded.</p>
       <img data-shot src="img/instance.webp" alt="" loading="lazy">
     </article>
     <article class="step" data-shot="2">
-      <h3 data-fr="Vos torrents, dans votre ordre">Your torrents, in your order</h3>
-      <p data-fr="En téléchargement, en partage ou en pause : filtrez la liste, cochez plusieurs torrents pour les supprimer d'un coup, et réglez la priorité de chacun sur une jauge, de la tortue au lièvre.">Downloading, seeding or paused: filter the list, tick several torrents to delete them at once, and set the priority of each on a gauge, from the turtle to the hare.</p>
+      <h3 data-fr="Vos torrents, vos priorités">Your torrents, your priorities</h3>
+      <p data-fr="Filtrez la liste, supprimez plusieurs torrents d'un coup, et réglez la priorité de chacun, de la tortue au lièvre.">Filter the list, delete several torrents at once, and set the priority of each, from the turtle to the hare.</p>
       <img data-shot src="img/torrents.webp" alt="" loading="lazy">
     </article>
     <article class="step" data-shot="3">
       <h3 data-fr="Cherchez dans tous vos indexeurs">Search all your indexers</h3>
-      <p data-fr="Type, catégorie, indexeur, sources, pairs : affinez les résultats aussitôt, sans interroger à nouveau les indexeurs. Envoyez ensuite le torrent ou le NZB vers la bonne instance.">Type, category, indexer, seeds, peers: narrow down the results at once, without asking the indexers again. Then send a torrent or an NZB to the right instance.</p>
+      <p data-fr="Filtrez par type, catégorie, indexeur, sources ou pairs, sans relancer la recherche. Puis envoyez le torrent ou le NZB vers la bonne instance.">Filter by type, category, indexer, seeds or peers, without searching again. Then send the torrent or the NZB to the right instance.</p>
       <img data-shot src="img/search.webp" alt="" loading="lazy">
     </article>
     <article class="step" data-shot="4">
-      <h3 data-fr="Les utilisateurs et leurs droits">Users and what they may do</h3>
-      <p data-fr="Comptes locaux avec trois rôles : lecture seule, admin d'instance, admin général. Chaque compte ne voit que les instances que vous lui donnez.">Local accounts with three roles: viewer, instance admin, global admin. Each account sees only the instances
-        you give it.</p>
+      <h3 data-fr="À chacun ses droits">The right access for everyone</h3>
+      <p data-fr="Lecture seule, admin d'instance ou admin général : vous choisissez le rôle de chacun et les instances qu'il voit.">Viewer, instance admin or global admin: you choose each person's role and the instances they see.</p>
       <img data-shot src="img/users.webp" alt="" loading="lazy">
     </article>
     <article class="step" data-shot="5">
-      <h3 data-fr="Connexion par OpenID Connect">Sign-in with OpenID Connect</h3>
-      <p data-fr="Branchez Keycloak, authentik ou un autre fournisseur, depuis cette page ou par l'environnement. Un groupe laisse entrer, un autre donne le rôle d'admin global.">Point it at Keycloak, authentik or another provider, from this page or from the environment. One group lets
-        people in, another makes them global admins.</p>
+      <h3 data-fr="Connexion avec OpenID Connect">Sign-in with OpenID Connect</h3>
+      <p data-fr="Connectez Keycloak, authentik ou un autre fournisseur, depuis cette page ou par variables d'environnement. Les groupes décident qui entre et qui est admin.">Connect Keycloak, authentik or another provider, from this page or with environment variables. Groups decide who gets in and who is an admin.</p>
       <img data-shot src="img/oidc.webp" alt="" loading="lazy">
     </article>
   </div>
@@ -218,12 +223,11 @@
 
 <section class="how grid-bg" id="how">
   <div class="wrap">
-    <p class="eyebrow" data-fr="Fonctionnement">How it works</p>
-    <h2 data-fr="Il parle aux API que vous avez déjà">It talks to the APIs you already run</h2>
-    <p class="lead" data-fr="Oxydeck lit chaque instance par sa propre API, à l'intervalle que vous choisissez, et ne garde que ce qu'une page demande.<br>Rien n'est installé sur SABnzbd ou qBittorrent, et votre navigateur ne leur parle jamais directement.">Oxydeck reads each instance through its own API at the interval you choose, and keeps only what a
-      page needs.<br>Nothing is installed on SABnzbd or qBittorrent, and your browser never talks to them directly.</p>
-    <div class="diagram reveal" role="group" data-fr-label="Les utilisateurs ouvrent Oxydeck dans leur navigateur, en HTTPS. Oxydeck est un binaire Rust avec une base SQLite. Il appelle l'API de SABnzbd avec une clé d'API et celle de qBittorrent avec une session ; d'autres clients sont prévus. En option, il vérifie les connexions auprès d'un fournisseur OpenID Connect comme Keycloak ou authentik." aria-label="Users open Oxydeck in their browser, over HTTPS. Oxydeck is a Rust binary with an SQLite database. It calls the API of SABnzbd with an API key and the one of qBittorrent with a session; other clients may come later. Optionally it checks sign-ins against an OpenID Connect provider such as Keycloak or authentik.">
-      <div class="node"><svg class="line" aria-hidden="true"><use href="#users"/></svg><b data-fr="Utilisateurs">Users</b><span data-fr="navigateur, téléphone ou ordinateur">browser, phone or desktop</span></div>
+    <p class="eyebrow" data-fr="Comment ça marche">How it works</p>
+    <h2 data-fr="Rien à installer sur vos clients">Nothing to install on your clients</h2>
+    <p class="lead" data-fr="Oxydeck utilise les API de SABnzbd et de qBittorrent, à l'intervalle de votre choix.<br>Votre navigateur ne parle qu'à Oxydeck, jamais directement à vos instances.">Oxydeck uses the APIs of SABnzbd and qBittorrent, at the interval you choose.<br>Your browser only talks to Oxydeck, never directly to your instances.</p>
+    <div class="diagram reveal" role="group" data-fr-label="Les utilisateurs ouvrent Oxydeck dans leur navigateur, en HTTPS. Oxydeck est un binaire Rust avec une base SQLite. Il appelle l'API de SABnzbd avec une clé d'API et celle de qBittorrent avec une session ; d'autres clients sont prévus. Il cherche aussi dans les indexeurs de Prowlarr et de Jackett. En option, il vérifie les connexions auprès d'un fournisseur OpenID Connect comme Keycloak ou authentik." aria-label="Users open Oxydeck in their browser, over HTTPS. Oxydeck is a Rust binary with an SQLite database. It calls the API of SABnzbd with an API key and the one of qBittorrent with a session; other clients may come later. It also searches the indexers of Prowlarr and Jackett. Optionally it checks sign-ins against an OpenID Connect provider such as Keycloak or authentik.">
+      <div class="node"><svg class="line" aria-hidden="true"><use href="#users"/></svg><b data-fr="Utilisateurs">Users</b><span data-fr="Navigateur (PC et mobile)">Browser (PC and mobile)</span></div>
       <div class="link"><span>HTTPS</span></div>
       <div class="mid">
         <div class="above">
@@ -231,20 +235,33 @@
           <div class="link up dashed"><span>AuthN</span></div>
         </div>
         <div class="node core">
-        <svg class="mark-live" viewBox="0 0 512 512" aria-hidden="true">
+        <svg class="mark-live mark-play" viewBox="0 0 512 512" aria-hidden="true">
           <g fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
-            <circle class="electron" cx="80" cy="80" r="32"/>
-            <path class="trail" d="M192 192 128 128"/>
+            <mask id="mark-core-front" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><circle class="atom" cx="304" cy="272" r="48" fill="#000" stroke="#000"/></mask>
+            <mask id="mark-core-around" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff" stroke="none"/><g fill="#000" stroke="none"><circle class="atom left" cx="256" cy="320" r="48"/><circle class="atom right" cx="352" cy="320" r="48"/><circle class="atom" cx="304" cy="272" r="48"/></g></mask>
+            <g mask="url(#mark-core-around)"><path class="trail" d="M258 258 128 128"/></g>
             <path class="head" d="M128 128v32M128 128h32"/>
             <path d="M165.4 224A160 160 0 1 0 224 165.4"/>
-            <g mask="url(#mark-front)"><circle cx="256" cy="320" r="48"/><circle cx="352" cy="320" r="48"/></g>
-            <circle cx="304" cy="272" r="48"/>
+            <g mask="url(#mark-core-front)"><circle class="atom left" cx="256" cy="320" r="48"/><circle class="atom right" cx="352" cy="320" r="48"/></g>
+            <circle class="atom" cx="304" cy="272" r="48"/>
+            <circle class="electron" cx="80" cy="80" r="32"/>
           </g>
+          <g class="embers" mask="url(#mark-core-around)"><circle cx="246" cy="250" r="9"/><circle cx="240" cy="236" r="7"/><circle cx="230" cy="232" r="10"/><circle cx="224" cy="220" r="7"/><circle cx="216" cy="220" r="9"/><circle cx="208" cy="204" r="7"/><circle cx="200" cy="204" r="9"/><circle cx="194" cy="192" r="7"/></g>
         </svg>
         <b><a href="https://github.com/l0rd-be/Oxydeck">Oxydeck</a></b>
           <div class="parts">
             <div><img class="inv" src="img/brands/rust.svg" alt=""><span data-fr="binaire<br>Rust">Rust<br>binary</span></div>
             <div><svg class="line db" aria-hidden="true"><use href="#disk"/></svg><span data-fr="base<br>SQLite">SQLite<br>database</span></div>
+          </div>
+        </div>
+        <div class="below">
+          <div class="link up"><span data-fr="appels d'API">API calls</span></div>
+          <div class="node">
+            <div class="duo">
+              <a href="https://github.com/Prowlarr/Prowlarr"><img src="img/brands/prowlarr.svg" alt="">Prowlarr</a>
+              <a href="https://github.com/Jackett/Jackett"><img class="inv" src="img/brands/jackett.svg" alt="">Jackett</a>
+            </div>
+            <span data-fr="Recherche dans vos indexeurs">Searches your indexers</span>
           </div>
         </div>
       </div>
@@ -266,13 +283,13 @@
 </section>
 
 <section class="run wrap" id="run">
-  <p class="eyebrow" data-fr="Installer">Run it</p>
-  <h2 data-fr="Pensé d'abord pour Kubernetes et Docker">Made for Kubernetes and Docker first</h2>
-  <p class="lead" data-fr="Une image signée et un chart Helm accompagnent chaque version.<br>Le même programme tourne aussi en simple binaire sur Linux, macOS et Windows.">A signed image and a Helm chart come with each release.<br>The same program also runs as a plain binary on Linux, macOS and Windows.</p>
+  <p class="eyebrow" data-fr="Installation">Run it</p>
+  <h2 data-fr="Prêt pour Kubernetes et Docker">Ready for Kubernetes and Docker</h2>
+  <p class="lead" data-fr="Une image signée et un chart Helm à chaque version.<br>Ou un simple binaire pour Linux, macOS et Windows.">A signed image and a Helm chart with each release.<br>Or a plain binary for Linux, macOS and Windows.</p>
   <div class="ways reveal">
     <article class="way">
       <h3><a href="https://kubernetes.io/docs/"><img src="img/brands/kubernetes.svg" alt="" width="40" height="40">Kubernetes</a></h3>
-      <p><span data-fr="Un chart Helm, publié comme artefact OCI et signé avec cosign.">A Helm chart, published as an OCI artifact and signed with cosign.</span></p>
+      <p><span data-fr="Un chart Helm au format OCI, signé avec cosign.">A Helm chart in OCI format, signed with cosign.</span></p>
       <pre><code><span class="c">docker</span> run <span class="f">--rm</span> ghcr.io/l0rd-be/oxydeck:0.3.5 <span class="o">\</span>
   gen-key <span class="o">&gt;</span> oxydeck-key
 <span class="c">kubectl</span> create namespace oxydeck
@@ -280,12 +297,12 @@
   <span class="f">--from-file</span>=secret-key=./oxydeck-key
 <span class="c">helm</span> install oxydeck oci://ghcr.io/l0rd-be/charts/oxydeck <span class="o">\</span>
   <span class="f">--version</span> 0.3.5 <span class="f">-n</span> oxydeck <span class="f">-f</span> my-values.yaml</code></pre>
-      <p class="hint" data-fr="<code>my-values.yaml</code> désigne ce Secret et votre adresse : le README du chart en donne un exemple.">In <code>my-values.yaml</code>, name this Secret and your address: the README of the chart has an example.</p>
+      <p class="hint" data-fr="Indiquez ce Secret et votre adresse dans <code>my-values.yaml</code>. Un exemple se trouve dans le README du chart.">Put this Secret and your address in <code>my-values.yaml</code>. There is an example in the README of the chart.</p>
       <a href="https://github.com/l0rd-be/Oxydeck/blob/main/charts/oxydeck/README.md" data-fr="README du chart">README of the chart</a>
     </article>
     <article class="way">
       <h3><a href="https://docs.docker.com/"><img class="inv" src="img/brands/docker.svg" alt="" width="40" height="40">Docker</a></h3>
-      <p data-fr="Une petite image sans shell, pour x86-64 et ARM64, qui tourne sans être root.">A small image without a shell, for x86-64 and ARM64, running as a non-root user.</p>
+      <p data-fr="Une petite image sans shell et non-root, pour x86-64 et ARM64.">A small image with no shell and no root, for x86-64 and ARM64.</p>
       <pre><code><span class="c">docker</span> run <span class="f">--rm</span> ghcr.io/l0rd-be/oxydeck:0.3.5 <span class="o">\</span>
   gen-key <span class="o">&gt;</span> oxydeck-key <span class="o">&amp;&amp;</span> <span class="c">chmod</span> 644 oxydeck-key
 <span class="c">docker</span> run <span class="f">-d</span> <span class="f">--name</span> oxydeck <span class="f">-p</span> 8080:8080 <span class="o">\</span>
@@ -293,19 +310,19 @@
   <span class="f">-v</span> ./oxydeck-key:/run/secrets/oxydeck-key:ro <span class="o">\</span>
   <span class="f">-e</span> OXYDECK_SECRET_KEY_FILE=/run/secrets/oxydeck-key <span class="o">\</span>
   ghcr.io/l0rd-be/oxydeck:0.3.5</code></pre>
-      <p class="hint" data-fr="La première commande crée <code>oxydeck-key</code>, la clé qui chiffre les secrets de la base (clés d'API, mots de passe) et les sessions.<br><b>Conservez-la et sauvegardez-la avec la base</b> : sans elle, il faut ressaisir le secret de chaque instance et les réglages OpenID Connect.">The first command creates <code>oxydeck-key</code>, the key that encrypts the secrets of the database (API keys, passwords) and the sessions.<br><b>Keep it, and back it up with the database</b>: without it, the secret of each instance and the OpenID Connect settings have to be entered again.</p>
+      <p class="hint" data-fr="La première commande crée <code>oxydeck-key</code>, la clé qui chiffre vos clés d'API, vos mots de passe et les sessions.<br><b>Gardez-la et sauvegardez-la avec la base</b> : sans elle, il faudra ressaisir les secrets de vos instances et d'OpenID Connect.">The first command creates <code>oxydeck-key</code>, the key that encrypts your API keys, passwords and sessions.<br><b>Keep it, and back it up with the database</b>: without it, you will have to enter the secrets of your instances and of OpenID Connect again.</p>
       <a href="docs/deployment.html" data-fr="Déployer Oxydeck">Deploying Oxydeck</a>
     </article>
     <article class="way">
       <h3 data-fr="Binaire">Binary</h3>
-      <p data-fr="Un fichier à télécharger et lancer, pour Linux, macOS et Windows, en x86-64 et ARM64.">One file to download and start, for Linux, macOS and Windows, on x86-64 and ARM64.</p>
+      <p data-fr="Un seul fichier à lancer, pour Linux, macOS et Windows, en x86-64 et ARM64.">A single file to run, for Linux, macOS and Windows, on x86-64 and ARM64.</p>
       <a href="https://github.com/l0rd-be/Oxydeck/releases/latest" data-fr="Dernière version">Latest release</a>
     </article>
     <article class="way">
-      <h3 data-fr="Juste pour voir">Just looking</h3>
-      <p data-fr="Une démo avec un faux SABnzbd et un faux qBittorrent déjà réglés, depuis un clone du dépôt.">A demo with a fake SABnzbd and a fake qBittorrent already set, from a clone of the repository.</p>
+      <h3 data-fr="Juste pour essayer">Just trying it out</h3>
+      <p data-fr="Une démo prête à l'emploi, avec de faux SABnzbd et qBittorrent. Il suffit de cloner le dépôt.">A ready-made demo with a fake SABnzbd and a fake qBittorrent. Just clone the repository.</p>
       <pre><code><span class="c">docker</span> compose <span class="f">-f</span> dev/demo-compose.yml up <span class="f">-d</span></code></pre>
-      <a href="https://github.com/l0rd-be/Oxydeck/blob/main/dev/README.md#demo-in-containers" data-fr="La démo">The demo</a>
+      <a href="https://github.com/l0rd-be/Oxydeck/blob/main/dev/README.md#demo-in-containers" data-fr="Voir la démo">See the demo</a>
     </article>
   </div>
 </section>
@@ -344,13 +361,13 @@
         <a class="brand" href="./"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#mark"/></svg>Oxydeck</a>
         <p data-fr="Un seul tableau de bord pour SABnzbd et qBittorrent, libre et auto-hébergé.">One dashboard for SABnzbd and qBittorrent, open source and self-hosted.</p>
       </div>
-      <nav aria-label="Product">
-        <h3>Product</h3>
+      <nav aria-label="Product" data-fr-label="Produit">
+        <h3 data-fr="Produit">Product</h3>
         <ul>
-          <li><a href="#features">Features</a></li>
-          <li><a href="#tour">Tour</a></li>
-          <li><a href="#how">How it works</a></li>
-          <li><a href="#run">Run it</a></li>
+          <li><a href="#features" data-fr="Fonctions">Features</a></li>
+          <li><a href="#tour" data-fr="Aperçu">Tour</a></li>
+          <li><a href="#how" data-fr="Comment ça marche">How it works</a></li>
+          <li><a href="#run" data-fr="Installation">Run it</a></li>
         </ul>
       </nav>
       <nav aria-label="Documentation">
@@ -363,22 +380,22 @@
           <li><a href="docs/security.html">Security</a></li>
         </ul>
       </nav>
-      <nav aria-label="Project">
-        <h3>Project</h3>
+      <nav aria-label="Project" data-fr-label="Projet">
+        <h3 data-fr="Projet">Project</h3>
         <ul>
           <li><a href="https://github.com/l0rd-be/Oxydeck">GitHub</a></li>
-          <li><a href="https://github.com/l0rd-be/Oxydeck/releases">Releases</a></li>
-          <li><a href="https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement">Ideas</a></li>
-          <li><a href="https://github.com/l0rd-be/Oxydeck/blob/main/CONTRIBUTING.md">Contributing</a></li>
-          <li><a href="https://buymeacoffee.com/l0rd.be">Sponsor</a></li>
-          <li><a href="https://github.com/l0rd-be/Oxydeck/blob/main/LICENSE">License</a></li>
+          <li><a href="https://github.com/l0rd-be/Oxydeck/releases" data-fr="Versions">Releases</a></li>
+          <li><a href="https://github.com/l0rd-be/Oxydeck/issues?q=is%3Aissue+label%3Aenhancement" data-fr="Idées">Ideas</a></li>
+          <li><a href="https://github.com/l0rd-be/Oxydeck/blob/main/CONTRIBUTING.md" data-fr="Contribuer">Contributing</a></li>
+          <li><a href="https://buymeacoffee.com/l0rd.be" data-fr="Soutenir">Sponsor</a></li>
+          <li><a href="https://github.com/l0rd-be/Oxydeck/blob/main/LICENSE" data-fr="Licence">License</a></li>
         </ul>
       </nav>
     </div>
     <div class="legal">
     <p class="made"><span data-fr="Un projet open source fait avec">An open source project made with</span> <svg role="img" aria-label="love" data-fr-label="amour"><use href="#heart"/></svg> <span data-fr="par">by</span> <a class="sig" href="https://github.com/l0rd-be">l0rd.be</a></p>
     <p>© 2026 <span class="sig">l0rd.be</span></p>
-    <p data-fr="Réalisé avec l'aide de l'IA.">Built with the help of AI.</p>
+    <p data-fr="Développé avec l'aide de l'IA.">Built with the help of AI.</p>
     <p data-fr="Oxydeck est un logiciel libre sous <a href=&quot;https://github.com/l0rd-be/Oxydeck/blob/main/LICENSE&quot;>GPL-3.0-or-later</a>.">Oxydeck is free software under the <a href="https://github.com/l0rd-be/Oxydeck/blob/main/LICENSE">GPL-3.0-or-later</a>.</p>
     <p data-fr="Sans lien avec SABnzbd, qBittorrent ni les autres projets cités ici : leurs logos leur appartiennent (<a href=&quot;https://github.com/l0rd-be/Oxydeck/blob/main/docs/third-party.md&quot;>licences</a>, icônes de <a href=&quot;https://dashboardicons.com&quot;>Dashboard Icons</a>).">Not affiliated with SABnzbd, qBittorrent or the other projects named here: their logos belong to them
       (<a href="https://github.com/l0rd-be/Oxydeck/blob/main/docs/third-party.md">licences</a>,

@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/demo-dark.webp" alt="Signing in to Oxydeck, then the dashboard with its instances and their speed chart, then a torrent moved to the top with the priority gauge">
+  <img src="docs/screenshots/demo-dark.webp" alt="Signing in to Oxydeck, then the dashboard with its instances and their speed chart, a search in the indexers, a result sent to qBittorrent, and that torrent moved to the top with the priority gauge">
 </p>
 
 Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and

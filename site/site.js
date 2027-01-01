@@ -26,12 +26,44 @@ const themedShots = () => {
   }
 };
 themedShots();
+// "The slash", by TheUncoder, as in the app (assets/nav.js): the new theme is cut into the page along a diagonal, from the
+// corner of the button. At once where the browser has no such transition, or for those who prefer less motion.
+const SLASH = 900;
+const eased = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+const cut = Array.from({ length: 49 }, (_, i) => ({ "--p1": `${eased(i / 48) * 101}%`, offset: i / 48 }));
+let slash;
+const playSlash = (apply) => {
+  const root = document.documentElement;
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+  root.classList.add("vt-slash");
+  const run = slash = document.startViewTransition(apply);
+  run.ready.then(() => root.animate(cut, { duration: SLASH, easing: "linear", fill: "both", pseudoElement: "::view-transition-new(root)" }), () => {});
+  const done = () => { if (slash === run) { slash = null; root.classList.remove("vt-slash"); } };
+  run.finished.then(done, done);
+};
+// While the page is being cut, nothing in it takes a click: the cut ends at once, and the click goes where it was meant.
+document.addEventListener("click", (e) => {
+  if (!slash || !e.isTrusted || !e.detail) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const aim = () => document.elementFromPoint(e.clientX, e.clientY)?.closest("a, button");
+  slash.finished.finally(() => { const to = aim(); to?.focus(); to?.click(); });
+  slash.skipTransition();
+}, true);
 // Light or dark, kept in the browser.
 document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
   const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  document.documentElement.dataset.theme = theme;
   try { localStorage.setItem("theme", theme); } catch { /* not kept */ }
-  themedShots();
+  playSlash(() => {
+    document.documentElement.dataset.theme = theme;
+    themedShots();
+    // A screenshot on screen changes file: a short wait for it, or it would appear in the middle of the cut.
+    const seen = [...document.querySelectorAll("img[data-shot]")].filter((img) => {
+      const { top, bottom } = img.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    });
+    return Promise.race([Promise.allSettled(seen.map((img) => img.decode())), new Promise((r) => setTimeout(r, 300))]);
+  });
 });
 for (const b of document.querySelectorAll("[data-lang]")) {
   b.setAttribute("aria-current", String(b.dataset.lang === lang));
@@ -289,3 +321,21 @@ for (const card of document.querySelectorAll(".way")) {
     card.append(screw);
   }
 }
+
+// The mark plays as on the sign-in page: in the header when the pointer comes over the name, in the diagram again and
+// again while it is on screen.
+function playMark(mark) {
+  mark.classList.remove("play");
+  mark.getBoundingClientRect(); // without this the browser sees no change, and the animation does not start again
+  mark.classList.add("play");
+}
+const topMark = document.querySelector(".mark-hover");
+for (const event of ["pointerenter", "focus"]) topMark.closest("a").addEventListener(event, () => playMark(topMark));
+const coreMark = document.querySelector(".mark-live");
+let coreTimer;
+new IntersectionObserver(([seen]) => {
+  clearInterval(coreTimer);
+  if (!seen.isIntersecting) return;
+  playMark(coreMark);
+  coreTimer = setInterval(playMark, 5000, coreMark);
+}).observe(coreMark);
