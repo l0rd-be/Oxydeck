@@ -90,10 +90,20 @@
       if (!last.search) return;
       const number = Object.assign(document.createElement("input"), { type: "hidden", name: "search", id: "found-search", value: last.search });
       found.replaceChildren(number);
+      // Gone back to, or loaded again: where it was. The browser tried too, before the results were there.
+      if (last.top && performance.getEntriesByType("navigation")[0]?.type !== "navigate") {
+        found.addEventListener("htmx:afterSettle", () => scrollTo({ top: last.top, behavior: "instant" }), { once: true });
+      }
       // Once the lists below have put aside what does not fit the type.
       setTimeout(() => htmx.trigger(bar.querySelector(".narrow"), "change"));
     });
     for (const type of ["input", "change"]) bar.addEventListener(type, keep);
+    addEventListener("pagehide", () => {
+      try {
+        const last = JSON.parse(sessionStorage.getItem(SEARCH));
+        if (last) sessionStorage.setItem(SEARCH, JSON.stringify({ ...last, top: Math.round(scrollY) }));
+      } catch { /* without memory */ }
+    });
     // All but the order, which leaves nothing out.
     const reset = document.getElementById("reset-filters"), filters = fields.filter((f) => !["q", "sort"].includes(f.name));
     const ready = () => { reset.disabled = !filters.some((f) => (ticks(f) ? f.checked && f.value : f.value !== "0")); };
