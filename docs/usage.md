@@ -133,6 +133,7 @@ searched together. Once there is one, "Search" appears in the menu of whoever ca
 - The results can be sent for 30 minutes, or until Oxydeck restarts
 - With several Prowlarr or Jackett, "Indexer" chooses which ones are asked, and each result says which one gave it.
   With a type chosen, only those that give it are listed
+- Drag the title of a column to move it, or use the left and right arrow keys on it. The browser remembers the order
 - Jackett only finds torrents: NZBs need Prowlarr
 - When an indexer does not answer, the page names it with Jackett. Prowlarr leaves it out without saying so: its own page
   tells which one fails

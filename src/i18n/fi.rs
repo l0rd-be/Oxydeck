@@ -604,4 +604,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Oxydeck forgets its address and its key", "Oxydeck unohtaa sen osoitteen ja avaimen"),
     ("Prowlarr and Jackett know the indexers and their accounts: add one or several of each", "Prowlarr ja Jackett tuntevat indeksoijat ja niiden tilit: lisää kumpaakin yksi tai useampi"),
     ("Name (optional)", "Nimi (valinnainen)"),
+    ("Drag to move this column, or use the left and right arrow keys", "Siirrä saraketta vetämällä tai vasemmalla ja oikealla nuolinäppäimellä"),
 ];

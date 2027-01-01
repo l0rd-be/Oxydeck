@@ -1111,6 +1111,11 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .badge.nzb { --of: light-dark(#8a6100, #f5c02e); }
 .badge:is(.torrent, .nzb) { color: var(--of); background: color-mix(in oklab, var(--of) 12%, transparent); border-color: color-mix(in oklab, var(--of) 40%, transparent); font-weight: 600; }
 .found time { white-space: nowrap; }
+.found .move { padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; border-radius: 0.25rem; cursor: grab; touch-action: none; user-select: none; }
+.found .move:hover { color: var(--text); }
+.found .move:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.found [data-moving] .move { color: var(--link); }
+.found table:has([data-moving]), .found table:has([data-moving]) .move { cursor: grabbing; }
 .found .indexer { max-width: 11rem; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 /* In the margin of the two lines of a result. */
 .found .table.stack td.name { position: relative; padding-left: 2.25rem; }

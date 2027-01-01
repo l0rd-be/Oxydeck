@@ -9,8 +9,10 @@
 <section class="panel found">
   <p class="muted total">{{ tn!(self.total, "{0} result|{0} results", self.total) }}{% if self.total > self.rows.len() as u64 %}<span class="sub">{{ t!("The first {0} are shown", self.rows.len()) }}</span>{% endif %}</p>
   {% if rows.is_empty() %}<p class="none">{{ t!("No result fits these filters") }}</p>{% else %}
+  {# forms.js moves the columns and remembers their order. #}
+  {% let move_hint = t!("Drag to move this column, or use the left and right arrow keys") %}
   <table class="table stack">
-    <thead><tr><th>{{ t!("Name") }}</th><th class="chips">{{ t!("Type") }}</th><th>{{ t!("Indexer") }}</th><th class="num">{{ t!("Size") }}</th><th class="num">{{ t!("Seeds / peers") }}</th><th>{{ t!("Published") }}</th><th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+    <thead><tr><th>{{ t!("Name") }}</th><th class="chips" data-col="kind"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Type") }}</button></th><th data-col="indexer"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Indexer") }}</button></th><th class="num" data-col="size"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Size") }}</button></th><th class="num" data-col="seeds"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Seeds / peers") }}</button></th><th data-col="date"><button type="button" class="move" title="{{ move_hint }}">{{ t!("Published") }}</button></th><th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>

@@ -603,4 +603,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Oxydeck forgets its address and its key", "Oxydeck oublie son adresse et sa clé"),
     ("Prowlarr and Jackett know the indexers and their accounts: add one or several of each", "Prowlarr et Jackett connaissent les indexeurs et leurs comptes : ajoutez-en un ou plusieurs de chaque"),
     ("Name (optional)", "Nom (facultatif)"),
+    ("Drag to move this column, or use the left and right arrow keys", "Glissez pour déplacer cette colonne, ou utilisez les flèches gauche et droite"),
 ];

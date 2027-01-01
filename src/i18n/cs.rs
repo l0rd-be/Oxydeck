@@ -593,4 +593,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Oxydeck forgets its address and its key", "Oxydeck zapomene jeho adresu a klíč"),
     ("Prowlarr and Jackett know the indexers and their accounts: add one or several of each", "Prowlarr a Jackett znají indexery a jejich účty: přidejte od každého jeden nebo více"),
     ("Name (optional)", "Název (nepovinné)"),
+    ("Drag to move this column, or use the left and right arrow keys", "Sloupec přesunete tažením nebo šipkami vlevo a vpravo"),
 ];
