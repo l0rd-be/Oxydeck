@@ -1403,13 +1403,27 @@ pub fn new_source_form() -> String {
 pub struct SendDialog {
     pub item: String,
     pub title: String,
-    pub indexer: String,
+    /// In bytes, 0 if unknown.
+    pub size: u64,
+    /// Torrents only, if the indexer says so.
+    pub seeds: Option<u64>,
+    pub peers: Option<u64>,
     /// The instances that can take it: ID and name.
     pub instances: Vec<(i64, String)>,
     pub chosen: i64,
     pub categories: Vec<String>,
     /// Why there are no categories, otherwise empty.
     pub warning: String,
+}
+
+impl SendDialog {
+    /// What is known of it: icon, label and value.
+    fn facts(&self) -> Vec<(&'static str, String, String)> {
+        let size = (self.size > 0).then(|| ("disk", t!("Size"), fmt_bytes(self.size)));
+        let seeds = self.seeds.map(|n| ("seedling", t!("Seeds"), n.to_string()));
+        let peers = self.peers.map(|n| ("users", t!("Peers"), n.to_string()));
+        [size, seeds, peers].into_iter().flatten().collect()
+    }
 }
 
 /// The warnings of SABnzbd, for their dialog.

@@ -2,7 +2,9 @@
 {# Content of #send-dialog, asked for again when another instance is chosen: each has its own categories. #}
 <form class="form" data-url="/instances/{{ chosen }}/send">
   <h2 id="send-title">{{ t!("Send to an instance") }}</h2>
-  <p class="target"><b>{{ title }}</b><span class="sub">{{ indexer }}</span></p>
+  <div class="parcel"><b>{{ title }}</b>
+    <p>{% for (icon, label, value) in self.facts() %}<span title="{{ label }}">{{ crate::web::icon(icon) }}<span class="visually-hidden">{{ label }} </span>{{ value }}</span>{% endfor %}</p>
+  </div>
   <input type="hidden" name="item" value="{{ item }}">
   <label>{{ t!("Instance") }}
     <select name="instance" id="send-instance" hx-get="/search/send" hx-include="closest form" hx-target="#send-dialog">

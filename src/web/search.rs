@@ -149,7 +149,9 @@ pub async fn send_dialog(
         anyhow::Ok(SendDialog {
             item: f.item,
             title: found.title,
-            indexer: found.indexer,
+            size: found.size,
+            seeds: found.seeds,
+            peers: found.peers,
             chosen: chosen.id,
             instances: fit.iter().map(|i| (i.id, i.name.clone())).collect(),
             categories,
