@@ -32,8 +32,11 @@
   <span class="muted">{{ tn!(self.total, "{0} download|{0} downloads", self.total) }}</span>
   <span>
     {% if pages > 1 %}<span class="muted">{{ t!("Page {0} of {1}", self.page, self.pages) }}</span>{% endif %}
-    {% if page > 1 %}<button type="button" class="btn ghost small" id="ended-previous" hx-get="{{ self.at(page - 1) }}">{{ t!("Previous") }}</button>{% endif %}
-    {% if page < pages %}<button type="button" class="btn ghost small" id="ended-next" hx-get="{{ self.at(page + 1) }}">{{ t!("Next") }}</button>{% endif %}
+    {# Always both, for neither to move from one page to the next. #}
+    {% if pages > 1 %}
+    <button type="button" class="btn ghost small" id="ended-previous" {% if page > 1 %}hx-get="{{ self.at(page - 1) }}"{% else %}disabled{% endif %}>{{ t!("Previous") }}</button>
+    <button type="button" class="btn ghost small" id="ended-next" {% if page < pages %}hx-get="{{ self.at(page + 1) }}"{% else %}disabled{% endif %}>{{ t!("Next") }}</button>
+    {% endif %}
   </span>
 </nav>
 {% endif %}

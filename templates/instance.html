@@ -244,8 +244,8 @@
   <nav class="pager" aria-label="{{ t!("Pages") }}">
     <span class="muted">{{ t!("Page {0} of {1}", self.queue.page, self.queue.pages) }}</span>
     <span>
-      {% if queue.page > 1 %}<a class="btn ghost small" id="page-previous" {{ s.card.shown(queue.at(queue.page - 1))|safe }}>{{ t!("Previous") }}</a>{% endif %}
-      {% if queue.page < queue.pages %}<a class="btn ghost small" id="page-next" {{ s.card.shown(queue.at(queue.page + 1))|safe }}>{{ t!("Next") }}</a>{% endif %}
+      {% if queue.page > 1 %}<a class="btn ghost small" id="page-previous" {{ s.card.shown(queue.at(queue.page - 1))|safe }}>{{ t!("Previous") }}</a>{% else %}<button type="button" class="btn ghost small" disabled>{{ t!("Previous") }}</button>{% endif %}
+      {% if queue.page < queue.pages %}<a class="btn ghost small" id="page-next" {{ s.card.shown(queue.at(queue.page + 1))|safe }}>{{ t!("Next") }}</a>{% else %}<button type="button" class="btn ghost small" disabled>{{ t!("Next") }}</button>{% endif %}
     </span>
   </nav>
   {% endif %}

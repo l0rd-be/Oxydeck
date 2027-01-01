@@ -1112,6 +1112,14 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 @container (max-width: 36rem) { .filters .search { order: 1; flex-basis: 100%; max-width: none; } }
 .pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; white-space: nowrap; margin-top: 1rem; font-size: calc(0.8125 * var(--size)); }
 .pager > span:last-child { display: flex; align-items: center; gap: 0.75rem; }
+/* On a phone, the two buttons share a line of their own, always at the same place. */
+@container (max-width: 36rem) {
+  .pager { display: grid; grid-template-columns: 1fr 1fr; }
+  .pager > span:last-child:not(:first-child) { display: contents; }
+  .pager > span:last-child > .muted { text-align: right; }
+  .pager .btn { justify-content: center; height: 2.5rem; }
+  .pager:not(:has(span > .muted)) > .muted { grid-column: 1 / -1; }
+}
 /* Search through Prowlarr: the text, the filters, then the button. */
 /* The filters, then the field and its button: as wide together as the filters. */
 .search-bar { display: grid; grid-template-columns: fit-content(100%); gap: 0.875rem; }

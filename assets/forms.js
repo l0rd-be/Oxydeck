@@ -379,6 +379,25 @@
     if (e.target.id === "queue" && e.detail.shouldSwap && left > 0) e.detail.swapOverride = `innerHTML swap:${left}ms settle:0ms`;
   });
 
+  // The rows of two pages are not as high: the page is scrolled by the difference, and the buttons stay under the finger.
+  let turned;
+  const pager = () => document.querySelector(turned.list)?.querySelector(".pager");
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const old = e.detail.requestConfig.elt.closest?.(".pager");
+    turned = old && { list: old.closest("#queue") ? "#queue" : "#history", top: old.getBoundingClientRect().top };
+  });
+  const stay = () => {
+    const now = turned && pager();
+    if (now) scrollBy({ top: now.getBoundingClientRect().top - turned.top, behavior: "instant" });
+  };
+  document.addEventListener("htmx:afterSwap", stay);
+  document.addEventListener("htmx:afterSettle", () => {
+    stay();
+    // The last page turns off the button that led to it: the keyboard goes on from the other one.
+    if (turned && document.activeElement === document.body) pager()?.querySelector("[hx-get]")?.focus({ preventScroll: true });
+    turned = null;
+  });
+
   // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
   // content, the button does not.
   const folded = () => {
