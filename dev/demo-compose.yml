@@ -74,6 +74,7 @@ services:
         add 8086 qBittorrent qbittorrent demo-qbit
         add 8087 "SABnzbd 2" sabnzbd demo-sab
         add 8088 "qBittorrent 2" qbittorrent demo-qbit
+        post "$$url/settings/prowlarr" -d url=http://127.0.0.1:8089 -d key=demo-prowlarr || echo "This Oxydeck has no search"
         echo "Oxydeck is ready on $$url: sign in with demo / demo"
 
 volumes:

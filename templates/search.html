@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t!("Search") }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ t!("Search") }}</h1></div>
+{% if set %}
+{# Only when asked for, never while typing: each search asks every indexer. #}
+<form class="panel search-bar" role="search" hx-post="/search" hx-target="#found" hx-disabled-elt="find button" hx-sync="this:drop">
+  <input name="q" type="search" maxlength="{{ crate::prowlarr::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
+  <button class="btn primary">{{ crate::web::icon("search") }}{{ t!("Search") }}</button>
+  <p class="muted waiting" role="status">{{ t!("The indexers are answering, this can take up to a minute…") }}</p>
+</form>
+<div id="found" aria-live="polite"></div>
+<dialog class="modal" id="send-dialog" aria-labelledby="send-title"></dialog>
+{% else %}
+<section class="empty">
+  {{ crate::web::icon_as("search", "hint") }}
+  <p>{{ t!("Oxydeck searches the indexers through Prowlarr, once its address is in the settings") }}</p>
+  {% if nav.me.can(Action::ManageSettings) %}<a class="btn primary" href="/settings#prowlarr">{{ t!("Settings") }}</a>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -22,7 +22,8 @@ dev/run.sh demo
 ```
 
 It starts the fake servers, then Oxydeck from source with its database in `data/dev`.
-Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: two fake SABnzbd and two fake qBittorrent are already there.
+Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: two fake SABnzbd, two fake qBittorrent and a
+fake Prowlarr are already there. It finds something for any search, except "nothing".
 
 The script sets that admin through the environment and adds the instances on the first run.
 To add one by hand:
@@ -31,6 +32,7 @@ To add one by hand:
 |---|---|---|---|
 | SABnzbd | `http://127.0.0.1:8085` or `http://127.0.0.1:8087` | | `demo-sab` |
 | qBittorrent | `http://127.0.0.1:8086` or `http://127.0.0.1:8088` | `demo` | `demo-qbit` |
+| Prowlarr, in Settings | `http://127.0.0.1:8089` | | `demo-prowlarr` |
 
 `OXYDECK_AUTH=none dev/run.sh demo` skips signing in.
 With `OXYDECK_ADMIN_USER` set, the script keeps your admin and adds no instance.

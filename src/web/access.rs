@@ -71,6 +71,20 @@ on_installation! {
     ManagesSettings: ManageSettings,
 }
 
+/// Whoever can add downloads somewhere: the enabled instances it controls.
+pub struct Searching(pub Vec<Instance>);
+
+impl FromRequestParts<AppState> for Searching {
+    type Rejection = Response;
+    async fn from_request_parts(_: &mut Parts, st: &AppState) -> Result<Self, Response> {
+        let access = account::me().unwrap_or_default().access;
+        let mut list = visible(st).map_err(server_error)?;
+        list.retain(|i| i.enabled && access.can_on(Action::Control, i.id));
+        // A general admin may come before there is an instance.
+        if list.is_empty() && !access.can(Action::ManageSettings) { Err(forbidden()) } else { Ok(Searching(list)) }
+    }
+}
+
 /// Instances the account can see: every list, total and filter starts here.
 pub fn visible(st: &AppState) -> anyhow::Result<Vec<Instance>> {
     let access = account::me().unwrap_or_default().access;

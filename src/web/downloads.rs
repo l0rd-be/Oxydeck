@@ -13,6 +13,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 use super::{
     AppState,
     access::Controllable,
+    account,
     pages::{settle, snapshot_status},
     render,
     views::{CategoryDialog, TrackersDialog},
@@ -20,9 +21,10 @@ use super::{
 use crate::{
     clients::{
         Client, QueueItem, Status, check_link,
-        files::{MAX_BYTES, check_file, too_big},
+        files::{MAX_BYTES, check_file, max_bytes, too_big},
     },
     i18n::{msg, t, tn, told},
+    prowlarr::Got,
     store::{Instance, Kind},
 };
 
@@ -381,6 +383,42 @@ pub async fn add(State(st): State<AppState>, Controllable(inst): Controllable, F
         client.add(link, category, given(&f.password)).await?;
         settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
         Ok(t!("Link sent to {0}", inst.name))
+    };
+    answer(run.await)
+}
+
+#[derive(Deserialize)]
+pub struct SendForm {
+    /// Number of a result of the search.
+    #[serde(default)]
+    item: String,
+    #[serde(default)]
+    category: String,
+}
+
+/// Hands over a result of the search. The file comes through Oxydeck: the link of Prowlarr holds its key, which neither
+/// the page nor the instance has to know.
+pub async fn send_found(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<SendForm>,
+) -> Response {
+    let run = async {
+        let found = st.searches.item(account::me().unwrap_or_default().key(), &f.item)?;
+        if found.kind != inst.kind {
+            anyhow::bail!(msg!("No instance can take this result"));
+        }
+        let client = st.hub.client(&inst)?;
+        let category = known_category(&client, &f.category).await?;
+        let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
+        let taken = ROOM.acquire_many((max_bytes(inst.kind) >> 20) as u32 + 1).await?;
+        match super::search::prowlarr(&st)?.fetch(&found).await? {
+            Got::Link(link) => client.add(check_link(inst.kind, &link)?, category, None).await?,
+            Got::File(file) => client.add_file(&file, category, None).await?,
+        }
+        drop(taken);
+        settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
+        Ok(t!("Sent to {0}", inst.name))
     };
     answer(run.await)
 }

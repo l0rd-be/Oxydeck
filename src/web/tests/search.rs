@@ -1,0 +1,137 @@
+//! Search through the fake Prowlarr of `examples/mock.rs`, and sending to the fake instances.
+use super::{downloads::with_mocks, roles::HASH, *};
+use crate::clients::mock_tests::{
+    mock::{self, PROWLARR_KEY},
+    serve,
+};
+
+/// Everything a page says, with its status; never the key nor a link of Prowlarr.
+async fn go(app: &Router, req: Request<Body>) -> (StatusCode, String) {
+    let r = app.clone().oneshot(req).await.unwrap();
+    let (status, text) = (r.status(), body(r).await);
+    for secret in [PROWLARR_KEY, "/download", "indexer.example", "demo-indexer"] {
+        assert!(!text.contains(secret), "{secret} in {text}");
+    }
+    (status, text)
+}
+
+async fn searching() -> (Router, AppState) {
+    let (app, st) = with_mocks(true).await;
+    let url = serve(mock::prowlarr_app()).await;
+    let r = go(&app, form("/settings/prowlarr", &format!("url={url}&key={PROWLARR_KEY}"))).await;
+    assert_eq!(r.0, StatusCode::SEE_OTHER);
+    (app, st)
+}
+
+/// Number of the result whose row has this title.
+fn item(page: &str, title: &str) -> String {
+    let row = page.split("<tr>").find(|r| r.contains(&format!("title=\"{title}\""))).unwrap();
+    row.split("item=").nth(1).unwrap().split('"').next().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn prowlarr_settings_are_tested_then_saved() {
+    let (app, st) = with_mocks(true).await;
+    let home = async || go(&app, get_req("/")).await.1;
+    assert!(!home().await.contains("href=\"/search\""));
+    assert!(go(&app, get_req("/search")).await.1.contains("/settings#prowlarr"));
+    assert!(go(&app, form("/search", "q=x")).await.1.contains("Prowlarr n"));
+
+    let url = serve(mock::prowlarr_app()).await;
+    let test = async |fields: &str| go(&app, form("/settings/prowlarr/test", fields)).await.1;
+    assert!(test(&format!("url={url}&key={PROWLARR_KEY}")).await.contains("2 indexeurs activés"));
+    assert!(test(&format!("url={url}&key=x")).await.contains("refuse la clé"));
+    assert!(st.store.setting("prowlarr").unwrap().is_none());
+
+    let save = async |fields: &str| go(&app, form("/settings/prowlarr", fields)).await;
+    for bad in [format!("url={url}&key="), "url=nowhere&key=k".to_string()] {
+        let (status, page) = save(&bad).await;
+        assert!(status == StatusCode::UNPROCESSABLE_ENTITY && page.contains("Rien n"), "{bad}");
+    }
+    assert_eq!(save(&format!("url={url}/&key=+{PROWLARR_KEY}+")).await.0, StatusCode::SEE_OTHER);
+    assert!(home().await.contains("href=\"/search\""));
+    let page = go(&app, get_req("/settings")).await.1;
+    assert!(page.contains(&url) && page.contains("Inchangé si vide"));
+    // Left empty, the key is the saved one, but never for another server.
+    assert!(test(&format!("url={url}&key=")).await.contains("2 indexeurs"));
+    assert!(test("url=http://127.0.0.1:9&key=").await.contains("saisissez à nouveau la clé"));
+
+    // An empty address removes it all.
+    assert_eq!(save("url=&key=").await.0, StatusCode::SEE_OTHER);
+    assert!(st.store.setting("prowlarr").unwrap().is_none());
+}
+
+#[tokio::test]
+async fn results_are_sorted_filtered_then_sent() {
+    let (app, st) = searching().await;
+    let page = go(&app, form("/search", "q=The+Hills")).await.1;
+    let at = |page: &str, title: &str| page.find(&format!("title=\"The.Hills.{title}.Demo\""));
+    assert!(page.contains("6 résultats") && page.contains("name=\"kind\""));
+    assert!(at(&page, "1080p.WEB") < at(&page, "2160p.WEB") && at(&page, "2160p.WEB") < at(&page, "2160p.WEB.Usenet"));
+
+    let search = item(&page, "The.Hills.1080p.WEB.Demo").split('-').next().unwrap().to_string();
+    let shown = async |rest: &str| go(&app, get_req(&format!("/search/results?search={search}{rest}"))).await.1;
+    let sized = shown("&sort=size&kind=").await;
+    assert!(at(&sized, "2160p.WEB.Usenet") < at(&sized, "2160p.WEB") && at(&sized, "2160p.WEB.Usenet").is_some());
+    let nzb = shown("&sort=date&kind=sabnzbd").await;
+    assert!(nzb.contains("2 résultats") && at(&nzb, "2160p.WEB").is_none() && nzb.contains("name=\"kind\""));
+    // A number stays that of its result, whatever the order.
+    assert_eq!(item(&nzb, "The.Hills.2160p.WEB.Usenet.Demo"), item(&page, "The.Hills.2160p.WEB.Usenet.Demo"));
+
+    // Instance 1 is SABnzbd, instance 2 is qBittorrent: the file of a torrent, a magnet link, the address of an NZB.
+    let long = "The.Hills.1080p.BluRay.With.A.Really.Very.Long.Name.To.Check.That.The.Table.Cuts.It.Properly.Demo";
+    for (title, id, other) in
+        [("The.Hills.2160p.WEB.Demo", 2, 1), (long, 2, 1), ("The.Hills.2160p.WEB.Usenet.Demo", 1, 2)]
+    {
+        let item = item(&page, title);
+        let dialog = go(&app, get_req(&format!("/search/send?item={item}"))).await.1;
+        assert!(
+            dialog.contains(&format!("/instances/{id}/send")) && dialog.contains("<option>tv</option>"),
+            "{dialog}"
+        );
+        let (status, _) = go(&app, form(&format!("/instances/{other}/send"), &format!("item={item}"))).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let (status, text) =
+            go(&app, form(&format!("/instances/{id}/send"), &format!("item={item}&category=tv"))).await;
+        assert!(status == StatusCode::OK && text.contains("Envoyé à"), "{text}");
+        let status = st.hub.snapshot(id).unwrap().status.unwrap();
+        assert!(
+            status.queue.iter().any(|q| q.name.starts_with(title) && q.category.as_deref() == Some("tv")),
+            "{title}"
+        );
+    }
+
+    let gone = item(&page, "The.Hills.720p.WEB.Demo");
+    let (status, text) = go(&app, form("/instances/2/send", &format!("item={gone}"))).await;
+    assert!(status == StatusCode::UNPROCESSABLE_ENTITY && text.contains("plus disponible"), "{text}");
+    for odd in ["", "x", "1", "1-999", "999-0"] {
+        let (status, _) = go(&app, form("/instances/2/send", &format!("item={odd}"))).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{odd}");
+    }
+    assert!(go(&app, form("/search", "q=nothing")).await.1.contains("Rien ne correspond"));
+    assert!(go(&app, form("/search", "q=+")).await.1.contains("200 caractères"));
+}
+
+/// The results of an account are its own, and only for what its instances can take.
+#[tokio::test]
+async fn results_stay_with_their_account() {
+    let (_, st) = searching().await;
+    let cookie = |name: &str, instance: i64| {
+        let access = Access { role: Role::InstanceAdmin, instances: [instance].into() };
+        st.store.create_user(name, HASH, &access).unwrap();
+        let jar = axum_extra::extract::cookie::PrivateCookieJar::new(st.key.clone());
+        cookie_of(&auth::with_local_session(jar, &st, name, HASH).into_response())
+    };
+    let (ann, bob) = (cookie("ann", 2), cookie("bob", 2));
+    let cfg = Config { auth_none: false, ..(*st.cfg).clone() };
+    let app = router(AppState { cfg: std::sync::Arc::new(cfg), ..st.clone() });
+    let page = body(send(&app, form("/search", "q=Hills"), &ann).await).await;
+    assert!(page.contains("4 résultats") && !page.contains("Usenet"), "{page}");
+    let item = item(&page, "Hills.2160p.WEB.Demo");
+    for (who, expected) in [(&bob, StatusCode::UNPROCESSABLE_ENTITY), (&ann, StatusCode::OK)] {
+        let r = send(&app, get_req(&format!("/search/send?item={item}")), who).await;
+        assert_eq!(r.status(), expected);
+        let r = send(&app, form("/instances/2/send", &format!("item={item}")), who).await;
+        assert_eq!(r.status(), expected);
+    }
+}

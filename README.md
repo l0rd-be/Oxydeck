@@ -34,6 +34,7 @@ It is one Rust binary with its pages, styles and scripts built in, and a SQLite 
 - SABnzbd and qBittorrent 4 or 5, as many instances of each as needed
 - Live speeds, charts, queue, history and disk space
 - Every torrent of qBittorrent, seeding ones included, with its ratio
+- Search of the indexers through Prowlarr, with the results sent to an instance
 - Add by link or file, pause, limit, reorder, delete and retry
 - Local accounts and OpenID Connect sign-in, with three roles
 - Browser notifications, twelve languages, light and dark themes, phones included

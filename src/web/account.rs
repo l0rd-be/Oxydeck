@@ -151,6 +151,11 @@ impl Me {
         Me { account: Some(account), access, ..self }
     }
 
+    /// Names this account among all of them.
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
     /// Action on the installation; for an instance, see `access`.
     pub fn can(&self, action: Action) -> bool {
         self.access.can(action)

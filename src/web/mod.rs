@@ -5,6 +5,7 @@ pub mod auth;
 mod downloads;
 pub mod oidc;
 mod pages;
+mod search;
 pub mod settings;
 pub mod setup;
 mod users;
@@ -56,7 +57,7 @@ use rust_embed::Embed;
 use std::sync::Arc;
 use tower_http::compression::{CompressionLayer, DefaultPredicate, Predicate, predicate::NotForContentType};
 
-use crate::{config::Config, hub::Hub, releases::Releases, store::Store};
+use crate::{config::Config, hub::Hub, prowlarr::Searches, releases::Releases, store::Store};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -66,6 +67,7 @@ pub struct AppState {
     pub key: Key,
     pub http: reqwest::Client,
     pub releases: Releases,
+    pub searches: Searches,
     /// Oxydeck's repository URL, empty if there is none.
     pub repository: String,
     /// Issuer, its published configuration and until when it is used.
@@ -88,6 +90,7 @@ impl AppState {
             hub,
             key,
             releases: Releases::new(http.clone()),
+            searches: Searches::default(),
             repository: crate::REPOSITORY.into(),
             http,
             oidc_discovery: Default::default(),
@@ -195,6 +198,10 @@ pub fn router(st: AppState) -> Router {
         .route("/instances/{id}/categories", get(downloads::categories))
         .route("/instances/{id}/add", post(downloads::add))
         .route("/instances/{id}/add-file", post(downloads::add_file).layer(file_limit))
+        .route("/instances/{id}/send", post(downloads::send_found))
+        .route("/search", get(search::page).post(search::search))
+        .route("/search/results", get(search::results))
+        .route("/search/send", get(search::send_dialog))
         .route("/notifications", get(pages::ends))
         .route("/setup", get(setup::account_page).post(setup::create_account))
         .route("/setup/instance", get(setup::instance_page).post(setup::create_instance))
@@ -211,6 +218,8 @@ pub fn router(st: AppState) -> Router {
         .route("/settings/disk", post(settings::save_disk))
         .route("/settings/webhook", post(settings::save_webhook))
         .route("/settings/webhook/test", post(settings::test_webhook))
+        .route("/settings/prowlarr", post(settings::save_prowlarr))
+        .route("/settings/prowlarr/test", post(settings::test_prowlarr))
         .route("/settings/oidc", post(settings::save_oidc))
         .route("/settings/oidc/test", post(settings::test_oidc))
         .route("/settings/oidc/lists", post(settings::oidc_lists))

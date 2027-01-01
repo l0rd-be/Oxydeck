@@ -73,7 +73,7 @@ async fn the_disk_size_is_typed_checked_and_drawn() {
 }
 
 /// One instance of each type, served by the fake servers. SABnzbd is 1, qBittorrent is 2.
-async fn with_mocks(auth_none: bool) -> (Router, AppState) {
+pub(super) async fn with_mocks(auth_none: bool) -> (Router, AppState) {
     use crate::{
         clients::mock_tests::{mock, serve},
         store::{Kind, NewInstance},

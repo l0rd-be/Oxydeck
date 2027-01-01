@@ -1,0 +1,31 @@
+{% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>
+{% else if rows.is_empty() %}<section class="empty"><p>{{ t!("Nothing matches “{0}”", self.query) }}</p></section>
+{% else %}
+<section class="panel found">
+  <form class="filters" hx-get="/search/results" hx-trigger="change" hx-target="#found">
+    <input type="hidden" name="search" value="{{ search }}">
+    <p class="muted">{{ tn!(self.total, "{0} result|{0} results", self.total) }}{% if self.total > self.rows.len() as u64 %}<span class="sub">{{ t!("The first {0} are shown", self.rows.len()) }}</span>{% endif %}</p>
+    {% if self.both %}<label>{{ t!("Type") }}
+      <select name="kind" id="found-kind">{% for (code, label) in self.kinds() %}<option value="{{ code }}"{% if code == self.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>{% endif %}
+    <label>{{ t!("Sort") }}
+      <select name="sort" id="found-sort">{% for (code, label) in self.orders() %}<option value="{{ code }}"{% if code == self.order %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+  </form>
+  <table class="table stack">
+    <thead><tr><th>{{ t!("Name") }}</th><th class="chips">{{ t!("Type") }}</th><th class="num">{{ t!("Size") }}</th><th class="num">{{ t!("Seeds / peers") }}</th><th>{{ t!("Published") }}</th><th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="name" title="{{ r.title }}">{{ r.title }}<span class="sub">{{ r.indexer }}</span></td>
+        <td class="chips"><span class="badge">{{ r.kind }}</span></td>
+        <td class="num">{{ r.size }}</td>
+        <td class="num">{% if !r.seeds.is_empty() %}<span title="{{ t!("Seeds: {0}, peers: {1}", r.seeds, r.peers) }}">{{ r.seeds }} <span class="muted">/ {{ r.peers }}</span></span>{% endif %}</td>
+        <td><time data-ts="{{ r.published_ms }}"></time></td>
+        <td class="act"><button type="button" class="icon-btn" id="send-{{ r.item }}" data-dialog="send-dialog" data-src="/search/send?item={{ r.item }}" title="{{ t!("Send to an instance") }}" aria-label="{{ t!("Send {0} to an instance", r.title) }}">{{ crate::web::icon("plus") }}</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

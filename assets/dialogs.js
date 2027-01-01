@@ -49,6 +49,8 @@
     const ended = $("history");
     if (ended) htmx.ajax("GET", ended.getAttribute("hx-get"), { source: ended, target: ended, swap: "outerHTML" });
     if ($("users")) return htmx.ajax("GET", "/users", { source: "#users", target: "#users", select: "#users", swap: "outerHTML" });
+    // The results of a search: nothing of them changes.
+    if (!$("queue") && !$("fleet")) return;
     const [target, select, swap] = $("queue") ? ["#queue", "#queue > *", "innerHTML settle:0ms"] : ["#fleet", "#fleet", "outerHTML"];
     return htmx.ajax("GET", location.pathname, { source: target, target, select, swap });
   };

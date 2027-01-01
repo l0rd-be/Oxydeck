@@ -91,6 +91,29 @@
   </details>
 </section>
 
+<section class="panel form-panel" id="prowlarr">
+  <details class="fold" {% if prowlarr_error.is_some() || saved == "prowlarr" %}open{% endif %}>
+  <summary><h2>{{ crate::web::icon("search") }}{{ t!("Search with Prowlarr") }}</h2>{{ crate::web::icon_as("chevron-down", "chev") }}</summary>
+  {% if let Some(err) = prowlarr_error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if saved == "prowlarr" %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
+  <form method="post" action="/settings/prowlarr" class="form" id="prowlarr-form">
+    <label>{{ t!("Address") }}
+      <input name="url" type="url" value="{{ prowlarr }}" autocomplete="off" placeholder="{{ crate::prowlarr::ADDRESS }}">
+      {% if has_key %}<span class="note">{{ t!("Empty, it removes Prowlarr from Oxydeck") }}</span>{% endif %}
+    </label>
+    <label>{{ t!("API key") }}
+      <input name="key" type="password" autocomplete="new-password" {% if has_key %}placeholder="{{ t!("Unchanged if empty") }}"{% endif %}>
+      <span class="note">{{ t!("In Prowlarr: Settings, General, Security") }}</span>
+    </label>
+    <div class="form-actions">
+      <button class="btn primary">{{ t!("Save") }}</button>
+      <button class="btn ghost" type="button" hx-post="/settings/prowlarr/test" hx-include="#prowlarr-form" hx-target="#prowlarr-result">{{ crate::web::icon("plug") }}{{ t!("Test") }}</button>
+    </div>
+    <div id="prowlarr-result" aria-live="polite"></div>
+  </form>
+  </details>
+</section>
+
 <section class="panel form-panel" id="oidc">
   {# Folded unless there is something to read in it: an error or the confirmation of a save. #}
   <details class="fold" {% if error.is_some() || saved == "oidc" %}open{% endif %}>

@@ -21,12 +21,17 @@ use crate::clients::{Client, ItemAction, Limit, Status};
 use crate::hub::Snapshot;
 use crate::i18n::{msg, t, told};
 use crate::options;
+use crate::prowlarr::Prowlarr;
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind, NewInstance};
 use crate::units;
 
 pub fn nav(st: &AppState, active: &'static str) -> Nav {
-    let instances = visible(st).unwrap_or_default().into_iter().map(|i| {
+    let visible = visible(st).unwrap_or_default();
+    let me = account::me().unwrap_or_default();
+    let search =
+        visible.iter().any(|i| i.enabled && me.can_control(i.id)) && matches!(Prowlarr::saved(&st.store), Ok(Some(_)));
+    let instances = visible.into_iter().map(|i| {
         let (state, state_label) = state_of(&i, &st.hub.snapshot(i.id).unwrap_or_default());
         NavInstance { id: i.id, name: i.name, state, state_label }
     });
@@ -34,7 +39,8 @@ pub fn nav(st: &AppState, active: &'static str) -> Nav {
         active,
         instance: 0,
         instances: instances.collect(),
-        me: account::me().unwrap_or_default(),
+        search,
+        me,
         look: account::look(),
         repository: st.repository.clone(),
         update: own_update(st),

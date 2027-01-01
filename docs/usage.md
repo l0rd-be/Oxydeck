@@ -115,6 +115,18 @@ SABnzbd resumes on its own a paused download whose priority changes.
 - A magnet pasted into "Add an NZB" switches the dialog to qBittorrent
 - "Link sent" means the software accepted the link, not that the download succeeded
 
+## Searching the indexers
+
+Oxydeck searches through [Prowlarr](https://prowlarr.com), which knows the indexers and their accounts. Once its address
+and its API key are in Settings, "Search" appears in the menu of whoever can control an instance.
+
+- A search is sent when asked for, never while typing: each one counts for the limits of the indexers. Prowlarr waits
+  for the slowest of them, up to 50 seconds
+- Torrents go to qBittorrent, NZBs to SABnzbd. Only what one of your instances can take is listed
+- Sorting the results, or keeping one kind, does not ask the indexers again. The first 200 are shown
+- The results can be sent for 30 minutes, or until Oxydeck restarts
+- When an indexer does not answer, Prowlarr leaves it out without saying so: its own page tells which one fails
+
 ## Deleting a download
 
 Files stay on disk by default; "Delete the files already downloaded too" erases them for good, and is unticked each
@@ -211,6 +223,7 @@ For global admins, shared by every account.
 | Disk warning, amber | 1 to 99 % free | 15 % |
 | Disk critical, red | 1 to 99 %, below the warning | 5 % |
 | Notifications by webhook | see [By webhook](#by-webhook) | off |
+| Search with Prowlarr | see [Searching the indexers](#searching-the-indexers) | not set |
 | OpenID Connect sign-in | see [Accounts and sign-in](accounts.md#openid-connect-sign-in) | environment variables |
 
 The interval applies to readings, pages and charts without a restart.

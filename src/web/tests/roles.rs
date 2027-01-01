@@ -20,6 +20,8 @@ enum Rule {
     Control,
     /// General admin, on the instance in the address.
     Manage,
+    /// Control at least one instance.
+    Search,
     /// General admin.
     Admin,
 }
@@ -50,6 +52,11 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/instances/{id}/limits/alternative/values", Control),
     ("post", "/instances/{id}/queue", Control),
     ("get", "/instances/{id}/history", View),
+    ("post", "/instances/{id}/send", Control),
+    ("get", "/search", Search),
+    ("post", "/search", Search),
+    ("get", "/search/results", Search),
+    ("get", "/search/send", Search),
     ("post", "/instances/{id}/history", View),
     ("post", "/instances/{id}/downloads/delete", Control),
     ("get", "/instances/{id}/queue/ids", Control),
@@ -84,6 +91,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/settings/reannounce", Admin),
     ("post", "/settings/disk", Admin),
     ("post", "/settings/webhook", Admin),
+    ("post", "/settings/prowlarr", Admin),
+    ("post", "/settings/prowlarr/test", Admin),
     ("post", "/settings/webhook/test", Admin),
     ("post", "/settings/oidc", Admin),
     ("post", "/settings/oidc/test", Admin),
@@ -169,7 +178,7 @@ fn refusal(rule: Rule, role: Role, id: i64) -> Option<StatusCode> {
         Role::Admin => not_found.filter(|_| on_instance && id == MISSING),
         _ if on_instance && id != MINE => not_found,
         Role::InstanceAdmin => forbidden.filter(|_| matches!(rule, Manage | Admin)),
-        Role::Viewer => forbidden.filter(|_| matches!(rule, Control | Manage | Admin)),
+        Role::Viewer => forbidden.filter(|_| matches!(rule, Control | Manage | Search | Admin)),
     }
 }
 

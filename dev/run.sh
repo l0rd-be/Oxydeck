@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts a development setup of Oxydeck. Two choices:
-#   dev/run.sh demo      fake SABnzbd and qBittorrent (cargo run --example mock), then Oxydeck from source,
+#   dev/run.sh demo      fake SABnzbd, qBittorrent and Prowlarr (cargo run --example mock), then Oxydeck from source,
 #                        with an admin (demo / demo) and the four instances already set
 #   dev/run.sh compose   real SABnzbd and qBittorrent in containers, with Oxydeck built from the Dockerfile
 #   dev/run.sh down      stops the compose stack, keeping its volumes
@@ -37,7 +37,7 @@ case "${1:-demo}" in
     target/debug/examples/mock &
     mock=$!
     trap 'kill "$mock" 2>/dev/null || true' EXIT
-    echo "Fake servers: SABnzbd on http://127.0.0.1:8085 and 8087 (API key demo-sab), qBittorrent on http://127.0.0.1:8086 and 8088 (demo / demo-qbit)"
+    echo "Fake servers: SABnzbd on http://127.0.0.1:8085 and 8087 (API key demo-sab), qBittorrent on http://127.0.0.1:8086 and 8088 (demo / demo-qbit), Prowlarr on http://127.0.0.1:8089 (API key demo-prowlarr)"
     url="${OXYDECK_PUBLIC_URL:-http://127.0.0.1:8080}"
     # An admin fixed by the environment, demo / demo, unless the caller chose its own or no sign-in at all.
     if [ -z "${OXYDECK_AUTH:-}${OXYDECK_ADMIN_USER:-}" ]; then
@@ -63,6 +63,7 @@ case "${1:-demo}" in
       add 8086 qBittorrent qbittorrent demo-qbit
       add 8087 "SABnzbd 2" sabnzbd demo-sab
       add 8088 "qBittorrent 2" qbittorrent demo-qbit
+      grep -q 'href="/search"' <<<"$there" || post "$url/settings/prowlarr" -d url=http://127.0.0.1:8089 -d key=demo-prowlarr
     ) &
     OXYDECK_SECRET_KEY_FILE="$key" \
     OXYDECK_DATA_DIR="${OXYDECK_DATA_DIR:-./data/dev}" \

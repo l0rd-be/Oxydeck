@@ -6,6 +6,7 @@ mod crypto;
 mod hub;
 mod i18n;
 mod options;
+mod prowlarr;
 mod releases;
 mod store;
 mod units;

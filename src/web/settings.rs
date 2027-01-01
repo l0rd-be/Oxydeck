@@ -23,8 +23,9 @@ use super::{
 };
 use crate::{
     config::{OidcConfig, clean_group},
-    i18n::{lang, msg, t, told},
+    i18n::{lang, msg, t, tn, told},
     options::{self, Thresholds},
+    prowlarr::Prowlarr,
     store::normalize_url,
     webhook::Webhook,
 };
@@ -159,6 +160,8 @@ struct Shown {
     disk_error: Option<String>,
     hook: Option<Webhook>,
     hook_error: Option<String>,
+    prowlarr: Option<String>,
+    prowlarr_error: Option<String>,
     saved: String,
 }
 
@@ -181,7 +184,11 @@ fn page(st: &AppState, shown: Shown) -> Response {
         },
         None => OidcFields::default(),
     });
-    let status = if shown.oidc_error.is_some() || shown.disk_error.is_some() || shown.hook_error.is_some() {
+    let status = if shown.oidc_error.is_some()
+        || shown.disk_error.is_some()
+        || shown.hook_error.is_some()
+        || shown.prowlarr_error.is_some()
+    {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK
@@ -197,6 +204,14 @@ fn page(st: &AppState, shown: Shown) -> Response {
     let mut hook = shown.hook.or(known_hook).unwrap_or_else(Webhook::offered);
     // What was typed too: it may be a token, and the page would show it.
     hook.headers.clear();
+    let (known_prowlarr, prowlarr_error) = match Prowlarr::saved(&st.store) {
+        Ok(p) => (p, shown.prowlarr_error),
+        Err(e) => {
+            let unreadable = t!("The settings of Prowlarr can't be read, enter them again: {0}", told(&e));
+            (None, shown.prowlarr_error.or(Some(unreadable)))
+        }
+    };
+    let has_key = known_prowlarr.is_some();
     // The page doesn't wait for the issuer: its lists come afterwards.
     let offered_lists = lists(&form.groups_claim, None);
     let view = SettingsPage {
@@ -210,6 +225,9 @@ fn page(st: &AppState, shown: Shown) -> Response {
         hook,
         has_headers,
         hook_error,
+        prowlarr: shown.prowlarr.or(known_prowlarr.map(|p| p.url)).unwrap_or_default(),
+        has_key,
+        prowlarr_error,
         form,
         has_secret,
         lists: offered_lists,
@@ -360,6 +378,34 @@ pub async fn test_webhook(_: ManagesSettings, State(st): State<AppState>, Form(f
     let sent = async { typed.checked(known.as_ref(), forget)?.test().await }.await;
     render(match sent {
         Ok(code) => TestResult::passed(t!("Sent: the address answered HTTP {0}", code), None),
+        Err(e) => TestResult::failed(told(&e)),
+    })
+}
+
+/// The address alone removes Prowlarr when it is empty.
+pub async fn save_prowlarr(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<Prowlarr>) -> Response {
+    let url = f.url.clone();
+    let known = Prowlarr::saved(&st.store).unwrap_or_default();
+    let done = if url.trim().is_empty() {
+        Prowlarr::forget(&st.store)
+    } else {
+        f.checked(known.as_ref()).and_then(|p| p.save(&st.store))
+    };
+    match done {
+        Ok(()) => Redirect::to("/settings?saved=prowlarr#prowlarr").into_response(),
+        Err(e) => {
+            let prowlarr_error = Some(t!("Nothing was saved: {0}", told(&e)));
+            page(&st, Shown { prowlarr: Some(url), prowlarr_error, ..Shown::default() })
+        }
+    }
+}
+
+/// Asks for the indexers with what is typed, saved or not.
+pub async fn test_prowlarr(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<Prowlarr>) -> Response {
+    let known = Prowlarr::saved(&st.store).unwrap_or_default();
+    let count = async { f.checked(known.as_ref())?.test().await }.await;
+    render(match count {
+        Ok(n) => TestResult::passed(t!("Connected"), Some(tn!(n, "{0} indexer enabled|{0} indexers enabled", n))),
         Err(e) => TestResult::failed(told(&e)),
     })
 }

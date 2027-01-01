@@ -11,6 +11,7 @@ use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, 
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
 use crate::options::{self, Thresholds};
+use crate::prowlarr::{Found, Order};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
 use crate::units::{self, decimal};
@@ -113,6 +114,8 @@ pub struct Nav {
     /// Instance whose page is open, 0 otherwise.
     pub instance: i64,
     pub instances: Vec<NavInstance>,
+    /// Prowlarr is set, and this account can add a download.
+    pub search: bool,
     pub me: Me,
     pub look: Look,
     pub repository: String,
@@ -1190,6 +1193,111 @@ pub struct CategoryDialog {
     pub list: Vec<String>,
 }
 
+#[derive(Template)]
+#[template(path = "search.html")]
+pub struct SearchPage {
+    pub nav: Nav,
+    /// Prowlarr is set.
+    pub set: bool,
+}
+
+pub struct FoundRow {
+    /// Number of the search and of the result: all that the page knows of its link.
+    pub item: String,
+    pub title: String,
+    pub indexer: String,
+    pub kind: &'static str,
+    pub size: String,
+    pub published_ms: i64,
+    /// Empty if unknown.
+    pub seeds: String,
+    pub peers: String,
+}
+
+/// Results of a search, also served alone in another order.
+#[derive(Default, Template)]
+#[template(path = "found.html")]
+pub struct FoundList {
+    pub search: u64,
+    pub query: String,
+    pub rows: Vec<FoundRow>,
+    /// Those of the chosen kind, shown or not.
+    pub total: u64,
+    /// Both kinds are there: one can be chosen.
+    pub both: bool,
+    pub kind: &'static str,
+    pub order: &'static str,
+    pub error: Option<String>,
+}
+
+impl FoundList {
+    /// Rows on the page: further down, a more precise search does better.
+    const SHOWN: usize = 200;
+
+    pub fn new(search: u64, query: &str, found: &[Found], order: Order, kind: Option<Kind>) -> Self {
+        let has = |k: Kind| found.iter().any(|f| f.kind == k);
+        // Each keeps its number, whatever the order.
+        let mut list: Vec<_> = found.iter().enumerate().filter(|(_, f)| kind.is_none_or(|k| k == f.kind)).collect();
+        list.sort_by_key(|(_, f)| order.rank(f));
+        let count = |n: Option<u64>| n.map(|n| n.to_string()).unwrap_or_default();
+        let rows = list.iter().take(Self::SHOWN).map(|(n, f)| FoundRow {
+            item: format!("{search}-{n}"),
+            title: f.title.clone(),
+            indexer: f.indexer.clone(),
+            kind: if f.kind == Kind::Qbittorrent { "Torrent" } else { "NZB" },
+            size: if f.size == 0 { String::new() } else { fmt_bytes(f.size) },
+            published_ms: f.published_ms,
+            seeds: count(f.seeds),
+            peers: count(f.peers),
+        });
+        FoundList {
+            search,
+            query: query.into(),
+            rows: rows.collect(),
+            total: list.len() as u64,
+            both: has(Kind::Qbittorrent) && has(Kind::Sabnzbd),
+            kind: kind.map_or("", Kind::as_str),
+            order: order.code(),
+            error: None,
+        }
+    }
+
+    pub fn failed(why: String) -> Self {
+        FoundList { error: Some(why), ..Self::default() }
+    }
+
+    fn orders(&self) -> [(&'static str, String); 3] {
+        [
+            (Order::Seeds.code(), t!("Most seeds")),
+            (Order::Size.code(), t!("Largest")),
+            (Order::Date.code(), t!("Most recent")),
+        ]
+    }
+
+    fn kinds(&self) -> [(&'static str, String); 3] {
+        [
+            ("", t!("[[kind]] All")),
+            (Kind::Qbittorrent.as_str(), "Torrent".into()),
+            (Kind::Sabnzbd.as_str(), "NZB".into()),
+        ]
+    }
+}
+
+/// Where to send a result of the search.
+#[derive(Template)]
+#[template(path = "send_dialog.html")]
+pub struct SendDialog {
+    pub item: String,
+    pub title: String,
+    pub indexer: String,
+    /// The instances that can take it: ID and name.
+    pub instances: Vec<(i64, String)>,
+    pub chosen: i64,
+    pub categories: Vec<String>,
+    /// Why there are no categories, otherwise empty.
+    pub warning: String,
+}
+
 /// The warnings of SABnzbd, for their dialog.
 #[derive(Template)]
 #[template(path = "warnings_dialog.html")]
@@ -1445,6 +1553,10 @@ pub struct SettingsPage {
     pub hook: Webhook,
     pub has_headers: bool,
     pub hook_error: Option<String>,
+    /// Address of Prowlarr, as typed in case of error; its key never comes back.
+    pub prowlarr: String,
+    pub has_key: bool,
+    pub prowlarr_error: Option<String>,
     pub form: OidcFields,
     /// Scope and claim fields, also served alone once the issuer has given its lists.
     pub lists: OidcLists,

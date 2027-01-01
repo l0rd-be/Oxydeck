@@ -1,0 +1,20 @@
+{% import "macros.html" as m %}
+{# Content of #send-dialog, asked for again when another instance is chosen: each has its own categories. #}
+<form class="form" data-url="/instances/{{ chosen }}/send">
+  <h2 id="send-title">{{ t!("Send to an instance") }}</h2>
+  <p class="target"><b>{{ title }}</b><span class="sub">{{ indexer }}</span></p>
+  <input type="hidden" name="item" value="{{ item }}">
+  <label>{{ t!("Instance") }}
+    <select name="instance" id="send-instance" hx-get="/search/send" hx-include="closest form" hx-target="#send-dialog">
+      {% for (id, name) in instances %}<option value="{{ id }}"{% if *id == self.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ t!("Category") }}
+    <select name="category">
+      <option value="">{{ t!("none") }}</option>
+      {% for c in categories %}<option>{{ c }}</option>{% endfor %}
+    </select>
+    {% if !warning.is_empty() %}<span class="note">{{ warning }}</span>{% endif %}
+  </label>
+  {% call m::dialog_end(t!("Send"), false) %}{% endcall %}
+</form>

@@ -5,6 +5,9 @@
 - The API key of SABnzbd travels in the body of the requests, never in their address, which ends up in access logs
 - An added link often holds a personal key. Oxydeck hands it over without opening it, and writes it neither to the
   database, nor to the logs, nor to an error message
+- The links of a search hold the API key of Prowlarr, which opens all of it. They stay on the server: the page gets a
+  number, and Oxydeck fetches the file itself to hand it over. It calls only the address saved for Prowlarr; when
+  Prowlarr answers with the address of an indexer, that one is handed over without being opened, like an added link
 - Every change must come from Oxydeck's own address (`Origin` header)
 - A session lasts 12 hours, or 30 days with "Remember me", which is ticked by default. An OpenID Connect session always
   lasts 12 hours, and ends at once when OpenID Connect is turned off or moves to another issuer

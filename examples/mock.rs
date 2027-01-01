@@ -1,5 +1,5 @@
-//! Two fake SABnzbd and two fake qBittorrent, to try Oxydeck without touching the real ones: `cargo run --example mock`.
-//! They take four ports in a row, SABnzbd then qBittorrent, twice. A port as argument changes the first one.
+//! Two fake SABnzbd, two fake qBittorrent and a fake Prowlarr, to try Oxydeck without touching the real ones: `cargo run --example mock`.
+//! They take five ports in a row, SABnzbd then qBittorrent, twice, then Prowlarr. A port as argument changes the first one.
 //!
 //! They only answer the calls Oxydeck makes, on 127.0.0.1. Everything is made up and kept in memory:
 //! the queues advance every second and refill, except what has been deleted, and rerunning the command starts from scratch.
@@ -24,6 +24,7 @@ const PORT: u16 = 8085;
 const SAB_VERSION: &str = "5.1.3";
 const QBIT_VERSION: &str = "v5.3.1";
 pub const SAB_KEY: &str = "demo-sab";
+pub const PROWLARR_KEY: &str = "demo-prowlarr";
 pub const QBIT_USER: &str = "demo";
 pub const QBIT_PASSWORD: &str = "demo-qbit";
 /// Session cookie, named as in qBittorrent 5.2 and later.
@@ -101,6 +102,10 @@ fn nzb_name(data: &[u8], file_name: &str) -> Option<String> {
 }
 
 type Fields = HashMap<String, String>;
+
+fn field<'a>(f: &'a Fields, name: &str) -> &'a str {
+    f.get(name).map_or("", String::as_str)
+}
 
 /// A form, with the name and content of its file if it has one.
 struct Sent {
@@ -837,9 +842,6 @@ impl Qbit {
 type Qb = State<Arc<Mutex<Qbit>>>;
 
 pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
-    fn field<'a>(f: &'a Fields, name: &str) -> &'a str {
-        f.get(name).map_or("", String::as_str)
-    }
     fn limit(f: &Fields) -> f64 {
         f.get("limit").and_then(|v| v.parse().ok()).unwrap_or(0.0)
     }
@@ -991,6 +993,81 @@ async fn qbit_login(Form(f): Form<Fields>) -> Response {
 
 // ---- Start-up ----
 
+/// Like the real one: every link leads back to it, with its key. A search finds made-up names that begin with what was
+/// typed, and nothing for "nothing".
+pub fn prowlarr_app() -> Router {
+    Router::new()
+        .route(
+            "/api/v1/indexer",
+            get(async |h: HeaderMap| prowlarr(&h, || json!([{"enable": true}, {"enable": true}, {"enable": false}]))),
+        )
+        .route(
+            "/api/v1/search",
+            get(async |h: HeaderMap, Query(q): Query<Fields>| {
+                tokio::time::sleep(Duration::from_millis(700)).await;
+                let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
+                prowlarr(&h, || releases(host, field(&q, "query")))
+            }),
+        )
+        .route("/{indexer}/download", get(prowlarr_download))
+}
+
+fn prowlarr(headers: &HeaderMap, answer: impl FnOnce() -> Value) -> Response {
+    if headers.get("x-api-key").is_none_or(|k| k != PROWLARR_KEY) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    Json(answer()).into_response()
+}
+
+fn releases(host: &str, query: &str) -> Value {
+    if query == "nothing" {
+        return json!([]);
+    }
+    let start = query.split_whitespace().collect::<Vec<_>>().join(".");
+    // End of the name, kind of link, size in GiB, age in hours, seeds and peers.
+    let list = [
+        ("2160p.WEB.Demo", "torrent", 14.2, 30.0, Some((412, 38))),
+        ("1080p.WEB.Demo", "torrent", 4.1, 52.0, Some((1260, 95))),
+        (
+            "1080p.BluRay.With.A.Really.Very.Long.Name.To.Check.That.The.Table.Cuts.It.Properly.Demo",
+            "magnet",
+            9.7,
+            2200.0,
+            Some((57, 4)),
+        ),
+        ("720p.WEB.Demo", "gone", 1.9, 9000.0, Some((0, 1))),
+        ("2160p.WEB.Usenet.Demo", "nzb", 15.0, 31.0, None),
+        ("1080p.WEB.Usenet.Demo", "nzb", 4.3, 700.0, None),
+    ];
+    let found = list.iter().map(|(end, link, size, age, peers)| {
+        let title = format!("{start}.{end}");
+        let mut url = reqwest::Url::parse(&format!("http://{host}/1/download")).unwrap();
+        url.query_pairs_mut().append_pair("apikey", PROWLARR_KEY).append_pair("link", link).append_pair("file", &title);
+        let usenet = *link == "nzb";
+        json!({
+            "guid": title, "title": title, "size": (size * GIB) as u64, "ageMinutes": age * 60.0,
+            "indexer": if usenet { "Demo Usenet" } else { "Demo Torrents" },
+            "protocol": if usenet { "usenet" } else { "torrent" },
+            "seeders": peers.map(|p| p.0), "leechers": peers.map(|p| p.1),
+            if *link == "magnet" { "magnetUrl" } else { "downloadUrl" }: url.as_str(),
+        })
+    });
+    Value::Array(found.collect())
+}
+
+/// The file of a torrent, otherwise a redirect: a magnet link, or the site of the indexer.
+async fn prowlarr_download(Query(q): Query<Fields>) -> Response {
+    let file = field(&q, "file");
+    let to = match field(&q, "link") {
+        _ if field(&q, "apikey") != PROWLARR_KEY => return StatusCode::UNAUTHORIZED.into_response(),
+        "gone" => return StatusCode::GONE.into_response(),
+        "torrent" => return format!("d4:infod6:lengthi1e4:name{}:{file}ee", file.len()).into_response(),
+        "magnet" => format!("magnet:?xt=urn:btih:{:040x}&dn={file}", file.len()),
+        _ => format!("https://indexer.example/get/{file}.nzb?key=demo-indexer"),
+    };
+    (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, to)]).into_response()
+}
+
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let (mut sabs, mut qbits) = ([Sab::demo(), Sab::demo()], [Qbit::demo(), Qbit::demo()]);
@@ -1015,7 +1092,10 @@ async fn main() -> std::io::Result<()> {
         servers.spawn(async { axum::serve(sab_port, sab_app(sab)).await });
         servers.spawn(async { axum::serve(qbit_port, qbit_app(qbit)).await });
     }
-    println!("Add them in Oxydeck, Instances page. Ctrl+C to stop.");
+    let prowlarr_port = TcpListener::bind(("127.0.0.1", first + 4)).await?;
+    println!("Fake Prowlarr    : http://{}  API key: {PROWLARR_KEY}", prowlarr_port.local_addr()?);
+    servers.spawn(async { axum::serve(prowlarr_port, prowlarr_app()).await });
+    println!("Add them in Oxydeck, Instances page, and Prowlarr in its settings. Ctrl+C to stop.");
     let clock = async {
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {
