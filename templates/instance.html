@@ -271,5 +271,5 @@
 {% include "add_dialog.html" %}
 {# Filled in by dialogs.js when the instance is edited. #}
 {% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% if !s.card.is_qbit %}<dialog class="modal" id="warnings-dialog" aria-labelledby="warnings-title"></dialog>{% endif %}{% endif %}
-{% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if s.card.is_qbit %}{% include "recheck_dialog.html" %}{% else %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
+{% if s.can_control %}{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if s.card.is_qbit %}{% include "recheck_dialog.html" %}<dialog class="modal" id="alt-limits-dialog" aria-labelledby="alt-limits-title"></dialog>{% else %}{% include "clear_dialog.html" %}{% endif %}{% endif %}
 {% endblock %}

@@ -154,6 +154,8 @@ pub struct CardView {
     pub up_limited: bool,
     /// Which pair of limits is in force; `None` where there is only one.
     pub alt_limits: Option<bool>,
+    /// The values of the alternative pair while it is not in force, download then upload.
+    pub alt_pair: Option<(String, String)>,
     pub state: &'static str,
     pub state_label: String,
     pub speed: Value,
@@ -222,6 +224,7 @@ impl CardView {
             up: Value::new(live.and_then(|s| s.up_bps), fmt_speed),
             up_limit: Value(st.and_then(|s| s.up_limit.as_ref()).map(fmt_limit)),
             alt_limits: st.and_then(|s| s.alt_limits),
+            alt_pair: st.and_then(|s| s.alt_pair.as_ref()).map(|(down, up)| (fmt_limit(down), fmt_limit(up))),
             up_limited: st.and_then(|s| s.up_limit.as_ref()).is_some_and(|l| *l != Limit::None),
             state,
             state_label,
@@ -1161,6 +1164,16 @@ pub struct InstanceFormPage {
 /// The empty form of "Add an instance", for the page that offers it.
 pub fn new_instance_form() -> String {
     InstanceDialog { form: InstanceFields::default(), error: None }.render().unwrap_or_default()
+}
+
+/// The alternative limits of qBittorrent, for their dialog: as typed, empty for none.
+#[derive(Template)]
+#[template(path = "alt_limits_dialog.html")]
+pub struct AltLimitsDialog {
+    pub id: i64,
+    pub name: String,
+    pub down: String,
+    pub up: String,
 }
 
 /// The warnings of SABnzbd, for their dialog.
