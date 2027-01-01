@@ -591,4 +591,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This choice goes beyond what was searched for: search again to get everything", "Valinta ylittää sen, mitä haettiin: hae uudelleen saadaksesi kaiken"),
     ("No indexer of Prowlarr can answer this search for now", "Mikään Prowlarrin indeksoija ei voi vastata tähän hakuun juuri nyt"),
     ("Clear all", "Poista valinnat"),
+    ("Indexer", "Indeksoija"),
 ];

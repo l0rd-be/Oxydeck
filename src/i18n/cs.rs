@@ -580,4 +580,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This choice goes beyond what was searched for: search again to get everything", "Tento výběr přesahuje to, co se hledalo: pro úplné výsledky hledejte znovu"),
     ("No indexer of Prowlarr can answer this search for now", "Žádný indexer Prowlarru teď nemůže na toto hledání odpovědět"),
     ("Clear all", "Zrušit výběr"),
+    ("Indexer", "Indexer"),
 ];

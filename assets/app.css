@@ -1104,6 +1104,12 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 /* Before the name, after it in the page: the name is what is read. */
 #topics .emoji { order: -1; }
 #topics input { order: -2; }
+/* In the colors of the applications that take them: qBittorrent and SABnzbd. */
+.badge.torrent { --of: light-dark(#1d6fb8, #5aaef5); }
+.badge.nzb { --of: light-dark(#8a6100, #f5c02e); }
+.badge:is(.torrent, .nzb) { color: var(--of); background: color-mix(in oklab, var(--of) 12%, transparent); border-color: color-mix(in oklab, var(--of) 40%, transparent); font-weight: 600; }
+.found time { white-space: nowrap; }
+.found .indexer { max-width: 11rem; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 /* In the margin of the two lines of a result. */
 .found .table.stack td.name { position: relative; padding-left: 2.25rem; }
 .found td.name .emoji { position: absolute; left: 0; top: 50%; translate: 0 -50%; font-size: 1.25rem; line-height: 1; }

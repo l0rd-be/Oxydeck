@@ -580,4 +580,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("This choice goes beyond what was searched for: search again to get everything", "Questa scelta va oltre ciò che è stato cercato: ripetere la ricerca per ottenere tutto"),
     ("No indexer of Prowlarr can answer this search for now", "Nessun indexer di Prowlarr può rispondere a questa ricerca per ora"),
     ("Clear all", "Deseleziona tutto"),
+    ("Indexer", "Indexer"),
 ];
