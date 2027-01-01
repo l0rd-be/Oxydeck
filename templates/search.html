@@ -31,7 +31,7 @@
       </label>
     </div>
   </div>
-  <button class="btn primary">{{ crate::web::icon("search") }}{{ t!("Search") }}</button>
+  <button class="btn primary">{% include "loupe.html" %}{{ t!("Search") }}</button>
   <p class="muted waiting" role="status">{{ t!("The indexers are answering, this can take up to a minute…") }}</p>
 </form>
 <div id="found" aria-live="polite"></div>

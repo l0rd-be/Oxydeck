@@ -1107,6 +1107,10 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 /* In the margin of the two lines of a result. */
 .found .table.stack td.name { position: relative; padding-left: 2.25rem; }
 .found td.name .emoji { position: absolute; left: 0; top: 50%; translate: 0 -50%; font-size: 1.25rem; line-height: 1; }
+.loupe .glint { opacity: 0; fill: currentColor; stroke: none; }
+.search-bar.htmx-request .glint { opacity: 0.8; animation: glint 1.7s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes glint { 0% { translate: -16px 0; } 65%, 100% { translate: 16px 0; } }
+@media (prefers-reduced-motion: reduce) { .search-bar.htmx-request .glint { opacity: 0; animation: none; } }
 .search-bar .waiting { display: none; margin: 0; }
 .search-bar.htmx-request .waiting { display: block; }
 #found:has(#found-search, .alert) { margin-top: var(--gap); }
