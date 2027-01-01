@@ -976,7 +976,7 @@ button.why { padding: 0; font: inherit; background: none; border: 0; cursor: poi
 }
 /* Above the badge on the last row of a table: below it, the card would cut the bubble. */
 .flush tr:last-child .update.why::after { top: auto; bottom: calc(100% + 0.5rem); }
-.why:is(:hover, :focus-visible, span:focus)::after { opacity: 1; visibility: visible; translate: 0; }
+.why:is(:hover, :focus-visible, span:focus, a:focus)::after { opacity: 1; visibility: visible; translate: 0; }
 @media (prefers-reduced-motion: reduce) { .why::after { transition: none; } }
 /* In the block of the queue, the bubble lines up with the figures: a long reason stays inside the block. */
 .disk-queue .much { position: relative; }

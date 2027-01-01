@@ -394,15 +394,29 @@
   document.addEventListener("htmx:afterSwap", folded);
 
   // A finger has no pointer to leave over a sign: a tap shows its bubble, a tap elsewhere or on it again hides it. The
-  // focus holds it, which a refresh gives back.
+  // focus holds it, which a refresh gives back. A sign that is a link is followed by the second tap only.
+  const SIGN = "span.why, a.why";
+  let first;
   document.addEventListener("pointerup", (e) => {
+    first = null;
     if (e.pointerType === "mouse") return;
-    const sign = e.target.closest?.("span.why"), open = document.activeElement?.closest("span.why");
+    const sign = e.target.closest?.(SIGN), open = document.activeElement?.closest(SIGN);
+    if (sign && sign === open && sign.href) return;
     open?.blur();
-    if (sign && sign !== open) setTimeout(() => sign.focus({ preventScroll: true }));
+    if (!sign || sign === open) return;
+    first = sign;
+    setTimeout(() => sign.focus({ preventScroll: true }));
   });
   // The click that follows the tap would take the focus again.
-  document.addEventListener("mousedown", (e) => { if (e.target.closest?.("span.why")) e.preventDefault(); });
+  document.addEventListener("mousedown", (e) => { if (e.target.closest?.("span.why") || (first && first.contains(e.target))) e.preventDefault(); });
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest?.("a.why");
+    // From the keyboard, or read out: followed at once.
+    if (!link || !e.detail) return;
+    if (link === first) e.preventDefault();
+    else link.blur();
+    first = null;
+  });
 
   // The bell of the warnings rings once when the pointer or the keyboard reaches it. A refresh replaces it under a still
   // pointer: the new one does not ring again, and ends what the old one had begun.
