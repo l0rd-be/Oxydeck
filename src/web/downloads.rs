@@ -408,13 +408,15 @@ pub async fn send_found(
         if found.kind != inst.kind {
             anyhow::bail!(msg!("No instance can take this result"));
         }
-        let source = Source::all(&st.store).into_iter().find(|s| s.app == found.app);
-        let source = source.ok_or_else(|| msg!("These results are too old: search again"))?;
+        // Removed or changed since, its links could show its key to another server.
+        if !Source::all(&st.store)?.iter().any(|s| s.same_server(&found.source)) {
+            anyhow::bail!(msg!("These results are too old: search again"));
+        }
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &f.category).await?;
         let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
         let taken = ROOM.acquire_many((max_bytes(inst.kind) >> 20) as u32 + 1).await?;
-        match source.fetch(&found).await? {
+        match found.source.fetch(&found).await? {
             Got::Link(link) => client.add(check_link(inst.kind, &link)?, category, None).await?,
             Got::File(file) => client.add_file(&file, category, None).await?,
         }

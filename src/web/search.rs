@@ -29,7 +29,7 @@ fn only(instances: &[Instance]) -> Option<Kind> {
 }
 
 pub async fn page(Searching(instances): Searching, State(st): State<AppState>) -> Response {
-    let set = !Source::all(&st.store).is_empty();
+    let set = Source::any(&st.store);
     render(SearchPage { nav: nav(&st, "search"), set, only: only(&instances) })
 }
 
@@ -75,7 +75,7 @@ pub async fn search(
         let only = only(&instances);
         let filter = f.filter(only);
         let scope = Scope::new(&filter, only);
-        let mut answer = indexers::search(Source::all(&st.store), q, &scope).await?;
+        let mut answer = indexers::search(Source::all(&st.store)?, q, &scope).await?;
         // Nothing that no instance of this account could take.
         answer.found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
         let account = account::me().unwrap_or_default();

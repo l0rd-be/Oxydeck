@@ -1,8 +1,11 @@
 //! Search through the fake Prowlarr of `examples/mock.rs`, and sending to the fake instances.
 use super::{downloads::with_mocks, roles::HASH, *};
-use crate::clients::mock_tests::{
-    mock::{self, JACKETT_KEY, PROWLARR_KEY},
-    serve,
+use crate::{
+    clients::mock_tests::{
+        mock::{self, JACKETT_KEY, PROWLARR_KEY},
+        serve,
+    },
+    indexers::Source,
 };
 
 /// Everything a page says, with its status; never the key nor a link of Prowlarr.
@@ -18,9 +21,13 @@ async fn go(app: &Router, req: Request<Body>) -> (StatusCode, String) {
 async fn searching() -> (Router, AppState) {
     let (app, st) = with_mocks(true).await;
     let url = serve(mock::prowlarr_app()).await;
-    let r = go(&app, form("/settings/indexers/prowlarr", &format!("url={url}&key={PROWLARR_KEY}"))).await;
-    assert_eq!(r.0, StatusCode::SEE_OTHER);
+    let r = go(&app, form("/settings/indexers", &format!("kind=prowlarr&url={url}&key={PROWLARR_KEY}"))).await;
+    assert_eq!(r.0, StatusCode::OK);
     (app, st)
+}
+
+fn sources(st: &AppState) -> Vec<Source> {
+    Source::all(&st.store).unwrap()
 }
 
 /// Number of the result whose row has this title.
@@ -35,30 +42,40 @@ async fn prowlarr_settings_are_tested_then_saved() {
     let home = async || go(&app, get_req("/")).await.1;
     assert!(!home().await.contains("href=\"/search\""));
     assert!(go(&app, get_req("/search")).await.1.contains("/settings?open=indexers#indexers"));
-    assert!(go(&app, form("/search", "q=x")).await.1.contains("Ni Prowlarr"));
+    assert!(go(&app, form("/search", "q=x")).await.1.contains("Aucun indexeur n"));
 
     let url = serve(mock::prowlarr_app()).await;
-    let test = async |fields: &str| go(&app, form("/settings/indexers/prowlarr/test", fields)).await.1;
+    let post = async |to: &str, fields: &str| {
+        go(&app, form(&format!("/settings/indexers{to}"), &format!("kind=prowlarr&{fields}"))).await
+    };
+    let test = async |fields: &str| post("/test", fields).await.1;
     assert!(test(&format!("url={url}&key={PROWLARR_KEY}")).await.contains("2 indexeurs activés"));
     assert!(test(&format!("url={url}&key=x")).await.contains("refuse la clé"));
-    assert!(st.store.setting("prowlarr").unwrap().is_none());
+    assert!(st.store.setting("indexers").unwrap().is_none());
 
-    let save = async |fields: &str| go(&app, form("/settings/indexers/prowlarr", fields)).await;
-    for bad in [format!("url={url}&key="), "url=nowhere&key=k".to_string()] {
-        let (status, page) = save(&bad).await;
-        assert!(status == StatusCode::UNPROCESSABLE_ENTITY && page.contains("Rien n"), "{bad}");
+    for bad in [format!("url={url}&key="), "url=nowhere&key=k".to_string(), "url=&key=k".to_string()] {
+        assert_eq!(post("", &bad).await.0, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
     }
-    assert_eq!(save(&format!("url={url}/&key=+{PROWLARR_KEY}+")).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(post("", &format!("url={url}/&key=+{PROWLARR_KEY}+")).await.0, StatusCode::OK);
     assert!(home().await.contains("href=\"/search\""));
     let page = go(&app, get_req("/settings")).await.1;
-    assert!(page.contains(&url) && page.contains("Inchangé si vide"));
+    assert!(page.contains(&url) && page.contains("<b>Prowlarr</b>"), "{page}");
+    let id = sources(&st)[0].id;
+    let dialog = go(&app, get_req(&format!("/settings/indexers/{id}"))).await.1;
+    assert!(dialog.contains(&url) && dialog.contains("Inchangé si vide"));
     // Left empty, the key is the saved one, but never for another server.
-    assert!(test(&format!("url={url}&key=")).await.contains("2 indexeurs"));
-    assert!(test("url=http://127.0.0.1:9&key=").await.contains("saisissez à nouveau la clé"));
+    assert!(test(&format!("id={id}&url={url}&key=")).await.contains("2 indexeurs"));
+    assert!(test(&format!("url={url}&key=")).await.contains("clé API manque"));
+    assert!(test(&format!("id={id}&url=http://127.0.0.1:9&key=")).await.contains("saisissez à nouveau la clé"));
+    let edit = async |fields: &str| post(&format!("/{id}"), fields).await.0;
+    assert_eq!(edit("url=http://127.0.0.1:9&key=").await, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(edit(&format!("name=Cave&url={url}&key=")).await, StatusCode::OK);
+    assert!(sources(&st)[0].name == "Cave" && test(&format!("id={id}&url={url}&key=")).await.contains("2 indexeurs"));
 
-    // An empty address removes it all.
-    assert_eq!(save("url=&key=").await.0, StatusCode::SEE_OTHER);
-    assert!(st.store.setting("prowlarr").unwrap().is_none());
+    assert_eq!(post(&format!("/{id}/delete"), "").await.0, StatusCode::OK);
+    assert!(sources(&st).is_empty() && !home().await.contains("href=\"/search\""));
+    assert_eq!(edit(&format!("url={url}&key=k")).await, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(go(&app, get_req(&format!("/settings/indexers/{id}"))).await.0, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]
@@ -186,16 +203,17 @@ async fn results_stay_with_their_account() {
 async fn jackett_is_searched_too() {
     let (app, st) = with_mocks(true).await;
     let url = serve(mock::jackett_app()).await;
-    let test =
-        async |key: &str| go(&app, form("/settings/indexers/jackett/test", &format!("url={url}&key={key}"))).await.1;
+    let test = async |key: &str| {
+        go(&app, form("/settings/indexers/test", &format!("kind=jackett&url={url}&key={key}"))).await.1
+    };
     assert!(test("x").await.contains("Jackett refuse la clé"));
     assert!(test(JACKETT_KEY).await.contains("2 indexeurs activés"));
-    let save = async |app_: &str, url: &str, key: &str| {
-        let r = go(&app, form(&format!("/settings/indexers/{app_}"), &format!("url={url}&key={key}"))).await;
-        assert_eq!(r.0, StatusCode::SEE_OTHER);
+    let save = async |to: &str, fields: &str| {
+        let r = go(&app, form(&format!("/settings/indexers{to}"), fields)).await;
+        assert_eq!(r.0, StatusCode::OK, "{}", r.1);
     };
-    save("jackett", &url, JACKETT_KEY).await;
-    assert_eq!(go(&app, form("/settings/indexers/other", "url=&key=")).await.0, StatusCode::BAD_REQUEST);
+    save("", &format!("kind=jackett&url={url}&key={JACKETT_KEY}")).await;
+    assert!(go(&app, form("/settings/indexers", "kind=other&url=&key=")).await.0.is_client_error());
     let page = go(&app, get_req("/search")).await.1;
     assert!(page.contains("name=\"q\"") && page.contains("/settings?open=indexers#indexers"));
 
@@ -218,18 +236,32 @@ async fn jackett_is_searched_too() {
         assert!(status.queue.iter().any(|q| q.name.starts_with(title)), "{title}");
     }
 
-    save("prowlarr", &serve(mock::prowlarr_app()).await, PROWLARR_KEY).await;
+    // One more of each.
+    let prowlarr = serve(mock::prowlarr_app()).await;
+    save("", &format!("kind=prowlarr&url={prowlarr}&key={PROWLARR_KEY}")).await;
     let both = search("q=Hills").await;
     assert!(both.contains("18 résultats") && both.contains("Demo Usenet") && both.contains("Demo Tracker"));
     assert!(search("q=Hills&kind=sabnzbd").await.contains("5 résultats"));
-    // One of them gone: its error beside the results of the other.
-    save("jackett", "http://127.0.0.1:9", "k").await;
-    let one = search("q=Hills").await;
-    assert!(one.contains("15 résultats") && one.contains("Jackett est injoignable"), "{one}");
-    save("prowlarr", "http://127.0.0.1:9", "k").await;
+    save("", &format!("kind=jackett&name=Cave&url={}&key={JACKETT_KEY}", serve(mock::jackett_app()).await)).await;
+    let partial = search("q=partial").await;
+    assert!(partial.contains("21 résultats") && partial.contains("de Jackett ont échoué : Demo Second"), "{partial}");
+    assert!(partial.contains("de Cave ont échoué : Demo Second"));
+    let ids: Vec<i64> = sources(&st).iter().map(|s| s.id).collect();
+    assert!(ids.len() == 3 && ids[0] < ids[1] && ids[1] < ids[2]);
+    // One of them gone: its error beside the results of the others.
+    save(&format!("/{}", ids[2]), "kind=jackett&name=Cave&url=http://127.0.0.1:9&key=k").await;
+    let some = search("q=Hills").await;
+    assert!(some.contains("18 résultats") && some.contains("Cave est injoignable"), "{some}");
+
+    // A result is only fetched from where it was found: changed or removed since, it is not.
+    let item = item(&both, "Hills.Comic.Tracker.Demo");
+    let send = async || go(&app, form("/instances/2/send", &format!("item={item}"))).await.0;
+    save(&format!("/{}", ids[0]), &format!("kind=jackett&url={url}&key=other")).await;
+    assert_eq!(send().await, StatusCode::UNPROCESSABLE_ENTITY);
+    save(&format!("/{}", ids[0]), &format!("kind=jackett&name=Renamed&url={url}&key={JACKETT_KEY}")).await;
+    assert_eq!(send().await, StatusCode::OK);
+    save(&format!("/{}/delete", ids[0]), "").await;
+    assert_eq!(send().await, StatusCode::UNPROCESSABLE_ENTITY);
+    save(&format!("/{}/delete", ids[1]), "").await;
     assert!(search("q=Hills").await.contains("role=\"alert\""));
-    // A result whose application was removed since can no longer be fetched.
-    save("jackett", "", "").await;
-    let item = item(&both, "Hills.1080p.WEB.Tracker.Demo");
-    assert_eq!(go(&app, form("/instances/2/send", &format!("item={item}"))).await.0, StatusCode::UNPROCESSABLE_ENTITY);
 }

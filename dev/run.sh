@@ -67,9 +67,13 @@ case "${1:-demo}" in
       add 8086 qBittorrent qbittorrent demo-qbit
       add 8087 "SABnzbd 2" sabnzbd demo-sab
       add 8088 "qBittorrent 2" qbittorrent demo-qbit
-      # Saving them again changes nothing.
-      post "$url/settings/indexers/prowlarr" -d url=http://127.0.0.1:8089 -d key=demo-prowlarr
-      post "$url/settings/indexers/jackett" -d url=http://127.0.0.1:8094 -d key=demo-jackett
+      there=$(curl -fsS -b "$jar" "$url/settings")
+      index() {
+        grep -q "127.0.0.1:$1" <<<"$there" || post "$url/settings/indexers" -d "url=http://127.0.0.1:$1" \
+          -d "name=$2" -d "kind=$3" -d "key=$4"
+      }
+      index 8089 Prowlarr prowlarr demo-prowlarr
+      index 8094 Jackett jackett demo-jackett
     ) &
     OXYDECK_SECRET_KEY_FILE="$key" \
     OXYDECK_DATA_DIR="${OXYDECK_DATA_DIR:-./data/dev}" \

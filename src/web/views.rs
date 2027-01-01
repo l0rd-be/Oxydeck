@@ -10,7 +10,7 @@ use crate::clients::files;
 use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, Status};
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
-use crate::indexers::{App, Filter, Order, Search, Topic};
+use crate::indexers::{App, Filter, Order, Search, Source, Topic};
 use crate::options::{self, Thresholds};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
@@ -1351,13 +1351,22 @@ impl FoundList {
     }
 }
 
-/// How to reach Prowlarr or Jackett, in the settings.
-pub struct SourceFields {
-    pub app: App,
-    /// As typed in case of error; the key never comes back.
-    pub url: String,
-    pub has_key: bool,
-    pub error: Option<String>,
+/// Prowlarr or Jackett in its dialog, where the key never comes back. None: one to add.
+#[derive(Template)]
+#[template(path = "source_dialog.html")]
+pub struct SourceDialog {
+    pub source: Option<Source>,
+}
+
+impl SourceDialog {
+    fn app(&self) -> App {
+        self.source.as_ref().map(|s| s.app).unwrap_or_default()
+    }
+}
+
+/// The empty form of "Add an indexer".
+pub fn new_source_form() -> String {
+    SourceDialog { source: None }.render().unwrap_or_default()
 }
 
 /// Where to send a result of the search.
@@ -1630,8 +1639,9 @@ pub struct SettingsPage {
     pub hook: Webhook,
     pub has_headers: bool,
     pub hook_error: Option<String>,
-    pub sources: Vec<SourceFields>,
-    /// The form of the indexers was asked for, or has something to say.
+    pub sources: Vec<Source>,
+    pub sources_error: Option<String>,
+    /// The list of the indexers was asked for, or has something to say.
     pub open_sources: bool,
     pub form: OidcFields,
     /// Scope and claim fields, also served alone once the issuer has given its lists.

@@ -19,7 +19,11 @@
   };
   const changed = {
     // data-kind on the form shows the fields of SABnzbd or of qBittorrent.
-    kind: (field) => { field.form.dataset.kind = field.value; },
+    kind: (field) => {
+      const { address } = field.selectedOptions[0].dataset;
+      field.form.dataset.kind = field.value;
+      if (address) field.form.elements.url.placeholder = address;
+    },
     theme: (field) => { document.documentElement.dataset.theme = field.value; },
     submit: (field) => { quiet(field.form); },
   };

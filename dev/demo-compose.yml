@@ -74,8 +74,13 @@ services:
         add 8086 qBittorrent qbittorrent demo-qbit
         add 8087 "SABnzbd 2" sabnzbd demo-sab
         add 8088 "qBittorrent 2" qbittorrent demo-qbit
-        post "$$url/settings/indexers/prowlarr" -d url=http://127.0.0.1:8089 -d key=demo-prowlarr &&
-          post "$$url/settings/indexers/jackett" -d url=http://127.0.0.1:8094 -d key=demo-jackett || echo "This Oxydeck has no search"
+        there=$$(curl -fsS -b /tmp/jar "$$url/settings")
+        index() {
+          case "$$there" in *"127.0.0.1:$$1"*) return ;; esac
+          post "$$url/settings/indexers" -d "url=http://127.0.0.1:$$1" -d "name=$$2" -d "kind=$$3" -d "key=$$4" || echo "This Oxydeck has no search"
+        }
+        index 8089 Prowlarr prowlarr demo-prowlarr
+        index 8094 Jackett jackett demo-jackett
         echo "Oxydeck is ready on $$url: sign in with demo / demo"
 
 volumes:

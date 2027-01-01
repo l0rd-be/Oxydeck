@@ -10,6 +10,7 @@ use anyhow::{Result, anyhow, bail};
 use axum::body::Bytes;
 use reqwest::{StatusCode, Url, header::LOCATION};
 use serde::{Deserialize, Serialize};
+use tokio::task::JoinSet;
 
 use crate::{
     clients::{
@@ -17,7 +18,7 @@ use crate::{
         why,
     },
     hub::now_ms,
-    i18n::{msg, t, told},
+    i18n::{Msg, msg, told},
     store::{Kind, Store},
 };
 
@@ -30,11 +31,15 @@ const KEPT: Duration = Duration::from_secs(30 * 60);
 const SEARCHES_MAX: usize = 20;
 const FOUND_MAX: usize = 1000;
 pub const QUERY_MAX: usize = 200;
+pub const NAME_MAX: usize = 50;
+
+const SETTING: &str = "indexers";
 
 /// Applications that know the indexers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum App {
+    #[default]
     Prowlarr,
     Jackett,
 }
@@ -42,7 +47,7 @@ pub enum App {
 impl App {
     pub const ALL: [App; 2] = [App::Prowlarr, App::Jackett];
 
-    /// In addresses, and the name of its setting.
+    /// In the settings and the forms.
     pub fn code(self) -> &'static str {
         match self {
             App::Prowlarr => "prowlarr",
@@ -66,17 +71,28 @@ impl App {
     }
 }
 
-/// How to reach one of them, as saved.
-#[derive(Clone, Default, Serialize, Deserialize)]
-pub struct Access {
+/// One of them, as saved. There can be several of each.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Source {
+    pub id: i64,
+    pub app: App,
+    pub name: String,
     pub url: String,
-    pub key: String,
+    key: String,
 }
 
-#[derive(Clone)]
-pub struct Source {
-    pub app: App,
-    access: Access,
+/// One of them, as typed.
+#[derive(Deserialize)]
+pub struct Typed {
+    /// The one being edited, for its key. Only read by the test.
+    pub id: Option<i64>,
+    #[serde(rename = "kind")]
+    app: App,
+    #[serde(default)]
+    name: String,
+    url: String,
+    #[serde(default)]
+    key: String,
 }
 
 #[derive(Clone)]
@@ -93,7 +109,7 @@ pub struct Found {
     /// Never empty.
     pub topics: Vec<Topic>,
     /// Who gave it, and will give its file.
-    pub app: App,
+    pub source: Arc<Source>,
     link: String,
 }
 
@@ -217,7 +233,7 @@ struct Release {
 }
 
 impl Release {
-    fn found(self, now: i64) -> Option<Found> {
+    fn found(self, now: i64, source: &Arc<Source>) -> Option<Found> {
         let kind = match self.protocol.as_str() {
             "torrent" => Kind::Qbittorrent,
             "usenet" => Kind::Sabnzbd,
@@ -235,7 +251,7 @@ impl Release {
             seeds: count(self.seeders),
             peers: count(self.leechers),
             topics: Topic::all_of(&categories),
-            app: App::Prowlarr,
+            source: source.clone(),
             link,
         })
     }
@@ -277,7 +293,7 @@ struct JackettRelease {
 }
 
 impl JackettRelease {
-    fn found(self, now: i64) -> Option<Found> {
+    fn found(self, now: i64, source: &Arc<Source>) -> Option<Found> {
         let link = [self.link, self.magnet_uri].into_iter().flatten().find(|l| !l.is_empty())?;
         let count = |n: Option<f64>| n.filter(|n| *n >= 0.0).map(|n| n as u64);
         Some(Found {
@@ -289,7 +305,7 @@ impl JackettRelease {
             seeds: count(self.seeders),
             peers: count(self.peers),
             topics: Topic::all_of(&self.category.unwrap_or_default()),
-            app: App::Jackett,
+            source: source.clone(),
             link,
         })
     }
@@ -321,14 +337,10 @@ fn parse_url(raw: &str) -> Result<Url> {
     url.ok_or_else(|| anyhow!(msg!("the URL must start with http:// or https://")))
 }
 
-impl Access {
-    pub fn saved(store: &Store, app: App) -> Result<Option<Access>> {
-        Ok(store.setting(app.code())?.map(|json| serde_json::from_str(&json)).transpose()?)
-    }
-
+impl Typed {
     /// Checks what was typed. A key left blank is the saved one, but only for the same server:
     /// otherwise typing another address would be enough to get it sent there.
-    pub fn checked(self, known: Option<&Access>) -> Result<Access> {
+    pub fn checked(self, known: Option<&Source>) -> Result<Source> {
         let url = parse_url(&self.url)?;
         let mut key = self.key.trim().to_string();
         if key.is_empty() {
@@ -338,7 +350,17 @@ impl Access {
             }
             key = known.key.clone();
         }
-        Ok(Access { url: self.url.trim().trim_end_matches('/').to_string(), key })
+        let name = match self.name.trim() {
+            "" => self.app.name(),
+            name => name,
+        };
+        Ok(Source {
+            id: known.map_or(0, |k| k.id),
+            app: self.app,
+            name: name.chars().take(NAME_MAX).collect(),
+            url: self.url.trim().trim_end_matches('/').to_string(),
+            key,
+        })
     }
 }
 
@@ -349,18 +371,57 @@ pub struct Answer {
 }
 
 impl Source {
-    pub fn new(app: App, access: Access) -> Source {
-        Source { app, access }
+    pub fn all(store: &Store) -> Result<Vec<Source>> {
+        Ok(store.setting(SETTING)?.map(|json| serde_json::from_str(&json)).transpose()?.unwrap_or_default())
     }
 
-    /// Those that are set. One that can't be read hides none of the others.
-    pub fn all(store: &Store) -> Vec<Source> {
-        let saved = |app| Some(Source { app, access: Access::saved(store, app).ok().flatten()? });
-        App::ALL.into_iter().filter_map(saved).collect()
+    pub fn any(store: &Store) -> bool {
+        Source::all(store).is_ok_and(|all| !all.is_empty())
     }
 
-    pub fn save(&self, store: &Store) -> Result<()> {
-        store.set_setting(self.app.code(), &serde_json::to_string(&self.access)?)
+    pub fn get(store: &Store, id: i64) -> Result<Source> {
+        let source = Source::all(store)?.into_iter().find(|s| s.id == id);
+        Ok(source.ok_or_else(|| msg!("This indexer no longer exists"))?)
+    }
+
+    /// Whatever its name.
+    pub fn same_server(&self, other: &Source) -> bool {
+        (self.id, self.app, &self.url, &self.key) == (other.id, other.app, &other.url, &other.key)
+    }
+
+    /// The list is saved whole: one change at a time.
+    fn change(store: &Store, change: impl FnOnce(&mut Vec<Source>) -> Result<()>) -> Result<()> {
+        static CHANGING: Mutex<()> = Mutex::new(());
+        let _one = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+        // Unreadable, they are entered again.
+        let mut all = Source::all(store).unwrap_or_default();
+        change(&mut all)?;
+        store.set_setting(SETTING, &serde_json::to_string(&all)?)
+    }
+
+    pub fn add(store: &Store, typed: Typed) -> Result<()> {
+        let mut new = typed.checked(None)?;
+        Source::change(store, |all| {
+            // Never that of one removed: results may still come from it.
+            new.id = all.iter().map(|s| s.id + 1).fold(now_ms(), i64::max);
+            all.push(new);
+            Ok(())
+        })
+    }
+
+    pub fn update(store: &Store, id: i64, typed: Typed) -> Result<()> {
+        Source::change(store, |all| {
+            let known = all.iter_mut().find(|s| s.id == id).ok_or_else(|| msg!("This indexer no longer exists"))?;
+            *known = typed.checked(Some(known))?;
+            Ok(())
+        })
+    }
+
+    pub fn remove(store: &Store, id: i64) -> Result<()> {
+        Source::change(store, |all| {
+            all.retain(|s| s.id != id);
+            Ok(())
+        })
     }
 
     /// A redirect is never followed: it would lead to the site of an indexer, or show the key to another server.
@@ -369,13 +430,13 @@ impl Source {
     }
 
     async fn ask(&self, path: &str, query: &[(&str, &str)], timeout: Duration) -> Result<Bytes> {
-        let app = self.app.name();
-        let mut asked = Self::http()?.get(format!("{}{path}", self.access.url)).query(query).timeout(timeout);
+        let app = &self.name;
+        let mut asked = Self::http()?.get(format!("{}{path}", self.url)).query(query).timeout(timeout);
         asked = match self.app {
             // In the address, the key would end up in access logs.
-            App::Prowlarr => asked.header("X-Api-Key", &self.access.key),
+            App::Prowlarr => asked.header("X-Api-Key", &self.key),
             // Which takes it nowhere else.
-            App::Jackett => asked.query(&[("apikey", &self.access.key)]),
+            App::Jackett => asked.query(&[("apikey", &self.key)]),
         };
         let answer = asked.send().await.map_err(|e| self.unreachable(e))?;
         match answer.status() {
@@ -413,7 +474,7 @@ impl Source {
                 let text = String::from_utf8_lossy(&body);
                 // Its only way to refuse the key here.
                 if text.contains("<error code=\"100\"") {
-                    bail!(msg!("{0} refuses the API key", self.app.name()));
+                    bail!(msg!("{0} refuses the API key", self.name));
                 }
                 if !text.contains("<indexers") {
                     return Err(self.unlike());
@@ -423,7 +484,8 @@ impl Source {
         }
     }
 
-    async fn search(&self, query: &str, scope: &Scope) -> Result<Answer> {
+    /// In a task of its own, which knows nothing of the language of the page.
+    async fn search(self: Arc<Self>, query: &str, scope: &Scope) -> Result<(Vec<Found>, Option<Msg>)> {
         let now = now_ms();
         let categories: Option<Vec<_>> = scope.topics.iter().map(|t| t.asked()).collect();
         let categories: Vec<String> = categories.unwrap_or_default().concat().iter().map(u32::to_string).collect();
@@ -439,8 +501,9 @@ impl Source {
                 fields.extend(categories.iter().map(|c| ("categories", c.as_str())));
                 let list: Vec<serde_json::Value> =
                     self.read(&self.ask("/api/v1/search", &fields, SEARCH_TIMEOUT).await?)?;
-                let found = list.into_iter().filter_map(|r| serde_json::from_value::<Release>(r).ok()?.found(now));
-                Ok(Answer { found: found.collect(), notes: Vec::new() })
+                let found =
+                    list.into_iter().filter_map(|r| serde_json::from_value::<Release>(r).ok()?.found(now, &self));
+                Ok((found.collect(), None))
             }
             App::Jackett => {
                 let mut fields = vec![("Query", query)];
@@ -448,11 +511,12 @@ impl Source {
                 let body = self.ask("/api/v2.0/indexers/all/results", &fields, SEARCH_TIMEOUT).await?;
                 let answer: JackettAnswer = self.read(&body)?;
                 let list = answer.results.into_iter();
-                let found = list.filter_map(|r| serde_json::from_value::<JackettRelease>(r).ok()?.found(now));
+                let found = list.filter_map(|r| serde_json::from_value::<JackettRelease>(r).ok()?.found(now, &self));
                 let failed = answer.indexers.into_iter().filter(|i| i.error.as_ref().is_some_and(|e| !e.is_null()));
                 let failed: Vec<String> = failed.map(|i| i.name).collect();
-                let note = (!failed.is_empty()).then(|| t!("These indexers of Jackett failed: {0}", failed.join(", ")));
-                Ok(Answer { found: found.collect(), notes: note.into_iter().collect() })
+                let note = (!failed.is_empty())
+                    .then(|| msg!("These indexers of {0} failed: {1}", self.name, failed.join(", ")));
+                Ok((found.collect(), note))
             }
         }
     }
@@ -460,13 +524,13 @@ impl Source {
     /// Asks for a result. What comes is the file of a torrent, or a redirect: to a magnet link, or to the site of the
     /// indexer, always so for an NZB. Oxydeck does not open that one, it hands it over.
     pub async fn fetch(&self, found: &Found) -> Result<Got> {
-        let app = self.app.name();
+        let app = &self.name;
         if found.link.to_ascii_lowercase().starts_with("magnet:") {
             return Ok(Got::Link(found.link.clone()));
         }
         // Whatever the address in the link, only the saved one is called.
         let link = Url::parse(&found.link).map_err(|_| anyhow!(msg!("{0} gave no link for this result", app)))?;
-        let mut url = parse_url(&self.access.url)?;
+        let mut url = parse_url(&self.url)?;
         url.set_path(link.path());
         url.set_query(link.query());
         let mut answer = Self::http()?.get(url).send().await.map_err(|e| self.unreachable(e))?;
@@ -502,38 +566,39 @@ impl Source {
     /// Without the address, which may hold the key.
     fn unreachable(&self, e: reqwest::Error) -> anyhow::Error {
         if e.is_timeout() {
-            return anyhow!(msg!("{0} takes too long to answer", self.app.name()));
+            return anyhow!(msg!("{0} takes too long to answer", self.name));
         }
-        anyhow!(msg!("{0} can't be reached: {1}", self.app.name(), why(e)))
+        anyhow!(msg!("{0} can't be reached: {1}", self.name, why(e)))
     }
 }
 
-/// Asks all of them at once. One that fails is told beside the results of the other.
-pub async fn search(sources: Vec<Source>, query: &str, scope: &Scope) -> Result<Answer> {
+/// Asks all of them at once. One that fails is told beside the results of the others.
+pub async fn search(mut sources: Vec<Source>, query: &str, scope: &Scope) -> Result<Answer> {
     if sources.is_empty() {
-        bail!(msg!("Neither Prowlarr nor Jackett is set"));
+        bail!(msg!("No indexer is set"));
     }
-    let mut asked: Vec<_> = sources.into_iter().map(Some).collect();
     if scope.kind == Some(Kind::Sabnzbd) {
-        asked.retain(|s| s.as_ref().is_some_and(|s| s.app != App::Jackett));
-        if asked.is_empty() {
+        sources.retain(|s| s.app != App::Jackett);
+        if sources.is_empty() {
             bail!(msg!("Jackett only finds torrents"));
         }
     }
-    asked.resize_with(App::ALL.len(), || None);
-    let ask = async |source: &Option<Source>| match source {
-        Some(source) => Some(source.search(query, scope).await),
-        None => None,
-    };
-    let (first, second) = tokio::join!(ask(&asked[0]), ask(&asked[1]));
+    let asked = Arc::new((query.to_string(), scope.clone()));
+    let mut asking = JoinSet::new();
+    for (n, source) in sources.into_iter().enumerate() {
+        let asked = asked.clone();
+        asking.spawn(async move { (n, Arc::new(source).search(&asked.0, &asked.1).await) });
+    }
+    let mut answers = asking.join_all().await;
+    answers.sort_by_key(|(n, _)| *n);
     let mut all = Answer { found: Vec::new(), notes: Vec::new() };
     let (mut answered, mut failed) = (false, None);
-    for answer in [first, second].into_iter().flatten() {
+    for (_, answer) in answers {
         match answer {
             Ok(a) => {
                 answered = true;
-                all.found.extend(a.found);
-                all.notes.extend(a.notes);
+                all.found.extend(a.0);
+                all.notes.extend(a.1.map(|note| note.to_string()));
             }
             Err(e) => {
                 all.notes.push(told(&e));
@@ -610,7 +675,7 @@ impl Filter {
 }
 
 /// What the indexers were asked for. Nothing chosen: everything.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Scope {
     pub kind: Option<Kind>,
     pub topics: Vec<Topic>,

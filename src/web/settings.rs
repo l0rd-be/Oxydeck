@@ -16,15 +16,16 @@ use serde::{Deserialize, Serialize};
 use super::{
     AppState,
     access::ManagesSettings,
+    downloads::answer,
     oidc,
     pages::{nav, server_error},
     render,
-    views::{OidcFields, OidcLists, SettingsPage, SourceFields, TestResult},
+    views::{OidcFields, OidcLists, SettingsPage, SourceDialog, TestResult},
 };
 use crate::{
     config::{OidcConfig, clean_group},
     i18n::{lang, msg, t, tn, told},
-    indexers::{Access, App, Source},
+    indexers::{Source, Typed},
     options::{self, Thresholds},
     store::normalize_url,
     webhook::Webhook,
@@ -160,8 +161,6 @@ struct Shown {
     disk_error: Option<String>,
     hook: Option<Webhook>,
     hook_error: Option<String>,
-    /// Prowlarr or Jackett: the address typed, and why it was refused.
-    source: Option<(App, String, String)>,
     /// Block to unfold.
     open: String,
     saved: String,
@@ -186,11 +185,7 @@ fn page(st: &AppState, shown: Shown) -> Response {
         },
         None => OidcFields::default(),
     });
-    let status = if shown.oidc_error.is_some()
-        || shown.disk_error.is_some()
-        || shown.hook_error.is_some()
-        || shown.source.is_some()
-    {
+    let status = if shown.oidc_error.is_some() || shown.disk_error.is_some() || shown.hook_error.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK
@@ -206,22 +201,10 @@ fn page(st: &AppState, shown: Shown) -> Response {
     let mut hook = shown.hook.or(known_hook).unwrap_or_else(Webhook::offered);
     // What was typed too: it may be a token, and the page would show it.
     hook.headers.clear();
-    let mut typed = shown.source;
-    let sources = App::ALL.map(|app| {
-        let (known, unreadable) = match Access::saved(&st.store, app) {
-            Ok(known) => (known, None),
-            Err(e) => {
-                let why = t!("The settings of {0} can't be read, enter them again: {1}", app.name(), told(&e));
-                (None, Some(why))
-            }
-        };
-        let has_key = known.is_some();
-        let (url, error) = match typed.take_if(|t| t.0 == app) {
-            Some((_, url, error)) => (url, Some(error)),
-            None => (known.map(|k| k.url).unwrap_or_default(), unreadable),
-        };
-        SourceFields { app, url, has_key, error }
-    });
+    let (sources, sources_error) = match Source::all(&st.store) {
+        Ok(all) => (all, None),
+        Err(e) => (Vec::new(), Some(t!("The list of the indexers can't be read, enter them again: {0}", told(&e)))),
+    };
     // The page doesn't wait for the issuer: its lists come afterwards.
     let offered_lists = lists(&form.groups_claim, None);
     let view = SettingsPage {
@@ -235,9 +218,9 @@ fn page(st: &AppState, shown: Shown) -> Response {
         hook,
         has_headers,
         hook_error,
-        open_sources: shown.open == "indexers"
-            || sources.iter().any(|s| s.error.is_some() || s.app.code() == shown.saved),
-        sources: sources.into(),
+        open_sources: shown.open == "indexers" || sources_error.is_some(),
+        sources,
+        sources_error,
         form,
         has_secret,
         lists: offered_lists,
@@ -394,38 +377,34 @@ pub async fn test_webhook(_: ManagesSettings, State(st): State<AppState>, Form(f
     })
 }
 
-/// An empty address removes it.
-pub async fn save_source(
-    _: ManagesSettings,
-    State(st): State<AppState>,
-    Path(app): Path<App>,
-    Form(f): Form<Access>,
-) -> Response {
-    let url = f.url.clone();
-    let known = Access::saved(&st.store, app).unwrap_or_default();
-    let done = if url.trim().is_empty() {
-        st.store.delete_setting(app.code())
-    } else {
-        f.checked(known.as_ref()).and_then(|access| Source::new(app, access).save(&st.store))
-    };
-    match done {
-        Ok(()) => Redirect::to(&format!("/settings?saved={}#indexers", app.code())).into_response(),
-        Err(e) => {
-            let source = Some((app, url, t!("Nothing was saved: {0}", told(&e))));
-            page(&st, Shown { source, ..Shown::default() })
-        }
+pub async fn add_source(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<Typed>) -> Response {
+    answer(Source::add(&st.store, f).map(|()| t!("Indexer added")))
+}
+
+pub async fn edit_source(_: ManagesSettings, State(st): State<AppState>, Path(id): Path<i64>) -> Response {
+    match Source::get(&st.store, id) {
+        Ok(source) => render(SourceDialog { source: Some(source) }),
+        Err(e) => answer(Err(e)),
     }
 }
 
-/// Asks for the indexers with what is typed, saved or not.
-pub async fn test_source(
+pub async fn update_source(
     _: ManagesSettings,
     State(st): State<AppState>,
-    Path(app): Path<App>,
-    Form(f): Form<Access>,
+    Path(id): Path<i64>,
+    Form(f): Form<Typed>,
 ) -> Response {
-    let known = Access::saved(&st.store, app).unwrap_or_default();
-    let count = async { Source::new(app, f.checked(known.as_ref())?).test().await }.await;
+    answer(Source::update(&st.store, id, f).map(|()| t!("Indexer saved")))
+}
+
+pub async fn remove_source(_: ManagesSettings, State(st): State<AppState>, Path(id): Path<i64>) -> Response {
+    answer(Source::remove(&st.store, id).map(|()| t!("Indexer deleted")))
+}
+
+/// Asks for the indexers with what is typed, saved or not.
+pub async fn test_source(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<Typed>) -> Response {
+    let known = f.id.and_then(|id| Source::get(&st.store, id).ok());
+    let count = async { f.checked(known.as_ref())?.test().await }.await;
     render(match count {
         Ok(n) => TestResult::passed(t!("Connected"), Some(tn!(n, "{0} indexer enabled|{0} indexers enabled", n))),
         Err(e) => TestResult::failed(told(&e)),

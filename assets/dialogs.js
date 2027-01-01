@@ -109,6 +109,11 @@
       form.reset();
       // An instance added, changed or deleted also shows in the menu, the totals and the buttons: the whole page again.
       if (dialog.id.startsWith("instance-")) return location.reload();
+      // Unfolded, and with "Search" in the menu or no longer.
+      if (dialog.id.startsWith("source-")) {
+        history.replaceState(null, "", "/settings?open=indexers#indexers");
+        return location.reload();
+      }
       say(text);
       await (["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) ? refreshStats(document.querySelector(".stats")) : refresh());
       back();

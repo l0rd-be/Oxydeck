@@ -118,8 +118,8 @@ SABnzbd resumes on its own a paused download whose priority changes.
 ## Searching the indexers
 
 Oxydeck searches through [Prowlarr](https://prowlarr.com) or [Jackett](https://github.com/Jackett/Jackett), which know
-the indexers and their accounts; with both, they are searched together. Once the address and the API key of one are in
-Settings, "Search" appears in the menu of whoever can control an instance.
+the indexers and their accounts. Add one or several of each in Settings, with their address and API key: they are all
+searched together. Once there is one, "Search" appears in the menu of whoever can control an instance.
 
 - A search is sent when asked for, never while typing: each one counts for the limits of the indexers. Both wait
   for the slowest of them, up to 50 seconds
@@ -134,7 +134,7 @@ Settings, "Search" appears in the menu of whoever can control an instance.
 - Jackett only finds torrents: NZBs need Prowlarr
 - When an indexer does not answer, the page names it with Jackett. Prowlarr leaves it out without saying so: its own page
   tells which one fails
-- An indexer set in both is asked twice, and its results come twice
+- An indexer set in two of them is asked twice, and its results come twice
 
 ## Deleting a download
 

@@ -41,7 +41,7 @@
 {% else %}
 <section class="empty">
   {{ crate::web::icon_as("search", "hint") }}
-  <p>{{ t!("Oxydeck searches the indexers through Prowlarr or Jackett, once the address of one is in the settings") }}</p>
+  <p>{{ t!("Oxydeck searches the indexers through Prowlarr or Jackett, once one is added in the settings") }}</p>
   {% if nav.me.can(Action::ManageSettings) %}<a class="btn primary" href="/settings?open=indexers#indexers">{{ t!("Settings") }}</a>{% endif %}
 </section>
 {% endif %}
