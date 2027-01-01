@@ -28,6 +28,26 @@ test("the page stays where it is while it refreshes", async ({ page }) => {
   expect(await scrolled(page)).toBe(before);
 });
 
+test("a jump to the top after a refresh is undone, a smaller move is not", async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize().width, height: 500 });
+  await page.goto("/");
+  const after = async (y) => {
+    await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
+    await page.waitForTimeout(500);
+    return page.evaluate((y) => new Promise((done) => {
+      const swapped = (e) => {
+        if (e.detail.target.id !== "fleet" && e.target.id !== "fleet") return;
+        document.removeEventListener("htmx:afterSettle", swapped);
+        scrollTo({ top: y, behavior: "instant" });
+        setTimeout(() => done(Math.round(scrollY)), 400);
+      };
+      document.addEventListener("htmx:afterSettle", swapped);
+    }), y);
+  };
+  expect(await after(0)).toBe(400);
+  expect(await after(300)).toBe(300);
+});
+
 test("the bell opens the warnings without leaving the page", async ({ page }) => {
   await page.goto("/");
   await page.locator("#fleet [data-bell]").first().click();
