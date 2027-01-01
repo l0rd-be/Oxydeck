@@ -124,6 +124,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("The limit is still in force", "El límite sigue activo"),
     ("Alternative limits", "Límites alternativos"),
     ("The limits shown and set here are the alternative ones", "Los límites que se ven y se fijan aquí son los alternativos"),
+    ("A second pair of speed limits kept by qBittorrent. On, it replaces the usual ones, which come back once it is off", "Un segundo par de límites de velocidad que guarda qBittorrent. Activado, sustituye a los habituales, que vuelven al desactivarlo"),
     ("Edit the alternative limits", "Editar los límites alternativos"),
     ("Setting them does not put them in force", "Fijarlos no los activa"),
     ("Alternative limits saved", "Límites alternativos guardados"),

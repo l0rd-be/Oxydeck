@@ -24,7 +24,10 @@
 {% if s.can_control && s.card.state != "off" %}
 {# In the part that refreshes itself: qBittorrent can also switch by its own schedule. #}
 <div class="form alt-limits" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
-  <label class="check"><input type="checkbox" role="switch" id="alt-limits" name="on" value="1" hx-post="/instances/{{ s.card.id }}/limits/alternative" hx-trigger="change"{% if on %} checked aria-describedby="alt-limits-on"{% endif %}> {{ t!("Alternative limits") }}</label>
+  <div class="alt-switch">
+    <label class="check"><input type="checkbox" role="switch" id="alt-limits" name="on" value="1" hx-post="/instances/{{ s.card.id }}/limits/alternative" hx-trigger="change"{% if on %} checked aria-describedby="alt-limits-on"{% endif %}> {{ t!("Alternative limits") }}</label>
+    {% let what = t!("A second pair of speed limits kept by qBittorrent. On, it replaces the usual ones, which come back once it is off") %}<span class="why" id="alt-limits-what" tabindex="0" role="img" aria-label="{{ what }}" data-why="{{ what }}">{{ crate::web::icon("question-mark") }}</span>
+  </div>
   {% if on %}<p id="alt-limits-on">{{ t!("The limits shown and set here are the alternative ones") }}</p>{% else %}
   <p class="alt-pair">{% if let Some((down, up)) = s.card.alt_pair %}<span><span class="visually-hidden">{{ t!("DL limit") }}</span>{{ crate::web::icon_as("down", "dir-down") }}{{ down }}</span> <span><span class="visually-hidden">{{ t!("UP limit") }}</span>{{ crate::web::icon_as("up", "dir-up") }}{{ up }}</span>{% endif %}
     <button type="button" class="btn ghost small" id="edit-alt-limits" data-dialog="alt-limits-dialog" data-src="/instances/{{ s.card.id }}/limits/alternative/values" aria-label="{{ t!("Edit the alternative limits") }}">{{ t!("Edit") }}</button></p>

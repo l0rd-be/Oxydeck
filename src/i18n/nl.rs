@@ -127,6 +127,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("The limit is still in force", "De limiet is nog actief"),
     ("Alternative limits", "Alternatieve limieten"),
     ("The limits shown and set here are the alternative ones", "De limieten die hier staan en worden ingesteld, zijn de alternatieve"),
+    ("A second pair of speed limits kept by qBittorrent. On, it replaces the usual ones, which come back once it is off", "Een tweede paar snelheidslimieten dat qBittorrent bewaart. Ingeschakeld vervangt het de gewone, die terugkomen na het uitschakelen"),
     ("Edit the alternative limits", "De alternatieve limieten bewerken"),
     ("Setting them does not put them in force", "Instellen zet ze niet aan"),
     ("Alternative limits saved", "Alternatieve limieten opgeslagen"),
