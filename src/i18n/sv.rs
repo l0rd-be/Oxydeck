@@ -605,4 +605,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Prowlarr and Jackett know the indexers and their accounts: add one or several of each", "Prowlarr och Jackett känner till indexerarna och deras konton: lägg till en eller flera av varje"),
     ("Name (optional)", "Namn (valfritt)"),
     ("Drag to move this column, or use the left and right arrow keys", "Dra för att flytta kolumnen, eller använd vänster- och högerpilen"),
+    ("Clear search", "Rensa sökningen"),
 ];

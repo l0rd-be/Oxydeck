@@ -95,6 +95,15 @@
     });
     for (const type of ["input", "change"]) bar.addEventListener(type, keep);
     found.addEventListener("htmx:afterSwap", keep);
+    // The text and its results, even those still awaited. The filters stay for the next search.
+    document.getElementById("clear-search").addEventListener("click", () => {
+      htmx.trigger(bar, "htmx:abort");
+      for (const count of bar.querySelectorAll("[id^='found-']")) count.textContent = "";
+      found.replaceChildren();
+      bar.elements.q.value = "";
+      bar.elements.q.focus();
+      keep();
+    });
   }
 
   // Categories and indexers of a search: what is ticked is written on the button that opens them. None is all of them.

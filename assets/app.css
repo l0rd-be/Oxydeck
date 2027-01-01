@@ -1084,7 +1084,14 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; white-space: nowrap; margin-top: 1rem; font-size: calc(0.8125 * var(--size)); }
 .pager > span:last-child { display: flex; align-items: center; gap: 0.75rem; }
 /* Search through Prowlarr: the text, the filters, then the button. */
-.search-bar { display: grid; gap: 0.875rem; }
+/* As wide as its first row of filters. */
+.search-bar { display: grid; grid-template-columns: fit-content(100%); gap: 0.875rem; }
+.search-bar .query { position: relative; min-width: min(24rem, 100%); }
+.query input { width: 100%; padding-right: 2.75rem; }
+.query input::-webkit-search-cancel-button { display: none; }
+.query .icon-btn { position: absolute; right: 0.25rem; top: 50%; translate: 0 -50%; }
+.query .icon-btn:hover { background: none; }
+.query input:placeholder-shown + .icon-btn { display: none; }
 .search-bar .narrow { display: contents; }
 .search-bar :is(.sets, .lists) { display: flex; flex-wrap: wrap; gap: 0.875rem 0.75rem; }
 .search-bar .sets { align-items: end; column-gap: 1.75rem; }
@@ -1133,7 +1140,7 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .search-bar.htmx-request .glint { opacity: 0.8; animation: glint 1.7s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes glint { 0% { translate: -16px 0; } 65%, 100% { translate: 16px 0; } }
 @media (prefers-reduced-motion: reduce) { .search-bar.htmx-request .glint { opacity: 0; animation: none; } }
-.search-bar .waiting { display: none; margin: 0; }
+.search-bar .waiting { display: none; width: 0; min-width: 100%; margin: 0; }
 .search-bar.htmx-request .waiting { display: block; }
 #found:has(#found-search, .alert) { margin-top: var(--gap); }
 .form-panel { scroll-margin-top: 5rem; }
@@ -1149,6 +1156,7 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .found .none { margin: 0; padding: 1.5rem 0; color: var(--muted); text-align: center; }
 /* Small screen: each takes the whole line, the three lists share theirs. */
 @container (max-width: 36rem) {
+  .search-bar { grid-template-columns: minmax(0, 1fr); }
   .search-bar .many, .search-bar .many > button { width: 100%; }
   .search-bar .lists > label { flex: 1 1 auto; }
   .search-bar select { width: 100%; white-space: nowrap; }

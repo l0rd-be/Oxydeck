@@ -7,7 +7,8 @@
 {% if set %}
 {# Only when asked for, never while typing: each search asks every indexer. #}
 <form class="panel search-bar" role="search" data-account="{{ nav.me.key() }}" hx-post="/search" hx-target="#found" hx-disabled-elt="find .primary" hx-sync="this:replace">
-  <input name="q" type="search" maxlength="{{ crate::indexers::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
+  <div class="query"><input name="q" type="search" maxlength="{{ crate::indexers::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
+    <button type="button" class="icon-btn" id="clear-search" aria-label="{{ t!("Clear search") }}" title="{{ t!("Clear search") }}">{{ crate::web::icon("x") }}</button></div>
   {# Once there are results, these choose among them. One changed during the search waits for its end. What is searched
      for stays out of the address. #}
   <div class="narrow" hx-get="/search/results" hx-trigger="change" hx-include="closest form, #found-search" hx-params="not q" hx-sync="closest form:queue last">

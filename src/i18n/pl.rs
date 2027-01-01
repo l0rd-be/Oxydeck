@@ -594,4 +594,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Prowlarr and Jackett know the indexers and their accounts: add one or several of each", "Prowlarr i Jackett znają indeksery i ich konta: można dodać jeden lub kilka z każdego rodzaju"),
     ("Name (optional)", "Nazwa (opcjonalnie)"),
     ("Drag to move this column, or use the left and right arrow keys", "Przeciągnięcie przesuwa tę kolumnę, podobnie jak strzałki w lewo i w prawo"),
+    ("Clear search", "Wyczyść wyszukiwanie"),
 ];
