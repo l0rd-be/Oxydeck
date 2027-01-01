@@ -10,6 +10,7 @@ npx playwright install --with-deps chromium webkit
 npx playwright test                     # both
 npx playwright test --project=phone     # one of them: computer or phone
 npx playwright test search --headed     # one file, in a window
+OXYDECK_TEST_SLOW=800 npx playwright test --headed   # with a pause of 800 ms before each action, to follow them
 ```
 
 - They start a demo of their own on port 8180, with its fake servers from 8185 on and its database in

@@ -4,17 +4,20 @@ const { join } = require("node:path");
 
 const given = process.env.OXYDECK_TEST_URL;
 const url = given || "http://127.0.0.1:8180";
+// To watch them: a pause before each action, in milliseconds.
+const slow = Number(process.env.OXYDECK_TEST_SLOW) || 0;
 const signedIn = { storageState: join(__dirname, ".auth.json") };
 
 module.exports = defineConfig({
   testDir: __dirname,
   // One demo for all: two tests at once would change it under each other.
   workers: 1,
+  timeout: slow ? 300_000 : 30_000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: url, locale: "en-US", colorScheme: "dark", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  use: { launchOptions: { slowMo: slow }, baseURL: url, locale: "en-US", colorScheme: "dark", trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
     { name: "sign in", testMatch: "session.setup.js" },
     { name: "computer", dependencies: ["sign in"], use: { ...devices["Desktop Chrome"], viewport: { width: 1500, height: 900 }, ...signedIn } },
