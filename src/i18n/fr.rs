@@ -223,7 +223,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Disk space", "Espace disque"),
     ("Used", "Occupé"),
     ("Total", "Total"),
-    ("{0}% used, {1}% free", "Occupé {0} %, libre {1} %"),
+    ("{0}% used, {1}% free", "Occupé {0}\u{202f}%, libre {1}\u{202f}%"),
     ("Time left", "Temps restant"),
     ("15 min ago", "il y a 15 min"),
     ("After the queue", "Après la file d'attente"),
@@ -470,7 +470,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Collapse menu", "Replier le menu"),
     ("Open menu", "Ouvrir le menu"),
     ("Close menu", "Fermer le menu"),
-    ("saturation {0}%, brightness {1}%", "saturation {0} %, luminosité {1} %"),
+    ("saturation {0}%, brightness {1}%", "saturation {0}\u{202f}%, luminosité {1}\u{202f}%"),
     ("Oxydeck can't be reached", "Oxydeck est injoignable"),
     ("Internal error", "Erreur interne"),
     // Notifications
@@ -504,7 +504,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("{0} is back online", "{0} est de nouveau en ligne"),
     ("No answer for a minute", "Aucune réponse depuis une minute"),
     ("Offline for {0}", "Hors ligne pendant {0}"),
-    ("{0}% free", "{0} % libres"),
+    ("{0}% free", "{0}\u{202f}% libres"),
     // States of a download
     ("Waiting for data", "En attente de données"),
     ("Fetching metadata", "Récupération des métadonnées"),

@@ -337,6 +337,34 @@ mod tests {
         assert_eq!(TABLES.len() + 1, Lang::ALL.len(), "one table per language, but English");
     }
 
+    /// A text of the site that changes without its translations would stay in English.
+    #[test]
+    fn the_site_still_has_the_texts_it_translates() {
+        let read = |path: &str| std::fs::read_to_string(path).unwrap();
+        let site = read("site/index.html") + &read("site/site.js");
+        let site = site.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut lost = Vec::new();
+        for file in std::fs::read_dir("site/lang").unwrap() {
+            let path = file.unwrap().path();
+            let table = std::fs::read_to_string(&path).unwrap();
+            // One pair per line, the last one with its comma too.
+            let pairs: std::collections::HashMap<String, String> = table
+                .lines()
+                .filter(|l| l.starts_with(" \""))
+                .flat_map(|l| {
+                    serde_json::from_str::<std::collections::HashMap<String, String>>(&format!(
+                        "{{{}}}",
+                        l.trim_end_matches(',')
+                    ))
+                    .unwrap()
+                })
+                .collect();
+            assert!(pairs.len() > 50, "{path:?}");
+            lost.extend(pairs.into_keys().filter(|en| !site.contains(en.as_str())).map(|en| format!("{path:?}: {en}")));
+        }
+        assert!(lost.is_empty(), "no longer in the site: {lost:#?}");
+    }
+
     /// Scripts hold no translations: they read theirs from the page, in `data-*` attributes written with `t!`.
     #[test]
     fn scripts_read_their_texts_from_the_page() {
