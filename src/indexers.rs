@@ -34,6 +34,9 @@ pub const QUERY_MAX: usize = 200;
 pub const NAME_MAX: usize = 50;
 
 const SETTING: &str = "indexers";
+/// The page waits no longer to know what each one gives, and asks again after a while.
+const KINDS_TIMEOUT: Duration = Duration::from_millis(1500);
+const KINDS_KEPT: Duration = Duration::from_secs(5 * 60);
 
 /// Applications that know the indexers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -484,6 +487,22 @@ impl Source {
         }
     }
 
+    /// What its enabled indexers give. Empty: none is enabled.
+    async fn kinds(&self) -> Result<Vec<Kind>> {
+        #[derive(Deserialize)]
+        struct Indexer {
+            enable: bool,
+            protocol: String,
+        }
+        if self.app == App::Jackett {
+            return Ok(vec![Kind::Qbittorrent]);
+        }
+        let list: Vec<Indexer> = self.read(&self.ask("/api/v1/indexer", &[], KINDS_TIMEOUT).await?)?;
+        let has = |protocol: &str| list.iter().any(|i| i.enable && i.protocol == protocol);
+        let all = [("torrent", Kind::Qbittorrent), ("usenet", Kind::Sabnzbd)];
+        Ok(all.into_iter().filter(|(p, _)| has(p)).map(|(_, kind)| kind).collect())
+    }
+
     /// In a task of its own, which knows nothing of the language of the page.
     async fn search(self: Arc<Self>, query: &str, scope: &Scope) -> Result<(Vec<Found>, Option<Msg>)> {
         let now = now_ms();
@@ -720,13 +739,47 @@ pub struct Search {
     pub found: Vec<Found>,
 }
 
+/// What a source gives, and when it was asked.
+type Known = (Source, Vec<Kind>, Instant);
+
 /// The last searches, in memory only.
 #[derive(Clone, Default)]
 pub struct Searches {
+    known: Arc<Mutex<Vec<Known>>>,
     kept: Arc<Mutex<(u64, VecDeque<Arc<Search>>)>>,
 }
 
 impl Searches {
+    /// Asks the sources what they give, unless it was done lately.
+    pub async fn learn(&self, sources: &[Source]) {
+        let mut asking = JoinSet::new();
+        {
+            let mut known = self.known.lock().unwrap();
+            known.retain(|(k, ..)| sources.iter().any(|s| s.same_server(k)));
+            for source in sources {
+                if !known.iter().any(|(k, _, at)| k.same_server(source) && at.elapsed() < KINDS_KEPT) {
+                    let source = source.clone();
+                    asking.spawn(async move { (source.kinds().await.unwrap_or_default(), source) });
+                }
+            }
+        }
+        for (kinds, source) in asking.join_all().await {
+            let mut known = self.known.lock().unwrap();
+            known.retain(|(k, ..)| k.id != source.id);
+            known.push((source, kinds, Instant::now()));
+        }
+    }
+
+    /// Both for one that did not say.
+    pub fn kinds(&self, source: &Source) -> Vec<Kind> {
+        if source.app == App::Jackett {
+            return vec![Kind::Qbittorrent];
+        }
+        let known = self.known.lock().unwrap();
+        let kinds = known.iter().find(|(k, ..)| k.same_server(source)).map(|(_, kinds, _)| kinds.clone());
+        kinds.filter(|k| !k.is_empty()).unwrap_or_else(|| vec![Kind::Qbittorrent, Kind::Sabnzbd])
+    }
+
     pub fn keep(&self, account: &str, query: &str, scope: Scope, answer: Answer) -> Arc<Search> {
         let mut kept = self.kept.lock().unwrap();
         kept.0 += 1;

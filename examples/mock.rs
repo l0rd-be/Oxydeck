@@ -997,18 +997,24 @@ async fn qbit_login(Form(f): Form<Fields>) -> Response {
 /// Like the real one: every link leads back to it, with its key. A search finds made-up names that begin with what was
 /// typed, and nothing for "nothing".
 /// `end`: added to the names of its indexers and results, to tell several apart.
-pub fn prowlarr_app(end: &'static str) -> Router {
+/// Without `torrents`, it only has Usenet indexers.
+pub fn prowlarr_app(end: &'static str, torrents: bool) -> Router {
+    let first = if torrents { "torrent" } else { "usenet" };
     Router::new()
         .route(
             "/api/v1/indexer",
-            get(async |h: HeaderMap| prowlarr(&h, || json!([{"enable": true}, {"enable": true}, {"enable": false}]))),
+            get(move |h: HeaderMap| async move { prowlarr(&h, || json!([{"enable": true, "protocol": first}, {"enable": true, "protocol": "usenet"}, {"enable": false, "protocol": "torrent"}])) }),
         )
         .route(
             "/api/v1/search",
             get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
                 tokio::time::sleep(Duration::from_millis(700)).await;
+                // No indexer of this type.
+                if !torrents && q.iter().any(|(k, v)| k == "indexerIds" && v == "-2") {
+                    return StatusCode::BAD_REQUEST.into_response();
+                }
                 let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
-                prowlarr(&h, || releases(host, &q, end))
+                prowlarr(&h, || releases(host, &q, end, torrents))
             }),
         )
         .route("/{indexer}/download", get(prowlarr_download))
@@ -1021,7 +1027,7 @@ fn prowlarr(headers: &HeaderMap, answer: impl FnOnce() -> Value) -> Response {
     Json(answer()).into_response()
 }
 
-fn releases(host: &str, asked: &[(String, String)], last: &str) -> Value {
+fn releases(host: &str, asked: &[(String, String)], last: &str, torrents: bool) -> Value {
     let all = |name: &str| asked.iter().filter(|(k, _)| k == name).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
     let query = all("query").concat();
     // A category stands for those under it. -1: every Usenet indexer; -2: every torrent indexer.
@@ -1059,7 +1065,8 @@ fn releases(host: &str, asked: &[(String, String)], last: &str) -> Value {
         ("Unsorted.Demo", "nzb", 0.1, 6000.0, None, &[100_999]),
     ];
     let kept = list.iter().filter(|(_, link, .., categories)| {
-        (wanted.is_empty() || categories.iter().any(fits))
+        (torrents || *link == "nzb")
+            && (wanted.is_empty() || categories.iter().any(fits))
             && (indexers.is_empty() || indexers.contains(&if *link == "nzb" { "-1" } else { "-2" }))
     });
     let found = kept.map(|(end, link, size, age, peers, categories)| {
@@ -1184,10 +1191,10 @@ async fn main() -> std::io::Result<()> {
         servers.spawn(async { axum::serve(qbit_port, qbit_app(qbit)).await });
     }
     // 8090, 8095 and 8096 are those of the compose stack.
-    for (port, end) in [(first + 4, ""), (first + 6, ".2")] {
+    for (port, end, torrents) in [(first + 4, "", true), (first + 6, ".2", false)] {
         let port = TcpListener::bind(("127.0.0.1", port)).await?;
         println!("Fake Prowlarr    : http://{}  API key: {PROWLARR_KEY}", port.local_addr()?);
-        servers.spawn(async move { axum::serve(port, prowlarr_app(end)).await });
+        servers.spawn(async move { axum::serve(port, prowlarr_app(end, torrents)).await });
     }
     for (port, end) in [(first + 9, ""), (first + 7, ".2")] {
         let port = TcpListener::bind(("127.0.0.1", port)).await?;

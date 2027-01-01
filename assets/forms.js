@@ -67,20 +67,31 @@
     const boxes = [...menu.querySelectorAll("[type=checkbox]")], untick = document.getElementById(`untick-${id}`);
     const shown = document.getElementById(`${id}-chosen`);
     const write = () => {
-      const names = boxes.filter((box) => box.checked).map((box) => box.parentElement.querySelector("[data-name]").textContent);
+      const names = boxes.filter((box) => box.checked && !box.disabled).map((box) => box.parentElement.querySelector("[data-name]").textContent);
       shown.textContent = names.join(", ") || shown.dataset.none;
       shown.parentElement.title = names.length > 1 ? shown.textContent : "";
       untick.disabled = !names.length;
     };
+    // Only the indexers that give the chosen type, if several do. The ticks of the others wait for their return.
+    const fit = () => {
+      const kind = menu.closest("form").querySelector("[name=kind]:checked")?.value;
+      const gives = (box) => !kind || !box.dataset.kinds || box.dataset.kinds.split(" ").includes(kind);
+      const several = boxes.filter(gives).length > 1;
+      for (const box of boxes) box.disabled = !several || (box.parentElement.hidden = !gives(box));
+      menu.parentElement.hidden = !several;
+      write();
+    };
     menu.addEventListener("change", write);
+    // Before htmx, which sends what is ticked.
+    document.addEventListener("change", (e) => { if (e.target.name === "kind") fit(); }, true);
     untick.addEventListener("click", () => {
       for (const box of boxes) box.checked = false;
       // The button turns off: the focus stays in the menu.
-      boxes[0].focus();
+      boxes.find((box) => !box.disabled).focus();
       menu.dispatchEvent(new Event("change", { bubbles: true }));
     });
     // The browser may put back what was ticked.
-    addEventListener("pageshow", write);
+    addEventListener("pageshow", fit);
   }
 
   // A section of the settings that one unfolds comes to the top. Once more when it has its full height: near the end of

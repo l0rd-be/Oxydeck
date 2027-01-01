@@ -1201,8 +1201,8 @@ pub struct SearchPage {
     pub set: bool,
     /// The one kind that the instances of the account take: there is then none to choose.
     pub only: Option<Kind>,
-    /// The Prowlarr and Jackett to choose from, if there are several.
-    pub sources: Vec<Source>,
+    /// The Prowlarr and Jackett to choose from, if there are several, with what they give.
+    pub sources: Vec<(Vec<Kind>, Source)>,
 }
 
 impl SearchPage {

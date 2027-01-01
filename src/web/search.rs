@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     i18n::{msg, told},
-    indexers::{self, App, Filter, Order, QUERY_MAX, Scope, Source, Topic},
+    indexers::{self, Filter, Order, QUERY_MAX, Scope, Source, Topic},
     store::{Instance, Kind},
 };
 
@@ -31,14 +31,20 @@ fn only(instances: &[Instance]) -> Option<Kind> {
 /// Those to choose from: none when there is only one that these instances can use.
 fn choices(st: &AppState, only: Option<Kind>) -> Vec<Source> {
     let mut sources = Source::all(&st.store).unwrap_or_default();
-    sources.retain(|s| only != Some(Kind::Sabnzbd) || s.app != App::Jackett);
+    sources.retain(|s| only.is_none_or(|k| st.searches.kinds(s).contains(&k)));
     if sources.len() > 1 { sources } else { Vec::new() }
 }
 
 pub async fn page(Searching(instances): Searching, State(st): State<AppState>) -> Response {
     let set = Source::any(&st.store);
     let only = only(&instances);
-    render(SearchPage { nav: nav(&st, "search"), set, only, sources: choices(&st, only) })
+    let all = Source::all(&st.store).unwrap_or_default();
+    // With a single one, there is nothing to choose.
+    if all.len() > 1 {
+        st.searches.learn(&all).await;
+    }
+    let sources = choices(&st, only).into_iter().map(|s| (st.searches.kinds(&s), s)).collect();
+    render(SearchPage { nav: nav(&st, "search"), set, only, sources })
 }
 
 #[derive(Default, Deserialize)]
@@ -86,7 +92,12 @@ pub async fn search(
         }
         let filter = f.filter(only, &sources);
         let scope = Scope::new(&filter, only);
-        let mut answer = indexers::search(Source::all(&st.store)?, q, &scope).await?;
+        // One that gives nothing of this type would only answer with an error.
+        let (fit, rest): (Vec<_>, Vec<_>) = Source::all(&st.store)?
+            .into_iter()
+            .partition(|s| scope.kind.is_none_or(|k| st.searches.kinds(s).contains(&k)));
+        let asked = if fit.is_empty() { rest } else { fit };
+        let mut answer = indexers::search(asked, q, &scope).await?;
         // Nothing that no instance of this account could take.
         answer.found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
         let account = account::me().unwrap_or_default();

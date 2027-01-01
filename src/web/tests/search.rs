@@ -20,7 +20,7 @@ async fn go(app: &Router, req: Request<Body>) -> (StatusCode, String) {
 
 async fn searching() -> (Router, AppState) {
     let (app, st) = with_mocks(true).await;
-    let url = serve(mock::prowlarr_app("")).await;
+    let url = serve(mock::prowlarr_app("", true)).await;
     let r = go(&app, form("/settings/indexers", &format!("kind=prowlarr&url={url}&key={PROWLARR_KEY}"))).await;
     assert_eq!(r.0, StatusCode::OK);
     (app, st)
@@ -44,7 +44,7 @@ async fn prowlarr_settings_are_tested_then_saved() {
     assert!(go(&app, get_req("/search")).await.1.contains("/settings?open=indexers#indexers"));
     assert!(go(&app, form("/search", "q=x")).await.1.contains("Aucun indexeur n"));
 
-    let url = serve(mock::prowlarr_app("")).await;
+    let url = serve(mock::prowlarr_app("", true)).await;
     let post = async |to: &str, fields: &str| {
         go(&app, form(&format!("/settings/indexers{to}"), &format!("kind=prowlarr&{fields}"))).await
     };
@@ -238,7 +238,7 @@ async fn jackett_is_searched_too() {
     }
 
     // One more of each.
-    let prowlarr = serve(mock::prowlarr_app("")).await;
+    let prowlarr = serve(mock::prowlarr_app("", true)).await;
     save("", &format!("kind=prowlarr&url={prowlarr}&key={PROWLARR_KEY}")).await;
     let both = search("q=Hills").await;
     assert!(both.contains("18 résultats") && both.contains("Demo Usenet") && both.contains("Demo Tracker"));
@@ -278,4 +278,29 @@ async fn jackett_is_searched_too() {
     assert_eq!(send().await, StatusCode::UNPROCESSABLE_ENTITY);
     save(&format!("/{}/delete", ids[1]), "").await;
     assert!(search("q=Hills").await.contains("role=\"alert\""));
+}
+
+/// With a type, only those that give it are listed and asked.
+#[tokio::test]
+async fn each_indexer_says_what_it_gives() {
+    let (app, st) = with_mocks(true).await;
+    let add = async |kind: &str, url: String, key: &str| {
+        let r = go(&app, form("/settings/indexers", &format!("kind={kind}&url={url}&key={key}"))).await;
+        assert_eq!(r.0, StatusCode::OK);
+    };
+    add("prowlarr", serve(mock::prowlarr_app("", true)).await, PROWLARR_KEY).await;
+    add("prowlarr", serve(mock::prowlarr_app(".2", false)).await, PROWLARR_KEY).await;
+    add("jackett", serve(mock::jackett_app("")).await, JACKETT_KEY).await;
+    // Down: it may give both.
+    add("prowlarr", "http://127.0.0.1:9".into(), "k").await;
+    let page = go(&app, get_req("/search")).await.1;
+    let ids: Vec<i64> = sources(&st).iter().map(|s| s.id).collect();
+    for (id, kinds) in ids.iter().zip(["qbittorrent sabnzbd ", "sabnzbd ", "qbittorrent ", "qbittorrent sabnzbd "]) {
+        assert!(page.contains(&format!("value=\"{id}\" data-kinds=\"{kinds}\"")), "{kinds} in {page}");
+    }
+    go(&app, form(&format!("/settings/indexers/{}/delete", ids[3]), "")).await;
+    let torrents = go(&app, form("/search", "q=Hills&kind=qbittorrent")).await.1;
+    assert!(torrents.contains("13 résultats") && !torrents.contains("hint-line"), "{torrents}");
+    let nzb = go(&app, form("/search", "q=Hills&kind=sabnzbd")).await.1;
+    assert!(nzb.contains("10 résultats") && !nzb.contains("hint-line"), "{nzb}");
 }

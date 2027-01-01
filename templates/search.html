@@ -23,11 +23,12 @@
           <button type="button" class="account-item" id="untick-topics" disabled>{{ crate::web::icon("x") }}{{ t!("Clear all") }}</button>
         </div>
       </div>
+      {# With a type, only those that give it: forms.js. #}
       {% if !sources.is_empty() %}<div class="many">
         <span class="titled" id="sources-label">{{ crate::web::icon("database-search") }}{{ t!("Indexer") }}</span>
         <button type="button" popovertarget="sources" aria-labelledby="sources-label sources-chosen"><span id="sources-chosen" data-none="{{ t!("[[kind]] All") }}">{{ t!("[[kind]] All") }}</span>{{ crate::web::icon("chevron-down") }}</button>
         <div class="rank-menu" id="sources" popover role="group" aria-labelledby="sources-label">
-          {% for s in sources %}<label><input type="checkbox" name="source" value="{{ s.id }}"><span data-name>{{ s.name }}</span><span class="muted" id="found-s{{ s.id }}"></span></label>
+          {% for (kinds, s) in sources %}<label><input type="checkbox" name="source" value="{{ s.id }}" data-kinds="{% for k in kinds %}{{ k.as_str() }} {% endfor %}"><span data-name>{{ s.name }}</span><span class="muted" id="found-s{{ s.id }}"></span></label>
           {% endfor %}
           <button type="button" class="account-item" id="untick-sources" disabled>{{ crate::web::icon("x") }}{{ t!("Clear all") }}</button>
         </div>
