@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use super::{
     HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, Warning,
-    host_of,
+    host_of, hosts_only,
 };
 
 pub struct SabClient {
@@ -128,6 +128,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         limit,
         up_limit: None,
         alt_limits: None,
+        alt_pair: None,
         queue_count,
         left_bytes: num(&q["mbleft"]).map(|mb| (mb * MIB) as u64),
         failures: None,
@@ -193,20 +194,6 @@ fn warning(v: &Value) -> Warning {
         text: hosts_only(v["text"].as_str().unwrap_or("?").lines().next().unwrap_or("?")),
         at: num(&v["time"]).unwrap_or(0.0) as i64,
     }
-}
-
-/// The address of an indexer often holds a personal key: only its host stays.
-fn hosts_only(text: &str) -> String {
-    let mut shown = String::new();
-    let mut rest = text;
-    while let Some(at) = ["http://", "https://"].iter().filter_map(|scheme| rest.find(scheme)).min() {
-        let (before, address) = rest.split_at(at);
-        let end = address.find(|c: char| c.is_whitespace() || "\"'<>()[]".contains(c)).unwrap_or(address.len());
-        shown += before;
-        shown += &host_of(&address[..end]).unwrap_or_else(|| "…".into());
-        rest = &address[end..];
-    }
-    shown + rest
 }
 
 impl SabClient {
@@ -291,6 +278,15 @@ impl SabClient {
         parse_history(self.call(&p).await?)
     }
 
+    /// What has ended or failed, not what is still being checked or unpacked. The files stay. Since 4.3, SABnzbd moves these
+    /// rows to its archive, which `history` does not read.
+    pub async fn clear_history(&self) -> Result<()> {
+        self.call(&[("mode", "history"), ("name", "delete"), ("value", "all"), ("del_files", "0")]).await?;
+        // The failures counted were in it.
+        *self.failures.lock().unwrap() = None;
+        Ok(())
+    }
+
     pub async fn set_limit(&self, bps: Option<u64>) -> Result<()> {
         let v = limit_value(bps);
         self.call(&[("mode", "config"), ("name", "speedlimit"), ("value", &v)]).await?;
@@ -336,6 +332,21 @@ impl SabClient {
             bail!(msg!("This download is no longer in the queue"));
         }
         Ok(())
+    }
+
+    /// Files a download of the queue in this category, or in the default one. SABnzbd gives it the priority, the script and
+    /// the processing of that category as well.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        if !is_nzo_id(id) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        let wanted = [("mode", "change_cat"), ("value", id), ("value2", category.unwrap_or("*"))];
+        let body = self.answer(self.form(&wanted)).await?;
+        match body["error"].as_str() {
+            _ if body["status"] == true => Ok(()),
+            Some(e) => bail!(msg!("SABnzbd: {0}", e)),
+            None => bail!(msg!("This download is no longer in the queue")),
+        }
     }
 
     /// Every download of the queue, including those beyond the ones shown.
@@ -384,11 +395,14 @@ impl SabClient {
         Ok((ids.len().min(removed.len()), missing.len()))
     }
 
-    pub async fn retry(&self, id: &str) -> Result<()> {
+    /// `password`: that of the archive, here and in both ways to add one. In the body, as the key: never in an address.
+    pub async fn retry(&self, id: &str, password: Option<&str>) -> Result<()> {
         if !is_nzo_id(id) {
             bail!(msg!("Invalid download identifier"));
         }
-        let body = self.answer(self.form(&[("mode", "retry"), ("value", id)])).await?;
+        let mut form = vec![("mode", "retry"), ("value", id)];
+        form.extend(password.map(|p| ("password", p)));
+        let body = self.answer(self.form(&form)).await?;
         match body["error"].as_str() {
             _ if body["status"] == true && body["nzo_id"].as_str().is_some_and(|n| !n.is_empty()) => Ok(()),
             // Row erased from the history, or incomplete files gone from the disk.
@@ -403,9 +417,10 @@ impl SabClient {
         Ok(body["categories"].as_array().map(|l| l.iter().filter_map(text).collect()).unwrap_or_default())
     }
 
-    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
+    pub async fn add(&self, link: &str, category: Option<&str>, password: Option<&str>) -> Result<()> {
         let mut form = vec![("mode", "addurl"), ("name", link)];
         form.extend(category.map(|c| ("cat", c)));
+        form.extend(password.map(|p| ("password", p)));
         let body = self.answer(self.form(&form)).await?;
         match body["error"].as_str() {
             _ if body["status"] == true => Ok(()),
@@ -414,9 +429,10 @@ impl SabClient {
         }
     }
 
-    pub async fn add_file(&self, file: &Upload, category: Option<&str>) -> Result<()> {
+    pub async fn add_file(&self, file: &Upload, category: Option<&str>, password: Option<&str>) -> Result<()> {
         let mut form = reqwest::multipart::Form::new().text("mode", "addfile").part("name", file.part());
-        for (name, value) in self.auth().into_iter().chain(category.map(|c| ("cat", c))) {
+        let given = [category.map(|c| ("cat", c)), password.map(|p| ("password", p))];
+        for (name, value) in self.auth().into_iter().chain(given.into_iter().flatten()) {
             form = form.text(name.to_string(), value.to_string());
         }
         let body =
@@ -544,6 +560,38 @@ mod tests {
             assert!(c.act_on(id, ItemAction::parse(action).unwrap()).await.is_err());
         }
         assert_eq!(srv.received_requests().await.unwrap().len(), 6);
+    }
+
+    #[tokio::test]
+    async fn the_password_of_an_archive_goes_in_the_body_alone() {
+        let id = "SABnzbd_nzo_abc";
+        let srv = MockServer::start().await;
+        let queue = serde_json::json!({"queue": {"slots": [{"nzo_id": id}]}});
+        let answers = [
+            ("addurl", serde_json::json!({"status": true, "nzo_ids": [id]})),
+            ("addfile", serde_json::json!({"status": true, "nzo_ids": [id]})),
+            ("retry", serde_json::json!({"status": true, "nzo_id": id})),
+            ("queue", queue),
+        ];
+        for (mode, answer) in answers {
+            let given = Mock::given(body_string_contains(mode));
+            given.respond_with(ResponseTemplate::new(200).set_body_json(answer)).mount(&srv).await;
+        }
+        let nzb = br#"<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"></nzb>"#;
+        let file =
+            crate::clients::files::check_file(crate::store::Kind::Sabnzbd, "a.nzb", nzb.to_vec().into()).unwrap();
+        let c = SabClient::new(http(), &srv.uri(), "k");
+        for password in [Some("s3cret & more"), None] {
+            c.add("https://i.example/a", None, password).await.unwrap();
+            c.add_file(&file, None, password).await.unwrap();
+            c.retry(id, password).await.unwrap();
+        }
+        let sent = srv.received_requests().await.unwrap();
+        let bodies: Vec<_> = sent.iter().map(|r| String::from_utf8_lossy(&r.body).into_owned()).collect();
+        let held = |b: &&String| b.contains("s3cret+%26+more") || b.contains("s3cret & more");
+        assert_eq!(bodies.iter().filter(held).count(), 3);
+        assert_eq!(bodies.iter().filter(|b| b.contains("password")).count(), 3, "none is not an empty one");
+        assert!(sent.iter().all(|r| r.url.query().is_none()));
     }
 
     #[test]

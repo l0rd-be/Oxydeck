@@ -5,15 +5,22 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QueueItem, SLOW_TIMEOUT, Status, host_of};
+use super::{
+    Contacts, HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QueueItem, SLOW_TIMEOUT, Status, Tracker,
+    TrackerState, host_of, hosts_only,
+};
 
 /// qBittorrent's "infinite" ETA (100 days).
 const ETA_INFINITE: u64 = 8_640_000;
+
+/// How long the alternative limits are taken as read: they are not in `sync/maindata`, and seldom change.
+const ALT_PAIR_FOR: Duration = Duration::from_secs(60);
 
 const DOWNLOADING: &[&str] =
     &["downloading", "forcedDL", "metaDL", "forcedMetaDL", "stalledDL", "queuedDL", "checkingDL"];
@@ -28,9 +35,24 @@ pub struct QbitClient {
     session: Mutex<Option<String>>,
     /// Version and its major number, asked once per session.
     version: Mutex<Option<(String, u32)>>,
+    /// The alternative limits, and when they were read. `None` inside: they could not be.
+    alt_pair: Mutex<Option<(Instant, Option<AltPair>)>>,
     /// qBittorrent refused these credentials: asking again at every reading would get this address banned.
     // ponytail: never retried. The client is rebuilt, hence asked once more, when the instance is saved or tested.
     refused: AtomicBool,
+}
+
+/// The alternative limits among the preferences, in bytes per second, 0 for none. The others, which hold passwords, are
+/// skipped as they are read.
+#[derive(Clone, Copy, Debug, Deserialize)]
+struct AltPair {
+    alt_dl_limit: u64,
+    alt_up_limit: u64,
+}
+
+/// qBittorrent keeps whole KiB/s and drops the rest: under one, a limit would become none.
+fn whole_kib(bps: Option<u64>) -> u64 {
+    bps.map_or(0, |b| ((b + 512) / 1024).max(1) * 1024)
 }
 
 fn u(v: &Value) -> u64 {
@@ -156,6 +178,7 @@ fn parse_maindata(body: Maindata, version: &str) -> Result<Status> {
         limit: limit_of(u(&st["dl_rate_limit"])),
         up_limit: Some(limit_of(u(&st["up_rate_limit"]))),
         alt_limits: st["use_alt_speed_limits"].as_bool(),
+        alt_pair: None,
         queue_count: incomplete.len() as u32,
         left_bytes: None,
         failures: Some(torrents.iter().filter(|t| FAILED.contains(&state(t).as_str())).count() as u32),
@@ -209,6 +232,47 @@ fn session_cookie(set_cookie: &str) -> Option<String> {
     (known && !value.is_empty()).then(|| pair.to_string())
 }
 
+/// One of the trackers of a torrent; `None` for DHT, PeX and LSD, which are in the same list.
+fn tracker(v: &Value) -> Option<Tracker> {
+    let address = v["url"].as_str()?;
+    let known = |v: &Value| v.as_i64().and_then(|n| u64::try_from(n).ok());
+    let state = match v["status"].as_u64()? {
+        0 => TrackerState::Off,
+        1 => TrackerState::Waiting,
+        2 => TrackerState::Working,
+        3 => TrackerState::Updating,
+        5 => TrackerState::Refused,
+        6 => TrackerState::Unreachable,
+        _ => TrackerState::Failing,
+    };
+    // Before the first answer, qBittorrent gives zeros.
+    let counted = |v| known(v).filter(|_| state == TrackerState::Working);
+    Some(Tracker {
+        host: host_of(address)?,
+        state,
+        message: without_key(v["msg"].as_str().unwrap_or_default(), address),
+        seeds: counted(&v["num_seeds"]),
+        peers: counted(&v["num_leeches"]),
+    })
+}
+
+/// A tracker that refuses a key may repeat it. What its address holds besides the host leaves the message too.
+fn without_key(message: &str, address: &str) -> String {
+    let mut text = hosts_only(message);
+    if let Ok(url) = reqwest::Url::parse(address) {
+        let mut parts: Vec<String> = url.path().split(['/', '.']).map(str::to_string).collect();
+        parts.extend(url.query_pairs().flat_map(|(name, value)| [name.into_owned(), value.into_owned()]));
+        parts.extend([url.username(), url.password().unwrap_or_default()].map(str::to_string));
+        // Short ones and "announce" are words, not keys. The longest first: one may hold another.
+        parts.retain(|p| p.len() >= 6 && !["announce", "passkey", "authkey", "torrent_pass"].contains(&p.as_str()));
+        parts.sort_by_key(|p| std::cmp::Reverse(p.len()));
+        for part in parts {
+            text = text.replace(&part, "…");
+        }
+    }
+    text.chars().take(300).collect()
+}
+
 impl QbitClient {
     pub fn new(http: reqwest::Client, base: &str, username: &str, password: &str) -> Self {
         QbitClient {
@@ -218,6 +282,7 @@ impl QbitClient {
             password: password.to_string(),
             session: Mutex::new(None),
             version: Mutex::new(None),
+            alt_pair: Mutex::new(None),
             refused: AtomicBool::new(false),
         }
     }
@@ -328,7 +393,44 @@ impl QbitClient {
 
     pub async fn status(&self) -> Result<Status> {
         let (version, _) = self.version().await?;
-        parse_maindata(self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)
+        let mut status = parse_maindata(self.json("/api/v2/sync/maindata", &[("rid", "0")]).await?, &version)?;
+        // In force, they are the limits of the reading itself, and may be changed there.
+        if status.alt_limits == Some(false) {
+            let mut known = self.alt_pair.lock().await;
+            if known.is_none_or(|(at, _)| at.elapsed() > ALT_PAIR_FOR) {
+                // Nothing worth losing the reading for.
+                *known = Some((Instant::now(), self.read_alt_pair().await.ok()));
+            }
+            let pair = known.and_then(|(_, pair)| pair);
+            status.alt_pair = pair.map(|p| (limit_of(p.alt_dl_limit), limit_of(p.alt_up_limit)));
+        } else {
+            *self.alt_pair.lock().await = None;
+        }
+        Ok(status)
+    }
+
+    async fn read_alt_pair(&self) -> Result<AltPair> {
+        self.json("/api/v2/app/preferences", &[]).await
+    }
+
+    /// The alternative limits, in force or not: download, then upload.
+    pub async fn alt_pair(&self) -> Result<(Limit, Limit)> {
+        let p = self.read_alt_pair().await?;
+        Ok((limit_of(p.alt_dl_limit), limit_of(p.alt_up_limit)))
+    }
+
+    /// Sets the alternative limits without putting them in force. qBittorrent answers "success" whatever it does of them:
+    /// they are read again.
+    pub async fn set_alt_pair(&self, down: Option<u64>, up: Option<u64>) -> Result<()> {
+        let (down, up) = (whole_kib(down), whole_kib(up));
+        let wanted = serde_json::json!({"alt_dl_limit": down, "alt_up_limit": up}).to_string();
+        self.request(true, "/api/v2/app/setPreferences", &[("json", &wanted)]).await?;
+        *self.alt_pair.lock().await = None;
+        let kept = self.read_alt_pair().await?;
+        if (kept.alt_dl_limit, kept.alt_up_limit) != (down, up) {
+            bail!(msg!("qBittorrent did not keep these limits"));
+        }
+        Ok(())
     }
 
     pub async fn history(&self, start: u64, limit: u64, search: Option<&str>) -> Result<HistoryPage> {
@@ -422,6 +524,14 @@ impl QbitClient {
         Ok(())
     }
 
+    /// Files a torrent in this category, which has to exist, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        self.state(id).await?;
+        let wanted = [("hashes", id), ("category", category.unwrap_or_default())];
+        self.request(true, "/api/v2/torrents/setCategory", &wanted).await?;
+        Ok(())
+    }
+
     /// Contacts the trackers of a torrent without waiting for their next turn. Paused, qBittorrent would answer
     /// "success" and contact nobody.
     pub async fn reannounce(&self, id: &str) -> Result<()> {
@@ -441,8 +551,25 @@ impl QbitClient {
         Ok(())
     }
 
+    /// The trackers of a torrent, in the order it tries them, and how many it is connected to.
+    pub async fn contacts(&self, id: &str) -> Result<Contacts> {
+        let t = self.torrent(id).await?;
+        let list: Vec<Value> = self.json("/api/v2/torrents/trackers", &[("hash", id)]).await?;
+        Ok(Contacts {
+            name: t["name"].as_str().unwrap_or("?").to_string(),
+            paused: t["state"].as_str().is_some_and(|s| STOPPED.contains(&s)),
+            seeds: u(&t["num_seeds"]),
+            peers: u(&t["num_leechs"]),
+            trackers: list.iter().filter_map(tracker).collect(),
+        })
+    }
+
     /// Current state of a torrent, which must be there: an action on an unknown one is a "success" to qBittorrent.
     async fn state(&self, id: &str) -> Result<String> {
+        Ok(self.torrent(id).await?["state"].as_str().unwrap_or_default().to_string())
+    }
+
+    async fn torrent(&self, id: &str) -> Result<Value> {
         if !is_hash(id) {
             bail!(msg!("Invalid download identifier"));
         }
@@ -451,7 +578,7 @@ impl QbitClient {
             .as_array()
             .and_then(|l| l.iter().find(|t| t["hash"].as_str().is_some_and(|hash| hash.eq_ignore_ascii_case(id))));
         match found {
-            Some(t) => Ok(t["state"].as_str().unwrap_or_default().to_string()),
+            Some(t) => Ok(t.clone()),
             None => bail!(msg!("This torrent no longer exists in qBittorrent")),
         }
     }
@@ -812,6 +939,56 @@ mod tests {
         let srv = server("v5.0.4").await;
         let err = QbitClient::new(http(), &srv.uri(), "admin", "nope").status().await.unwrap_err().to_string();
         assert!(err.contains("mot de passe incorrect"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn the_alternative_limits_are_read_now_and_then_and_checked_once_set() {
+        let srv = server("v5.0.4").await;
+        let mut data = super::tests::maindata();
+        data["server_state"]["use_alt_speed_limits"] = false.into();
+        let maindata = Mock::given(path("/api/v2/sync/maindata"));
+        maindata.respond_with(ResponseTemplate::new(200).set_body_json(data)).mount(&srv).await;
+        let kept = serde_json::json!({"alt_dl_limit": 2_097_152, "alt_up_limit": 1024, "proxy_password": "secret"});
+        let preferences = Mock::given(path("/api/v2/app/preferences"));
+        preferences.respond_with(ResponseTemplate::new(200).set_body_json(kept)).mount(&srv).await;
+        Mock::given(path("/api/v2/app/setPreferences")).respond_with(ResponseTemplate::new(200)).mount(&srv).await;
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
+        for _ in 0..3 {
+            let pair = c.status().await.unwrap().alt_pair;
+            assert_eq!(pair, Some((Limit::Bps(2_097_152), Limit::Bps(1024))));
+        }
+        let asked = srv.received_requests().await.unwrap();
+        assert_eq!(asked.iter().filter(|r| r.url.path() == "/api/v2/app/preferences").count(), 1);
+
+        // Under 1 KiB/s, it would become no limit at all.
+        c.set_alt_pair(Some(2_097_000), Some(3)).await.unwrap();
+        let err = c.set_alt_pair(None, Some(1024)).await.unwrap_err().to_string();
+        assert!(err.contains("did not keep"), "{err}");
+    }
+
+    #[test]
+    fn a_tracker_shows_neither_its_key_nor_dht() {
+        let read = |url: &str, status: u64, msg: &str, seeds: i64| {
+            tracker(
+                &serde_json::json!({"url": url, "status": status, "msg": msg, "num_seeds": seeds, "num_leeches": 3}),
+            )
+        };
+        assert_eq!(read("** [DHT] **", 2, "", 0), None);
+        let good = read("udp://t.example:6969/announce", 2, "", 12).unwrap();
+        assert_eq!((good.host.as_str(), good.seeds, good.peers), ("t.example", Some(12), Some(3)));
+        assert_eq!(read("http://t.example/announce", 2, "", -1).unwrap().seeds, None);
+        assert_eq!(read("http://t.example/announce", 1, "", 0).unwrap().seeds, None, "not contacted yet");
+        for url in [
+            "https://t.example/MYSECRET1/announce",
+            "https://t.example/MYSECRET1.announce",
+            "https://t.example/announce.php?passkey=MYSECRET1",
+            "https://MYSECRET1:x@t.example/announce",
+        ] {
+            let said = "invalid passkey MYSECRET1, no announce, see https://t.example/help?k=MYSECRET1";
+            let got = read(url, 5, said, -1).unwrap();
+            assert_eq!(got.message, "invalid passkey …, no announce, see t.example", "{url}");
+            assert_eq!((got.host.as_str(), got.state), ("t.example", TrackerState::Refused));
+        }
     }
 
     /// qBittorrent bans an address after a few refused sign-ins: one refusal must not become one per reading.

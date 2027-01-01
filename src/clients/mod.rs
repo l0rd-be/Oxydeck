@@ -20,6 +20,20 @@ pub fn host_of(address: &str) -> Option<String> {
     reqwest::Url::parse(address.trim()).ok()?.host_str().map(str::to_string)
 }
 
+/// The same in a whole text: only the host stays of the addresses it holds.
+pub fn hosts_only(text: &str) -> String {
+    let mut shown = String::new();
+    let mut rest = text;
+    while let Some(at) = ["http://", "https://"].iter().filter_map(|scheme| rest.find(scheme)).min() {
+        let (before, address) = rest.split_at(at);
+        let end = address.find(|c: char| c.is_whitespace() || "\"'<>()[]".contains(c)).unwrap_or(address.len());
+        shown += before;
+        shown += &host_of(&address[..end]).unwrap_or_else(|| "…".into());
+        rest = &address[end..];
+    }
+    shown + rest
+}
+
 /// The causes of a network error, down to "Connection refused" or "certificate is expired": alone, reqwest only says
 /// "error sending request". Without the address, which holds the API key of SABnzbd.
 pub fn why(e: reqwest::Error) -> String {
@@ -158,6 +172,8 @@ pub struct Status {
     pub up_limit: Option<Limit>,
     /// The second pair of limits is in force, and it is the one that `limit` and `up_limit` give (qBittorrent only).
     pub alt_limits: Option<bool>,
+    /// The second pair of limits while it is not in force, download then upload, if it could be read (qBittorrent only).
+    pub alt_pair: Option<(Limit, Limit)>,
     /// What is still to download, even beyond what `queue` holds.
     pub queue_count: u32,
     /// Bytes still to receive for the whole queue, even beyond what `queue` holds, if the software gives them.
@@ -186,6 +202,42 @@ impl Status {
     pub fn item(&self, id: &str) -> Option<&QueueItem> {
         self.queue.iter().chain(&self.complete).find(|q| q.id == id)
     }
+}
+
+/// Who a torrent is in touch with, to tell why it does not move. No address of a peer: it is personal data.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Contacts {
+    pub name: String,
+    pub paused: bool,
+    /// Connected right now.
+    pub seeds: u64,
+    pub peers: u64,
+    pub trackers: Vec<Tracker>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tracker {
+    pub host: String,
+    pub state: TrackerState,
+    /// What it answered, without any address nor key.
+    pub message: String,
+    /// Those it knows, if it said so.
+    pub seeds: Option<u64>,
+    pub peers: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrackerState {
+    Off,
+    /// Not contacted yet.
+    Waiting,
+    Working,
+    Updating,
+    /// Without a reason: until qBittorrent 5, every failure.
+    Failing,
+    /// It answered, to refuse.
+    Refused,
+    Unreachable,
 }
 
 /// What SABnzbd reports in its list of warnings.
@@ -269,7 +321,7 @@ pub fn check_link(kind: Kind, raw: &str) -> Result<&str> {
 
 pub enum Client {
     Sab(sab::SabClient),
-    Qbit(qbit::QbitClient),
+    Qbit(Box<qbit::QbitClient>),
 }
 
 /// Same call on either software.
@@ -286,12 +338,12 @@ impl Client {
     pub fn new(inst: &Instance, http: reqwest::Client) -> Self {
         match inst.kind {
             Kind::Sabnzbd => Client::Sab(sab::SabClient::new(http, &inst.base_url, &inst.secret)),
-            Kind::Qbittorrent => Client::Qbit(qbit::QbitClient::new(
+            Kind::Qbittorrent => Client::Qbit(Box::new(qbit::QbitClient::new(
                 http,
                 &inst.base_url,
                 inst.username.as_deref().unwrap_or_default(),
                 &inst.secret,
-            )),
+            ))),
         }
     }
 
@@ -332,9 +384,30 @@ impl Client {
         }
     }
 
+    /// The second pair of limits, in force or not: download, then upload (qBittorrent only).
+    pub async fn alt_pair(&self) -> Result<(Limit, Limit)> {
+        match self {
+            Client::Qbit(c) => c.alt_pair().await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Sets that second pair, in bytes per second; `None` = unlimited (qBittorrent only).
+    pub async fn set_alt_pair(&self, down: Option<u64>, up: Option<u64>) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.set_alt_pair(down, up).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
     /// Acts on a single download. An identifier of unexpected form is refused before anything is sent.
     pub async fn act_on(&self, id: &str, action: ItemAction) -> Result<()> {
         each!(self, c => c.act_on(id, action).await)
+    }
+
+    /// Files a torrent, or a download from the queue of SABnzbd, in one of `categories`, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        each!(self, c => c.set_category(id, category).await)
     }
 
     /// Deletes a torrent, or a download from the queue of SABnzbd, along with its files if `with_data`.
@@ -380,6 +453,14 @@ impl Client {
         }
     }
 
+    /// The trackers of a torrent, and how many it is connected to (qBittorrent only).
+    pub async fn contacts(&self, id: &str) -> Result<Contacts> {
+        match self {
+            Client::Qbit(c) => c.contacts(id).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
     /// The list of warnings, most recent first (SABnzbd only).
     pub async fn warnings(&self) -> Result<Vec<Warning>> {
         match self {
@@ -396,10 +477,18 @@ impl Client {
         }
     }
 
-    /// Retries a failed download from the history (SABnzbd only).
-    pub async fn retry(&self, id: &str) -> Result<()> {
+    /// Empties the history, in the software too; the files stay (SABnzbd only).
+    pub async fn clear_history(&self) -> Result<()> {
         match self {
-            Client::Sab(c) => c.retry(id).await,
+            Client::Sab(c) => c.clear_history().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// Retries a failed download from the history, with the password of its archive if one is given (SABnzbd only).
+    pub async fn retry(&self, id: &str, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.retry(id, password).await,
             Client::Qbit(_) => bail!(msg!("Unknown action")),
         }
     }
@@ -408,14 +497,23 @@ impl Client {
         each!(self, c => c.categories().await)
     }
 
-    /// Hands over a link already checked by `check_link`. Oxydeck never opens it.
-    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
-        each!(self, c => c.add(link, category).await)
+    /// Hands over a link already checked by `check_link`. Oxydeck never opens it. Only SABnzbd unpacks, and takes the
+    /// password of an archive.
+    pub async fn add(&self, link: &str, category: Option<&str>, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.add(link, category, password).await,
+            Client::Qbit(_) if password.is_some() => bail!(msg!("Unknown action")),
+            Client::Qbit(c) => c.add(link, category).await,
+        }
     }
 
     /// Hands over a file already seen by `check_file`.
-    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>) -> Result<()> {
-        each!(self, c => c.add_file(file, category).await)
+    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.add_file(file, category, password).await,
+            Client::Qbit(_) if password.is_some() => bail!(msg!("Unknown action")),
+            Client::Qbit(c) => c.add_file(file, category).await,
+        }
     }
 
     /// Upload limit (qBittorrent only).

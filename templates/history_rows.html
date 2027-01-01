@@ -19,6 +19,7 @@
       <td class="act">
         {% if r.retry %}
         <button type="button" class="icon-btn" id="retry-{{ r.id }}" data-retry="{{ r.id }}" data-url="/instances/{{ id }}/retry" title="{{ t!("Retry") }}" aria-label="{{ t!("Retry {0}", r.name) }}">{{ crate::web::icon("refresh") }}</button>
+        <button type="button" class="icon-btn" id="unlock-{{ r.id }}" data-unlock="{{ r.id }}" data-url="/instances/{{ id }}/retry" data-name="{{ r.name }}" title="{{ t!("Retry with a password") }}" aria-label="{{ t!("Retry {0} with a password", r.name) }}">{{ crate::web::icon("key") }}</button>
         {% endif %}
       </td>
       {% endif %}

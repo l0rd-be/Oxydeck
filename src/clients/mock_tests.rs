@@ -279,18 +279,18 @@ async fn fake_qbittorrent_adds_and_deletes() {
         (MAGNET, Some("movies"), "Demo.Added"),
         ("https://tracker.example/dl/Demo.Link.torrent?passkey=abc", None, "Demo.Link.torrent"),
     ] {
-        c.add(link, category).await.unwrap();
+        c.add(link, category, None).await.unwrap();
         let queue = c.status().await.unwrap().queue;
         let added = queue.iter().find(|q| q.name == name).unwrap();
         assert_eq!(added.category.as_deref(), category);
     }
     for refused in [MAGNET, "https://tracker.example/refused.torrent"] {
         assert!(
-            c.add(refused, None).await.unwrap_err().to_string().contains("a refusé ce lien"),
+            c.add(refused, None, None).await.unwrap_err().to_string().contains("a refusé ce lien"),
             "HTTP 200, but \"Fails.\""
         );
     }
-    assert!(c.retry(&done[2].id).await.is_err());
+    assert!(c.retry(&done[2].id, None).await.is_err());
 }
 
 #[tokio::test]
@@ -300,11 +300,11 @@ async fn fake_sabnzbd_adds_and_retries() {
     let c = client(Kind::Sabnzbd, &serve(mock::sab_app(sab.clone())).await, "", mock::SAB_KEY);
     let categories = c.categories().await.unwrap();
     assert!(categories.contains(&"movies".to_string()) && !categories.contains(&"*".to_string()));
-    c.add("https://indexer.example/get/Demo.Link.nzb?apikey=abc", Some("movies")).await.unwrap();
+    c.add("https://indexer.example/get/Demo.Link.nzb?apikey=abc", Some("movies"), None).await.unwrap();
     let queue = c.status().await.unwrap().queue;
     assert!(queue.iter().any(|q| q.name == "Demo.Link.nzb" && q.category.as_deref() == Some("movies")));
     assert_eq!(
-        c.add("https://indexer.example/refused.nzb", None).await.unwrap_err().to_string(),
+        c.add("https://indexer.example/refused.nzb", None, None).await.unwrap_err().to_string(),
         "SABnzbd a refusé ce lien"
     );
 
@@ -312,7 +312,7 @@ async fn fake_sabnzbd_adds_and_retries() {
         c.history(0, 50, None).await.unwrap().items.into_iter().filter(|h| h.status == "Failed").collect();
     let mut outcomes = vec![];
     for f in &failed {
-        let result = c.retry(&f.id).await;
+        let result = c.retry(&f.id, None).await;
         let still = c.history(0, 100, None).await.unwrap().items.iter().any(|h| h.id == f.id);
         assert_eq!(result.is_err(), still, "once retried, it leaves the history; if refused, it stays");
         if let Err(e) = &result {
@@ -324,7 +324,7 @@ async fn fake_sabnzbd_adds_and_retries() {
     let queue = c.status().await.unwrap().queue;
     assert!(failed.iter().zip(&outcomes).all(|(f, ok)| !ok || queue.iter().any(|q| q.name == f.name && q.id != f.id)));
     for bad in ["", "a,b", "all files"] {
-        assert!(c.retry(bad).await.unwrap_err().to_string().contains("invalide"), "{bad}");
+        assert!(c.retry(bad, None).await.unwrap_err().to_string().contains("invalide"), "{bad}");
     }
     assert!(c.delete(&failed[0].id, true).await.is_err(), "it is in the history, not in the queue");
 }
@@ -343,7 +343,7 @@ async fn add_file(
     category: Option<&str>,
 ) -> Result<(), String> {
     let file = super::files::check_file(kind, name, axum::body::Bytes::from_static(data)).map_err(|e| e.to_string())?;
-    c.add_file(&file, category).await.map_err(|e| e.to_string())
+    c.add_file(&file, category, None).await.map_err(|e| e.to_string())
 }
 
 #[tokio::test]
@@ -415,12 +415,12 @@ async fn fake_sabnzbd_deletes_one_or_all() {
 
     // A long queue: more than the page shows.
     for n in 0..60 {
-        c.add(&format!("https://i.example/Demo.Long.{n}.nzb"), None).await.unwrap();
+        c.add(&format!("https://i.example/Demo.Long.{n}.nzb"), None, None).await.unwrap();
     }
     let ids = c.queue_ids().await.unwrap();
     assert_eq!((ids.len(), status().await.queue.len()), (65, 50));
     // Added while the dialog was open: it stays.
-    c.add("https://i.example/Demo.Sonarr.nzb", None).await.unwrap();
+    c.add("https://i.example/Demo.Sonarr.nzb", None, None).await.unwrap();
     assert_eq!(c.clear(&ids, false).await.unwrap(), (65, 0));
     let left = status().await;
     assert!(left.queue_count == 1 && left.queue[0].name == "Demo.Sonarr.nzb");
@@ -428,7 +428,7 @@ async fn fake_sabnzbd_deletes_one_or_all() {
     assert_eq!(status().await.queue_count, 1, "what was deleted is not replaced");
 
     // One resists, one finished by itself.
-    c.add("https://i.example/Demo.stuck.nzb", None).await.unwrap();
+    c.add("https://i.example/Demo.stuck.nzb", None, None).await.unwrap();
     let mut ids = c.queue_ids().await.unwrap();
     ids.push(before.queue[0].id.clone());
     assert_eq!(c.clear(&ids, false).await.unwrap(), (1, 1));

@@ -221,6 +221,23 @@ async fn the_alternative_limits_are_switched_and_the_usual_ones_kept() {
         assert!(!switch(2, "").await.contains("alt-limits-on"));
         assert_eq!(limits(), usual, "the usual limit is as it was");
     }
+    // Their values are set without putting them in force, and shown under the switch.
+    let values = "/instances/2/limits/alternative/values";
+    let dialog = go(get_req(values)).await.1;
+    assert!(dialog.contains(r#"value="1,907""#) || dialog.contains(r#"value="1,9073""#), "{dialog}");
+    assert_eq!(go(form(values, "down=3&up=")).await, (StatusCode::OK, "Limites alternatives enregistrées".into()));
+    assert_eq!(limits(), usual, "the usual limits stay in force");
+    let pair = || st.hub.snapshot(2).unwrap().status.unwrap().alt_pair.clone();
+    assert_eq!(pair(), Some((Limit::Bps(3 * 1024 * 1024), Limit::None)));
+    assert!(go(get_req("/instances/2")).await.1.contains("3,00 Mo/s"));
+    // Saved as it was shown, a limit does not drift.
+    for _ in 0..3 {
+        go(form(values, "down=0,0098&up=1,2343")).await;
+        assert_eq!(pair(), Some((Limit::Bps(10 * 1024), Limit::Bps(1264 * 1024))));
+    }
+    let wrong = go(form(values, "down=fast&up=1")).await;
+    assert!(wrong.0 == StatusCode::UNPROCESSABLE_ENTITY && wrong.1.contains("fast"), "{wrong:?}");
+    assert_eq!(go(get_req("/instances/1/limits/alternative/values")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     // SABnzbd has a single limit.
     assert!(!go(get_req("/instances/1")).await.1.contains("alt-limits"));
     assert!(switch(1, "on=1").await.contains("Action inconnue"));
@@ -313,18 +330,19 @@ async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
     };
     let status = |id: &str| st.hub.snapshot(2).unwrap().status.unwrap().item(id).unwrap().status.clone();
     let page = go(get_req("/instances/2")).await.1;
-    let (all, contacts) = (targets(&page, "data-recheck"), targets(&page, "data-retry"));
+    let all = targets(&page, "data-recheck");
     let read = st.hub.snapshot(2).unwrap().status.unwrap();
     let paused = read.queue.iter().find(|q| q.paused).unwrap().id.clone();
     assert!(all.len() == read.queue.len() + read.complete.len() && all.contains(&paused));
-    assert!(contacts.len() + 1 == all.len() && !contacts.contains(&paused), "not offered for the paused one");
+    assert!(targets(&page, "data-retry").is_empty(), "the trackers are contacted from their dialog only");
+    let running = read.queue.iter().find(|q| !q.paused).unwrap().id.clone();
 
     // Complete or paused, the list shows the check at once.
     for (id, state) in [(&read.complete[0].id, "checkingUP"), (&paused, "checkingDL")] {
         assert_eq!(post(2, "recheck", id).await, (StatusCode::OK, "Vérification lancée".into()));
         assert_eq!(status(id), state);
     }
-    assert_eq!(post(2, "trackers", &contacts[0]).await, (StatusCode::OK, "Demande envoyée aux trackers".into()));
+    assert_eq!(post(2, "trackers", &running).await, (StatusCode::OK, "Demande envoyée aux trackers".into()));
 
     // qBittorrent answers "success" in each of these cases.
     let stopped = read.complete[1].id.clone();
@@ -338,6 +356,50 @@ async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
         refused(post(1, what, "SABnzbd_nzo_a").await, "Action inconnue");
     }
     assert!(targets(&go(get_req("/instances/1")).await.1, "data-recheck").is_empty());
+
+    // What the trackers say, without the key, and no button to contact them when paused.
+    let dialog =
+        async |inst: i64, id: &str| go(get_req(&format!("/instances/{inst}/torrents/trackers?item={id}"))).await;
+    let (status, shown) = dialog(2, &running).await;
+    assert!(status == StatusCode::OK && shown.contains("Unknown passkey …, see private.example"), "{shown}");
+    assert!(shown.contains("Sources : 12, pairs : 3") && shown.contains("Recontacter") && !shown.contains("KEY"));
+    assert!(!dialog(2, &stopped).await.1.contains("Recontacter"));
+    refused(dialog(2, &"0".repeat(40)).await, "n'existe plus");
+    refused(dialog(2, "all").await, "invalide");
+    refused(dialog(1, "SABnzbd_nzo_a").await, "Action inconnue");
+}
+
+#[tokio::test]
+async fn the_category_of_a_download_is_changed() {
+    let (app, st) = with_mocks(true).await;
+    let go = async |req: Request<Body>| {
+        let r = app.clone().oneshot(req).await.unwrap();
+        (r.status(), body(r).await)
+    };
+    let refused = |got: (StatusCode, String), text: &str| {
+        assert!(got.0 == StatusCode::UNPROCESSABLE_ENTITY && got.1.contains(text), "{got:?}")
+    };
+    for (inst, gone) in [(1, "n'est plus dans la file"), (2, "n'existe plus")] {
+        let url = format!("/instances/{inst}/category");
+        let read = || st.hub.snapshot(inst).unwrap().status.unwrap();
+        let first = read().queue.iter().find(|q| q.category.is_some()).unwrap().clone();
+        let (id, was) = (first.id.as_str(), first.category.as_deref().unwrap());
+        assert!(go(get_req(&format!("/instances/{inst}"))).await.1.contains(&format!("{url}?item={id}")));
+        let dialog = go(get_req(&format!("{url}?item={id}"))).await.1;
+        assert!(dialog.contains(&format!("<option selected>{was}</option>")), "{dialog}");
+
+        let other = if was == "music" { "tv" } else { "music" };
+        for (wanted, shown) in [(other, Some(other)), ("", None), ("", None), (was, Some(was))] {
+            let sent = go(form(&url, &format!("item={id}&category={wanted}"))).await;
+            assert_eq!(sent, (StatusCode::OK, "Catégorie modifiée".into()));
+            assert_eq!(read().item(id).unwrap().category.as_deref(), shown);
+        }
+        refused(go(form(&url, &format!("item={id}&category=nowhere"))).await, "Catégorie inconnue");
+        for bad in ["absent", "all", ""] {
+            refused(go(form(&url, &format!("item={bad}&category=tv"))).await, gone);
+            refused(go(get_req(&format!("{url}?item={bad}"))).await, gone);
+        }
+    }
 }
 
 #[tokio::test]
@@ -488,6 +550,12 @@ async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     let page = go(get_req("/instances/1")).await.1;
     assert!(page.contains("Rien en file") && !page.contains("data-clear="));
 
+    // The history, and only that of SABnzbd.
+    let history = async || go(get_req("/instances/1/history")).await.1;
+    assert!(history().await.contains("<tbody>"));
+    assert_eq!(go(form("/instances/1/history/clear", "")).await, (ok, "Historique vidé".into()));
+    assert!(history().await.contains("Aucun téléchargement terminé"), "{}", history().await);
+
     add("Demo.Sonarr").await;
     add("Demo.stuck").await;
     assert_eq!(clear(&open().await).await, (refused, "Supprimés : 1, encore dans la file : 1".into()));
@@ -605,7 +673,10 @@ async fn files_are_sent_one_by_one_and_each_gets_its_answer() {
     );
     let (status, text) = send(1, &[("sent", "1"), ("more", "1")], "Demo.Page.nzb", b"<html>MYSECRET</html>").await;
     assert_eq!((status, text.as_str()), (StatusCode::UNPROCESSABLE_ENTITY, "Ce fichier n'est pas un NZB"));
-    assert_eq!(send(1, &[("sent", "1")], "Demo.Two.nzb", NZB.as_bytes()).await, ok("2 fichiers envoyés à sab"));
+    assert_eq!(
+        send(1, &[("password", "MYSECRET"), ("sent", "1")], "Demo.Two.nzb", NZB.as_bytes()).await,
+        ok("2 fichiers envoyés à sab")
+    );
     for (id, name, category) in [(2, "Demo.DragIn", "movies"), (1, "Demo.One", "tv"), (1, "Demo.Two", "")] {
         let queue = &st.hub.snapshot(id).unwrap().status.unwrap().queue;
         assert!(queue.iter().any(|q| q.name == name && q.category.as_deref().unwrap_or("") == category), "{name}");
@@ -623,6 +694,7 @@ async fn files_are_sent_one_by_one_and_each_gets_its_answer() {
         (2, &[], "b.torrent", torrent, "déjà présent"),
         (1, &[], "Demo.One.nzb", NZB.as_bytes(), "Duplicate NZB"),
         (1, &[("category", "made-up")], "c.nzb", NZB.as_bytes(), "Catégorie inconnue"),
+        (2, &[("password", "MYSECRET")], "c.torrent", torrent, "Action inconnue"),
     ] {
         let (status, text) = send(id, fields, name, data).await;
         assert!(

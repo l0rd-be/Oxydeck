@@ -2,7 +2,7 @@
 //! Like the account routes, these answer with a plain message, which `dialogs.js` displays: 200 if done, 422 otherwise.
 use axum::{
     Form, Json,
-    extract::{Multipart, State},
+    extract::{Multipart, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -14,10 +14,12 @@ use super::{
     AppState,
     access::Controllable,
     pages::{settle, snapshot_status},
+    render,
+    views::{CategoryDialog, TrackersDialog},
 };
 use crate::{
     clients::{
-        Client, Status, check_link,
+        Client, QueueItem, Status, check_link,
         files::{MAX_BYTES, check_file, too_big},
     },
     i18n::{msg, t, tn, told},
@@ -113,16 +115,40 @@ pub async fn clear_queue(
     answer(run.await)
 }
 
+pub async fn clear_history(State(st): State<AppState>, Controllable(inst): Controllable) -> Response {
+    let run = async {
+        let client = st.hub.client(&inst)?;
+        client.clear_history().await?;
+        settle(&st, &inst, &client, |_| true).await;
+        Ok(t!("History cleared"))
+    };
+    answer(run.await)
+}
+
 #[derive(Deserialize)]
 pub struct ItemForm {
     #[serde(default)]
     item: String,
 }
 
-pub async fn retry(State(st): State<AppState>, Controllable(inst): Controllable, Form(f): Form<ItemForm>) -> Response {
+/// The password of an archive, as typed. Empty: none.
+fn given(password: &str) -> Option<&str> {
+    Some(password).filter(|p| !p.is_empty())
+}
+
+/// No `Debug` here, for the password.
+#[derive(Deserialize)]
+pub struct RetryForm {
+    #[serde(default)]
+    item: String,
+    #[serde(default)]
+    password: String,
+}
+
+pub async fn retry(State(st): State<AppState>, Controllable(inst): Controllable, Form(f): Form<RetryForm>) -> Response {
     let run = async {
         let client = st.hub.client(&inst)?;
-        client.retry(&f.item).await?;
+        client.retry(&f.item, given(&f.password)).await?;
         settle(&st, &inst, &client, |_| true).await;
         Ok(t!("Download restarted"))
     };
@@ -142,6 +168,18 @@ pub async fn recheck(
         Ok(t!("Check started"))
     };
     answer(run.await)
+}
+
+/// Asked only when the dialog opens.
+pub async fn trackers(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Query(f): Query<ItemForm>,
+) -> Response {
+    match async { st.hub.client(&inst)?.contacts(&f.item).await }.await {
+        Ok(contacts) => render(TrackersDialog { id: inst.id, instance: inst.name, item: f.item, contacts }),
+        Err(e) => answer(Err(e)),
+    }
 }
 
 pub async fn contact_trackers(
@@ -164,6 +202,72 @@ pub async fn categories(State(st): State<AppState>, Controllable(inst): Controll
     }
 }
 
+/// The download as last read, or that it is gone.
+fn listed(st: &AppState, inst: &Instance, id: &str) -> anyhow::Result<QueueItem> {
+    let read = st.hub.snapshot(inst.id).and_then(|s| s.status);
+    match (read.and_then(|s| s.item(id).cloned()), inst.kind) {
+        (Some(item), _) => Ok(item),
+        (None, Kind::Qbittorrent) => anyhow::bail!(msg!("This torrent no longer exists in qBittorrent")),
+        (None, Kind::Sabnzbd) => anyhow::bail!(msg!("This download is no longer in the queue")),
+    }
+}
+
+pub async fn category_dialog(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Query(f): Query<ItemForm>,
+) -> Response {
+    let run = async {
+        let item = listed(&st, &inst, &f.item)?;
+        let mut list = st.hub.client(&inst)?.categories().await?;
+        let current = item.category.unwrap_or_default();
+        // Removed from the software since: still the one it has.
+        if !current.is_empty() && !list.contains(&current) {
+            list.push(current.clone());
+        }
+        let is_qbit = inst.kind == Kind::Qbittorrent;
+        anyhow::Ok(CategoryDialog {
+            id: inst.id,
+            instance: inst.name.clone(),
+            is_qbit,
+            item: item.id,
+            name: item.name,
+            current,
+            list,
+        })
+    };
+    match run.await {
+        Ok(dialog) => render(dialog),
+        Err(e) => answer(Err(e)),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct CategoryForm {
+    #[serde(default)]
+    item: String,
+    /// Empty: none.
+    category: String,
+}
+
+pub async fn set_category(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<CategoryForm>,
+) -> Response {
+    let run = async {
+        let wanted = Some(f.category.clone()).filter(|c| !c.is_empty());
+        // Left as it was: SABnzbd would still put back the priority of the category.
+        if listed(&st, &inst, &f.item)?.category != wanted {
+            let client = st.hub.client(&inst)?;
+            client.set_category(&f.item, known_category(&client, &f.category).await?).await?;
+            settle(&st, &inst, &client, |s| s.item(&f.item).is_none_or(|q| q.category == wanted)).await;
+        }
+        Ok(t!("Category changed"))
+    };
+    answer(run.await)
+}
+
 /// No `Debug` here: the link often contains a personal key, it must end up in no log.
 #[derive(Deserialize)]
 pub struct AddForm {
@@ -171,6 +275,8 @@ pub struct AddForm {
     link: String,
     #[serde(default)]
     category: String,
+    #[serde(default)]
+    password: String,
 }
 
 fn shown_ids(status: &Status) -> Vec<String> {
@@ -191,6 +297,7 @@ async fn known_category<'a>(client: &Client, name: &'a str) -> anyhow::Result<Op
 #[derive(Default)]
 struct FileForm {
     category: String,
+    password: String,
     /// Files already accepted from the same selection.
     sent: u32,
     /// Others follow: the instance is read again only after the last one.
@@ -207,6 +314,7 @@ async fn read_file_form(inst: &Instance, mut form: Multipart) -> anyhow::Result<
     while let Some(field) = form.next_field().await.map_err(failed)? {
         match field.name().unwrap_or_default() {
             "category" => out.category = field.text().await.map_err(failed)?,
+            "password" => out.password = field.text().await.map_err(failed)?,
             "sent" => out.sent = field.text().await.map_err(failed)?.parse().unwrap_or(0),
             "more" => out.more = true,
             "file" if out.file.is_none() => {
@@ -253,7 +361,7 @@ pub async fn add_file(
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &form.category).await?;
         let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
-        client.add_file(&file, category).await?;
+        client.add_file(&file, category, given(&form.password)).await?;
         drop((file, taken));
         if !form.more {
             settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
@@ -270,7 +378,7 @@ pub async fn add(State(st): State<AppState>, Controllable(inst): Controllable, F
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &f.category).await?;
         let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
-        client.add(link, category).await?;
+        client.add(link, category, given(&f.password)).await?;
         settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
         Ok(t!("Link sent to {0}", inst.name))
     };
