@@ -15,7 +15,7 @@ use super::{
     access::Controllable,
     pages::{settle, snapshot_status},
     render,
-    views::CategoryDialog,
+    views::{CategoryDialog, TrackersDialog},
 };
 use crate::{
     clients::{
@@ -168,6 +168,18 @@ pub async fn recheck(
         Ok(t!("Check started"))
     };
     answer(run.await)
+}
+
+/// Asked only when the dialog opens.
+pub async fn trackers(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Query(f): Query<ItemForm>,
+) -> Response {
+    match async { st.hub.client(&inst)?.contacts(&f.item).await }.await {
+        Ok(contacts) => render(TrackersDialog { id: inst.id, instance: inst.name, item: f.item, contacts }),
+        Err(e) => answer(Err(e)),
+    }
 }
 
 pub async fn contact_trackers(

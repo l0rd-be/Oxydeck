@@ -20,6 +20,20 @@ pub fn host_of(address: &str) -> Option<String> {
     reqwest::Url::parse(address.trim()).ok()?.host_str().map(str::to_string)
 }
 
+/// The same in a whole text: only the host stays of the addresses it holds.
+pub fn hosts_only(text: &str) -> String {
+    let mut shown = String::new();
+    let mut rest = text;
+    while let Some(at) = ["http://", "https://"].iter().filter_map(|scheme| rest.find(scheme)).min() {
+        let (before, address) = rest.split_at(at);
+        let end = address.find(|c: char| c.is_whitespace() || "\"'<>()[]".contains(c)).unwrap_or(address.len());
+        shown += before;
+        shown += &host_of(&address[..end]).unwrap_or_else(|| "…".into());
+        rest = &address[end..];
+    }
+    shown + rest
+}
+
 /// The causes of a network error, down to "Connection refused" or "certificate is expired": alone, reqwest only says
 /// "error sending request". Without the address, which holds the API key of SABnzbd.
 pub fn why(e: reqwest::Error) -> String {
@@ -181,6 +195,42 @@ impl Status {
     pub fn item(&self, id: &str) -> Option<&QueueItem> {
         self.queue.iter().chain(&self.complete).find(|q| q.id == id)
     }
+}
+
+/// Who a torrent is in touch with, to tell why it does not move. No address of a peer: it is personal data.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Contacts {
+    pub name: String,
+    pub paused: bool,
+    /// Connected right now.
+    pub seeds: u64,
+    pub peers: u64,
+    pub trackers: Vec<Tracker>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tracker {
+    pub host: String,
+    pub state: TrackerState,
+    /// What it answered, without any address nor key.
+    pub message: String,
+    /// Those it knows, if it said so.
+    pub seeds: Option<u64>,
+    pub peers: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrackerState {
+    Off,
+    /// Not contacted yet.
+    Waiting,
+    Working,
+    Updating,
+    /// Without a reason: until qBittorrent 5, every failure.
+    Failing,
+    /// It answered, to refuse.
+    Refused,
+    Unreachable,
 }
 
 /// What SABnzbd reports in its list of warnings.
@@ -384,6 +434,14 @@ impl Client {
     pub async fn reannounce(&self, id: &str) -> Result<()> {
         match self {
             Client::Qbit(c) => c.reannounce(id).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// The trackers of a torrent, and how many it is connected to (qBittorrent only).
+    pub async fn contacts(&self, id: &str) -> Result<Contacts> {
+        match self {
+            Client::Qbit(c) => c.contacts(id).await,
             Client::Sab(_) => bail!(msg!("Unknown action")),
         }
     }

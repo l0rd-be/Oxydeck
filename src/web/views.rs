@@ -1199,6 +1199,38 @@ pub struct WarningsDialog {
     pub list: Vec<crate::clients::Warning>,
 }
 
+/// Who a torrent is in touch with, for its dialog.
+#[derive(Template)]
+#[template(path = "trackers_dialog.html")]
+pub struct TrackersDialog {
+    pub id: i64,
+    pub instance: String,
+    pub item: String,
+    pub contacts: crate::clients::Contacts,
+}
+
+impl crate::clients::TrackerState {
+    pub fn label(self) -> String {
+        match self {
+            Self::Off => t!("[[tracker]] Disabled"),
+            Self::Waiting => t!("Not contacted yet"),
+            Self::Working => t!("[[tracker]] Working"),
+            Self::Updating => t!("[[tracker]] Being contacted"),
+            Self::Failing => t!("[[tracker]] Not working"),
+            Self::Refused => t!("[[tracker]] Refuses"),
+            Self::Unreachable => t!("[[tracker]] Unreachable"),
+        }
+    }
+
+    pub fn class(self) -> &'static str {
+        match self {
+            Self::Working => "ok",
+            Self::Failing | Self::Refused | Self::Unreachable => "bad",
+            _ => "",
+        }
+    }
+}
+
 /// The instance form without the page around it, for its dialog.
 #[derive(Template)]
 #[template(path = "instance_dialog.html")]

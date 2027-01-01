@@ -925,6 +925,19 @@ pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
                 StatusCode::OK
             }),
         )
+        // As the real one: DHT in the same list, whole addresses, and a tracker that repeats the key it refuses.
+        .route(
+            "/api/v2/torrents/trackers",
+            get(async || {
+                Json(json!([
+                    {"url": "** [DHT] **", "status": 2, "msg": "", "num_seeds": 0, "num_leeches": 7},
+                    {"url": "https://tracker.example/announce/PERSONALKEY", "status": 2, "msg": "", "num_seeds": 12, "num_leeches": 3},
+                    {"url": "https://private.example/PERSONALKEY/announce", "status": 5, "msg": "Unknown passkey PERSONALKEY, see https://private.example/rules?key=PERSONALKEY", "num_seeds": -1, "num_leeches": -1},
+                    {"url": "udp://gone.example:6969/announce", "status": 6, "msg": "Host not found", "num_seeds": -1, "num_leeches": -1},
+                    {"url": "udp://spare.example:6969/announce", "status": 1, "msg": "", "num_seeds": 0, "num_leeches": 0},
+                ]))
+            }),
+        )
         .route("/api/v2/torrents/reannounce", post(async || StatusCode::OK))
         .route("/api/v2/torrents/topPrio", to(|_, _| 0))
         .route("/api/v2/torrents/increasePrio", to(|from, _| from.saturating_sub(1)))
