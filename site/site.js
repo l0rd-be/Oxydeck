@@ -289,3 +289,21 @@ for (const card of document.querySelectorAll(".way")) {
     card.append(screw);
   }
 }
+
+// The mark plays as on the sign-in page: in the header when the pointer comes over the name, in the diagram again and
+// again while it is on screen.
+function playMark(mark) {
+  mark.classList.remove("play");
+  mark.getBoundingClientRect(); // without this the browser sees no change, and the animation does not start again
+  mark.classList.add("play");
+}
+const topMark = document.querySelector(".mark-hover");
+for (const event of ["pointerenter", "focus"]) topMark.closest("a").addEventListener(event, () => playMark(topMark));
+const coreMark = document.querySelector(".mark-live");
+let coreTimer;
+new IntersectionObserver(([seen]) => {
+  clearInterval(coreTimer);
+  if (!seen.isIntersecting) return;
+  playMark(coreMark);
+  coreTimer = setInterval(playMark, 5000, coreMark);
+}).observe(coreMark);

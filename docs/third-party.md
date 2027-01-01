@@ -25,5 +25,5 @@ The site in `site/` carries a few more files, none of them in the binary.
 | Component | Files | License |
 |---|---|---|
 | [Fira Code](https://github.com/tonsky/FiraCode) | `site/fonts/fira-code-1.woff2` | OFL-1.1, [site/fonts/LICENSE-fira-code.txt](../site/fonts/LICENSE-fira-code.txt) |
-| Logos of Kubernetes, Docker, Keycloak and Rust, from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) | `site/img/brands/` | Apache-2.0 for the collection, each logo a trademark of its owner: [site/img/brands/NOTICE.txt](../site/img/brands/NOTICE.txt) |
+| Logos of Kubernetes, Docker, Keycloak, Rust, Prowlarr and Jackett, from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) | `site/img/brands/` | Apache-2.0 for the collection, each logo a trademark of its owner: [site/img/brands/NOTICE.txt](../site/img/brands/NOTICE.txt) |
 | SABnzbd and qBittorrent logos | `site/img/sabnzbd.svg`, `site/img/qbittorrent.svg` | copies of `assets/logos/`, same licenses, kept beside them in `site/img/` |

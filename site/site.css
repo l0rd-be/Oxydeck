@@ -90,7 +90,7 @@ p { margin: 0; }
 .screen { position: relative; }
 .screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 /* Above the words of the first image, well apart from them. */
-.screen .btn.play { position: absolute; inset: 0 0 46%; margin: auto; width: max-content; gap: 0.625rem; cursor: pointer; font: 600 1rem var(--font-text); }
+.screen .btn.play { position: absolute; inset: 0; margin: auto; width: max-content; gap: 0.625rem; cursor: pointer; font: 600 1rem var(--font-text); }
 .screen .btn.play[hidden] { display: none; }
 @media (max-width: 40rem) { .screen .btn.play { height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; } }
 .screen .play svg { fill: currentColor; }
@@ -143,11 +143,21 @@ p { margin: 0; }
 @keyframes run { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 /* The diagram: users on the left, Oxydeck in the middle with what it is made of, the sign-in provider above it,
    and on the right what it calls. Everything lines up on the core. */
-.diagram { margin-top: 11.5rem; }
+.diagram { margin-block: 11.5rem 8rem; }
 .node svg.line { color: var(--muted); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .mid { position: relative; }
 .above { position: absolute; bottom: 100%; left: 50%; translate: -50%; display: grid; width: max-content; justify-items: center; }
 .link.up { width: 3px; height: 2.75rem; min-width: 0; background: repeating-linear-gradient(0deg, var(--patina) 0 6px, transparent 6px 12px); }
+/* The indexers hang under the core, in one block as wide as it is. */
+.below { position: absolute; top: 100%; left: 50%; translate: -50%; width: 17rem; display: grid; justify-items: center; }
+.below .link { background: var(--border-strong); }
+.below .link::after { background: linear-gradient(transparent, var(--accent), transparent) 0 0 / 100% 40% no-repeat; animation-name: run-down; }
+@keyframes run-down { from { background-position: 0 -70%; } to { background-position: 0 170%; } }
+.below .link span { color: var(--muted); }
+.below .node { width: 100%; }
+.duo { display: flex; justify-content: center; gap: 2rem; }
+.duo a { display: grid; justify-items: center; color: inherit; font: 600 1.125rem var(--font-title); text-decoration: none; }
+.duo a:hover { color: var(--accent); }
 .link.up span { bottom: auto; top: 50%; left: 1rem; translate: 0 -50%; }
 .node.core { min-width: 17rem; }
 /* The mark is larger here, and moved a little to the left: its ring sits right of the middle of its own box,
@@ -257,19 +267,37 @@ pre .c { color: var(--accent); } pre .f { color: var(--rust-hi); } pre .o { colo
 /* A light under the pointer, on the cards. */
 .way, .node { position: relative; background-image: radial-gradient(18rem circle at var(--x, -20rem) var(--y, -20rem), color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%); transition: border-color .2s, translate .2s; }
 .way:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--border)); translate: 0 -3px; }
-/* The mark of the core: its electron leaves the nucleus, again and again. */
-.mark-live .electron { transform-box: fill-box; transform-origin: center; animation: electron 4s cubic-bezier(.3, .7, .2, 1) infinite; }
-.mark-live .trail { stroke-dasharray: 91; animation: trail 4s ease-out infinite; }
-.mark-live .head { stroke-dasharray: 32; animation: head 4s cubic-bezier(.3, .7, .2, 1) infinite; }
-/* The mark of the header plays the same once, each time the pointer comes over the name. */
-.mark-hover .electron { transform-box: fill-box; transform-origin: center; }
-.mark-hover .trail { stroke-dasharray: 91; } .mark-hover .head { stroke-dasharray: 32; }
-.brand:is(:hover, :focus-visible) .electron { animation: electron 4s cubic-bezier(.3, .7, .2, 1); }
-.brand:is(:hover, :focus-visible) .trail { animation: trail 4s ease-out; }
-.brand:is(:hover, :focus-visible) .head { animation: head 4s cubic-bezier(.3, .7, .2, 1); }
-@keyframes electron { 0% { translate: 176px 176px; scale: 0; } 12% { scale: 1; } 30%, 100% { translate: 0 0; scale: 1; } }
-@keyframes trail { 0%, 12% { stroke-dashoffset: 91; opacity: 0; } 13% { opacity: 1; } 32%, 100% { stroke-dashoffset: 0; opacity: 1; } }
-@keyframes head { 0%, 30% { stroke-dashoffset: 32; opacity: 0; } 31% { opacity: 1; } 42%, 100% { stroke-dashoffset: 0; opacity: 1; } }
+/* The mark moves as on the sign-in page of the app (assets/app.css); site.js sets .play to start it.
+   Four atoms tremble in the orbit. One leaves through the gap and its trail follows, while the other three grow into the
+   nucleus; the arrow opens when it lands, then the trail burns down to the logo. The parts at rest are the logo. */
+.mark-play :is(.atom, .electron) { transform-box: fill-box; transform-origin: center; }
+.mark-play .atom { --x: 34px; --y: -2px; }
+.mark-play.play .atom { animation: atom-grow 0.56s 0.41s cubic-bezier(0.3, 1.35, 0.5, 1) both, atom-shake 0.12s 0.11s 3; }
+.mark-play .left { --x: 14px; --y: 18px; }
+.mark-play .right { --x: -14px; --y: 18px; }
+.mark-play.play .electron { animation: electron-out 0.45s 0.45s cubic-bezier(0.5, 0, 0.6, 1) both, atom-shake 0.12s 0.14s 3, land 0.225s 0.9s ease-out; }
+/* 184 is the whole trail, 93.3 the part that burns. It leaves with the electron, one radius behind it. */
+.mark-play .trail { stroke-dasharray: 184 600; stroke-dashoffset: -93.3; }
+.mark-play.play .trail { animation: trail-out 0.45s 0.45s cubic-bezier(0.5, 0, 0.6, 1) both, trail-burn 0.41s 1.12s ease-in-out forwards; }
+.mark-play .head { stroke-dasharray: 32; }
+.mark-play.play .head { animation: head-out 0.225s 0.88s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.mark-play .embers { fill: currentColor; }
+.mark-play .embers circle { --x: 14px; opacity: 0; }
+.mark-play.play .embers circle { animation: ember 0.6s calc(1.16s + var(--n) * 0.045s) ease-in; }
+.mark-play .embers :nth-child(even) { --x: -18px; }
+.mark-play .embers :nth-child(3n) { --x: 30px; }
+.mark-play .embers :nth-child(1) { --n: 0; } .mark-play .embers :nth-child(2) { --n: 1; }
+.mark-play .embers :nth-child(3) { --n: 2; } .mark-play .embers :nth-child(4) { --n: 3; }
+.mark-play .embers :nth-child(5) { --n: 4; } .mark-play .embers :nth-child(6) { --n: 5; }
+.mark-play .embers :nth-child(7) { --n: 6; } .mark-play .embers :nth-child(8) { --n: 7; }
+@keyframes atom-grow { from { translate: var(--x) var(--y); scale: 0.5; } }
+@keyframes atom-shake { 25% { transform: translate(5px, -3px); } 75% { transform: translate(-5px, 3px); } }
+@keyframes electron-out { from { translate: 190px 190px; scale: 0.64; } }
+@keyframes land { 35% { transform: scale(1.18); } }
+@keyframes trail-out { from { stroke-dashoffset: 269; } to { stroke-dashoffset: 0; } }
+@keyframes trail-burn { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -93.3; } }
+@keyframes head-out { from { stroke-dashoffset: 32; opacity: 0; } 1% { opacity: 1; } }
+@keyframes ember { from { opacity: 1; } 60% { opacity: 1; } to { opacity: 0; translate: var(--x) 110px; } }
 /* The tour: the screenshot leaving shrinks back, the one coming rises over it; dots tell where we are. */
 .shots img { scale: 0.96; transition: opacity .5s ease, translate .65s cubic-bezier(.2, .7, .2, 1), scale .65s cubic-bezier(.2, .7, .2, 1); will-change: opacity, translate, scale; }
 .shots img.on { scale: 1; }
@@ -396,11 +424,16 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
   .step { min-height: 0; padding-bottom: 3rem; }
   .step img { display: block; margin-top: 1.25rem; border: 3px solid var(--border); border-radius: var(--radius); }
   .diagram { grid-template-columns: 1fr; justify-items: center; }
-  .diagram { margin-top: 2.5rem; }
+  .diagram { margin-block: 2.5rem 0; }
   /* One column: the provider goes under the core, so that the users still lead to Oxydeck. */
   .mid { display: flex; flex-direction: column-reverse; align-items: center; }
   .above { position: static; translate: 0; display: flex; flex-direction: column-reverse; align-items: center; margin-bottom: 1rem; }
   .link.up span { position: absolute; }
+  /* This arrow leaves by the right side, goes round the provider too, and comes back above the indexers. */
+  .below { position: static; order: -1; translate: none; height: 11.5rem; margin-top: 0.75rem; align-content: start; }
+  .below .link::after { display: none; }
+  .below::before { content: ""; position: absolute; right: -1.25rem; width: 1.25rem; top: 8.75rem; bottom: calc(11.5rem - 3px); border: 3px solid var(--border-strong); border-left: 0; border-radius: 0 0.875rem 0.875rem 0; }
+  .below::after { content: ""; position: absolute; right: 0; left: calc(50% - 1.5px); bottom: calc(11.5rem - 3px); border-top: 3px solid var(--border-strong); }
   .diagram > .link { width: 3px; height: 3rem; min-width: 0; }
   .diagram > .link span { bottom: auto; top: 50%; left: 1rem; translate: 0 -50%; }
   .diagram > .link::after { display: none; }
@@ -461,7 +494,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
 .title { position: relative; }
 .title h1 { position: relative; }
 /* Sized from the type of the title, not from its box: the box moves when letters are stirred by the pointer. */
-.ghost-mark { position: absolute; left: -1rem; top: -0.1em; height: 7.3em; aspect-ratio: 1; font-size: clamp(2.5rem, 5.4vw, 4.25rem); color: var(--accent); opacity: 0.1; pointer-events: none; }
+.ghost-mark { position: absolute; left: -1rem; top: -0.9em; height: 7.3em; aspect-ratio: 1; font-size: clamp(2.5rem, 5.4vw, 4.25rem); color: var(--accent); opacity: 0.1; pointer-events: none; }
 /* One column: the mark goes to the right of the text, where there is room. */
 @media (max-width: 60rem) { .ghost-mark { left: auto; right: -1rem; top: -0.9em; height: 6.4em; } }
 
