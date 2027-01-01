@@ -50,6 +50,12 @@
   </div>
   <p class="muted waiting" role="status">{{ t!("The indexers are answering, this can take up to a minute…") }}</p>
 </form>
+{# In place of the results while they are awaited. The form says it in words. #}
+<section class="panel bones" aria-hidden="true">
+  <i class="total"></i>
+  {% for width in [62, 84, 48, 73, 55, 90, 67, 51] %}<div><i class="face"></i><span><i style="width: {{ width }}%"></i><i></i></span><i></i><i></i><i></i><i></i><i></i></div>
+  {% endfor %}
+</section>
 <div id="found" aria-live="polite"></div>
 <dialog class="modal" id="send-dialog" aria-labelledby="send-title"></dialog>
 {% else %}

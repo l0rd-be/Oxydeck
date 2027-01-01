@@ -1162,6 +1162,32 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .search-bar .waiting { display: none; width: 0; min-width: 100%; margin: 0; }
 .search-bar.htmx-request .waiting { display: block; }
 #found:has(#found-search, .alert) { margin-top: var(--gap); }
+/* The shape of the results to come: a light goes across it. A search answered at once does not show it. */
+.bones { display: none; margin-top: var(--gap); }
+.search-bar.htmx-request ~ .bones { display: block; animation: bones-in .25s .15s both; }
+.search-bar.htmx-request ~ #found { display: none; }
+.bones i {
+  display: block; height: 0.75rem; border-radius: 0.25rem;
+  background: linear-gradient(100deg, transparent 35%, color-mix(in oklab, var(--text) 9%, transparent) 50%, transparent 65%) 0 0 / 200vw 100% fixed, color-mix(in oklab, var(--text) 9%, transparent);
+  animation: bones 1.7s linear infinite;
+}
+.bones .total { width: 5.5rem; margin-bottom: 1.25rem; }
+.bones div { display: flex; align-items: center; gap: 1.5rem; height: 4.125rem; border-top: 1px solid var(--border); }
+.bones div > i { flex: none; width: 4rem; }
+.bones div > .face { width: 1.25rem; height: 1.25rem; margin-right: -0.625rem; }
+.bones span { flex: 1; display: grid; gap: 0.5rem; }
+.bones span i { max-width: 24rem; }
+.bones span i + i { width: 3.5rem; }
+.bones span + i { height: 1.375rem; border-radius: 1rem; }
+.bones div > i:last-child { width: 9rem; }
+@keyframes bones { from { background-position: -100vw 0, 0 0; } to { background-position: 100vw 0, 0 0; } }
+@keyframes bones-in { from { opacity: 0; } }
+@container (max-width: 48rem) {
+  .bones div { flex-wrap: wrap; gap: 0.75rem 1rem; height: auto; padding: 0.875rem 0; }
+  .bones span { flex: 0 0 calc(100% - 2.25rem); }
+  .bones div > i:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bones i { animation: none; } }
 #found > .alert { width: fit-content; max-width: 100%; margin: 0; }
 .form-panel { scroll-margin-top: 5rem; }
 .sources { margin: 0 0 1.125rem; padding: 0; list-style: none; }
