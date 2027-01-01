@@ -399,6 +399,14 @@ impl Client {
         }
     }
 
+    /// Empties the history, in the software too; the files stay (SABnzbd only).
+    pub async fn clear_history(&self) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.clear_history().await,
+            Client::Qbit(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
     /// Retries a failed download from the history (SABnzbd only).
     pub async fn retry(&self, id: &str) -> Result<()> {
         match self {

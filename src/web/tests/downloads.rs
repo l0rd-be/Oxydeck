@@ -505,6 +505,12 @@ async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     let page = go(get_req("/instances/1")).await.1;
     assert!(page.contains("Rien en file") && !page.contains("data-clear="));
 
+    // The history, and only that of SABnzbd.
+    let history = async || go(get_req("/instances/1/history")).await.1;
+    assert!(history().await.contains("<tbody>"));
+    assert_eq!(go(form("/instances/1/history/clear", "")).await, (ok, "Historique vidé".into()));
+    assert!(history().await.contains("Aucun téléchargement terminé"), "{}", history().await);
+
     add("Demo.Sonarr").await;
     add("Demo.stuck").await;
     assert_eq!(clear(&open().await).await, (refused, "Supprimés : 1, encore dans la file : 1".into()));
