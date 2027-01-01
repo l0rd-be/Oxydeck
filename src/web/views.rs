@@ -1237,7 +1237,7 @@ impl SearchPage {
 
     /// Name, icon and label.
     fn minimums(&self) -> [(&'static str, &'static str, String); 2] {
-        [("seeds", "plant-2", t!("Seeds")), ("peers", "users", t!("Peers"))]
+        [("seeds", "seedling", t!("Seeds")), ("peers", "users", t!("Peers"))]
     }
 }
 
