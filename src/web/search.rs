@@ -1,4 +1,4 @@
-//! Search page: one request to Prowlarr per search, asked for by hand. Sending a result is in `downloads.rs`.
+//! Search page: one request to Prowlarr and Jackett per search, asked for by hand. Sending a result is in `downloads.rs`.
 use axum::{
     extract::{Query, State},
     http::StatusCode,
@@ -18,13 +18,9 @@ use super::{
 };
 use crate::{
     i18n::{msg, told},
-    prowlarr::{Filter, Order, Prowlarr, QUERY_MAX, Scope, Topic},
+    indexers::{self, Filter, Order, QUERY_MAX, Scope, Source, Topic},
     store::{Instance, Kind},
 };
-
-pub fn prowlarr(st: &AppState) -> anyhow::Result<Prowlarr> {
-    Ok(Prowlarr::saved(&st.store)?.ok_or_else(|| msg!("Prowlarr is not set"))?)
-}
 
 /// The one kind that these instances take, if there is only one.
 fn only(instances: &[Instance]) -> Option<Kind> {
@@ -33,7 +29,7 @@ fn only(instances: &[Instance]) -> Option<Kind> {
 }
 
 pub async fn page(Searching(instances): Searching, State(st): State<AppState>) -> Response {
-    let set = matches!(Prowlarr::saved(&st.store), Ok(Some(_)));
+    let set = !Source::all(&st.store).is_empty();
     render(SearchPage { nav: nav(&st, "search"), set, only: only(&instances) })
 }
 
@@ -79,11 +75,11 @@ pub async fn search(
         let only = only(&instances);
         let filter = f.filter(only);
         let scope = Scope::new(&filter, only);
-        let mut found = prowlarr(&st)?.search(q, &scope).await?;
+        let mut answer = indexers::search(Source::all(&st.store), q, &scope).await?;
         // Nothing that no instance of this account could take.
-        found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
+        answer.found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
         let account = account::me().unwrap_or_default();
-        anyhow::Ok(FoundList::new(&st.searches.keep(account.key(), q, scope, found), &filter))
+        anyhow::Ok(FoundList::new(&st.searches.keep(account.key(), q, scope, answer), &filter))
     };
     render(run.await.unwrap_or_else(|e| FoundList::failed(told(&e))))
 }

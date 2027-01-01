@@ -91,26 +91,29 @@
   </details>
 </section>
 
-<section class="panel form-panel" id="prowlarr">
-  <details class="fold" {% if prowlarr_error.is_some() || saved == "prowlarr" %}open{% endif %}>
-  <summary><h2>{{ crate::web::icon("search") }}{{ t!("Search with Prowlarr") }}</h2>{{ crate::web::icon_as("chevron-down", "chev") }}</summary>
-  {% if let Some(err) = prowlarr_error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
-  {% if saved == "prowlarr" %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
-  <form method="post" action="/settings/prowlarr" class="form" id="prowlarr-form">
+<section class="panel form-panel" id="indexers">
+  <details class="fold" {% if open_sources %}open{% endif %}>
+  <summary><h2>{{ crate::web::icon("search") }}{{ t!("Search of the indexers") }}</h2>{{ crate::web::icon_as("chevron-down", "chev") }}</summary>
+  {% for s in sources %}{% let code = s.app.code() %}{% let name = s.app.name() %}
+  <h3>{{ name }}</h3>
+  {% if let Some(err) = s.error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if *saved == *code %}<p class="notice" role="status">{{ t!("Settings saved") }}</p>{% endif %}
+  <form method="post" action="/settings/indexers/{{ code }}" class="form" id="{{ code }}-form">
     <label>{{ t!("Address") }}
-      <input name="url" type="url" value="{{ prowlarr }}" autocomplete="off" placeholder="{{ crate::prowlarr::ADDRESS }}">
-      {% if has_key %}<span class="note">{{ t!("Empty, it removes Prowlarr from Oxydeck") }}</span>{% endif %}
+      <input name="url" type="url" value="{{ s.url }}" autocomplete="off" placeholder="{{ s.app.address() }}">
+      {% if s.has_key %}<span class="note">{{ t!("Empty, it removes {0} from Oxydeck", name) }}</span>{% endif %}
     </label>
     <label>{{ t!("API key") }}
-      <input name="key" type="password" autocomplete="new-password" {% if has_key %}placeholder="{{ t!("Unchanged if empty") }}"{% endif %}>
-      <span class="note">{{ t!("In Prowlarr: Settings, General, Security") }}</span>
+      <input name="key" type="password" autocomplete="new-password" {% if s.has_key %}placeholder="{{ t!("Unchanged if empty") }}"{% endif %}>
+      <span class="note">{% if code == "prowlarr" %}{{ t!("In Prowlarr: Settings, General, Security") }}{% else %}{{ t!("In Jackett: at the top of its page") }}{% endif %}</span>
     </label>
     <div class="form-actions">
       <button class="btn primary">{{ t!("Save") }}</button>
-      <button class="btn ghost" type="button" hx-post="/settings/prowlarr/test" hx-include="#prowlarr-form" hx-target="#prowlarr-result">{{ crate::web::icon("plug") }}{{ t!("Test") }}</button>
+      <button class="btn ghost" type="button" hx-post="/settings/indexers/{{ code }}/test" hx-include="#{{ code }}-form" hx-target="#{{ code }}-result">{{ crate::web::icon("plug") }}{{ t!("Test") }}</button>
     </div>
-    <div id="prowlarr-result" aria-live="polite"></div>
+    <div id="{{ code }}-result" aria-live="polite"></div>
   </form>
+  {% endfor %}
   </details>
 </section>
 

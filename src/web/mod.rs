@@ -57,7 +57,7 @@ use rust_embed::Embed;
 use std::sync::Arc;
 use tower_http::compression::{CompressionLayer, DefaultPredicate, Predicate, predicate::NotForContentType};
 
-use crate::{config::Config, hub::Hub, prowlarr::Searches, releases::Releases, store::Store};
+use crate::{config::Config, hub::Hub, indexers::Searches, releases::Releases, store::Store};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -218,8 +218,8 @@ pub fn router(st: AppState) -> Router {
         .route("/settings/disk", post(settings::save_disk))
         .route("/settings/webhook", post(settings::save_webhook))
         .route("/settings/webhook/test", post(settings::test_webhook))
-        .route("/settings/prowlarr", post(settings::save_prowlarr))
-        .route("/settings/prowlarr/test", post(settings::test_prowlarr))
+        .route("/settings/indexers/{app}", post(settings::save_source))
+        .route("/settings/indexers/{app}/test", post(settings::test_source))
         .route("/settings/oidc", post(settings::save_oidc))
         .route("/settings/oidc/test", post(settings::test_oidc))
         .route("/settings/oidc/lists", post(settings::oidc_lists))

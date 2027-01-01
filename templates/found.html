@@ -2,6 +2,7 @@
 {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>
 {% else %}
 <input type="hidden" name="search" id="found-search" value="{{ search }}">
+{% for note in notes %}<p class="hint-line">{{ note }}</p>{% endfor %}
 {% if self.partial %}<p class="hint-line">{{ t!("This choice goes beyond what was searched for: search again to get everything") }}</p>{% endif %}
 {% if nothing %}<section class="empty"><p>{{ t!("Nothing matches “{0}”", self.query) }}</p></section>
 {% else %}

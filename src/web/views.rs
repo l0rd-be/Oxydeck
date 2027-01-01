@@ -10,8 +10,8 @@ use crate::clients::files;
 use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, Status};
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
+use crate::indexers::{App, Filter, Order, Search, Topic};
 use crate::options::{self, Thresholds};
-use crate::prowlarr::{Filter, Order, Search, Topic};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
 use crate::units::{self, decimal};
@@ -114,7 +114,7 @@ pub struct Nav {
     /// Instance whose page is open, 0 otherwise.
     pub instance: i64,
     pub instances: Vec<NavInstance>,
-    /// Prowlarr is set, and this account can add a download.
+    /// Prowlarr or Jackett is set, and this account can add a download.
     pub search: bool,
     pub me: Me,
     pub look: Look,
@@ -1197,7 +1197,7 @@ pub struct CategoryDialog {
 #[template(path = "search.html")]
 pub struct SearchPage {
     pub nav: Nav,
-    /// Prowlarr is set.
+    /// Prowlarr or Jackett is set.
     pub set: bool,
     /// The one kind that the instances of the account take: there is then none to choose.
     pub only: Option<Kind>,
@@ -1294,6 +1294,8 @@ pub struct FoundList {
     pub rows: Vec<FoundRow>,
     /// The search found nothing, whatever the filters.
     pub nothing: bool,
+    /// What went wrong beside the results.
+    pub notes: Vec<String>,
     /// Something chosen since was not asked for.
     pub partial: bool,
     /// Those the filters keep, shown or not.
@@ -1308,7 +1310,7 @@ impl FoundList {
     const SHOWN: usize = 200;
 
     pub fn new(kept: &Search, filter: &Filter) -> Self {
-        let Search { id: search, query, scope, found, .. } = kept;
+        let Search { id: search, query, scope, notes, found, .. } = kept;
         // Each keeps its number, whatever the order.
         let fit: Vec<_> = found.iter().enumerate().filter(|(_, f)| filter.fits(f)).collect();
         // None is not zero for a category that was not asked for.
@@ -1335,6 +1337,7 @@ impl FoundList {
             query: query.clone(),
             rows: rows.collect(),
             nothing: found.is_empty(),
+            notes: notes.clone(),
             partial: !scope.covers(filter),
             total: list.len() as u64,
             counts: counts.into(),
@@ -1346,6 +1349,15 @@ impl FoundList {
         let counts = Topic::ALL.map(|t| (t.code(), String::new())).into();
         FoundList { error: Some(why), counts, ..Self::default() }
     }
+}
+
+/// How to reach Prowlarr or Jackett, in the settings.
+pub struct SourceFields {
+    pub app: App,
+    /// As typed in case of error; the key never comes back.
+    pub url: String,
+    pub has_key: bool,
+    pub error: Option<String>,
 }
 
 /// Where to send a result of the search.
@@ -1618,10 +1630,9 @@ pub struct SettingsPage {
     pub hook: Webhook,
     pub has_headers: bool,
     pub hook_error: Option<String>,
-    /// Address of Prowlarr, as typed in case of error; its key never comes back.
-    pub prowlarr: String,
-    pub has_key: bool,
-    pub prowlarr_error: Option<String>,
+    pub sources: Vec<SourceFields>,
+    /// The form of the indexers was asked for, or has something to say.
+    pub open_sources: bool,
     pub form: OidcFields,
     /// Scope and claim fields, also served alone once the issuer has given its lists.
     pub lists: OidcLists,

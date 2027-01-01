@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ t!("Search") }}{% endblock %}
 {% block content %}
-<div class="page-head"><h1>{{ t!("Search") }}</h1></div>
+<div class="page-head"><h1>{{ t!("Search") }}</h1>
+  {% if set && nav.me.can(Action::ManageSettings) %}<a class="btn ghost" href="/settings?open=indexers#indexers">{{ crate::web::icon("settings") }}{{ t!("Indexers") }}</a>{% endif %}
+</div>
 {% if set %}
 {# Only when asked for, never while typing: each search asks every indexer. #}
 <form class="panel search-bar" role="search" hx-post="/search" hx-target="#found" hx-disabled-elt="find .primary" hx-sync="this:replace">
-  <input name="q" type="search" maxlength="{{ crate::prowlarr::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
+  <input name="q" type="search" maxlength="{{ crate::indexers::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
   {# Once there are results, these choose among them. One changed during the search waits for its end. What is searched
      for stays out of the address. #}
   <div class="narrow" hx-get="/search/results" hx-trigger="change" hx-include="closest form, #found-search" hx-params="not q" hx-sync="closest form:queue last">
@@ -39,8 +41,8 @@
 {% else %}
 <section class="empty">
   {{ crate::web::icon_as("search", "hint") }}
-  <p>{{ t!("Oxydeck searches the indexers through Prowlarr, once its address is in the settings") }}</p>
-  {% if nav.me.can(Action::ManageSettings) %}<a class="btn primary" href="/settings#prowlarr">{{ t!("Settings") }}</a>{% endif %}
+  <p>{{ t!("Oxydeck searches the indexers through Prowlarr or Jackett, once the address of one is in the settings") }}</p>
+  {% if nav.me.can(Action::ManageSettings) %}<a class="btn primary" href="/settings?open=indexers#indexers">{{ t!("Settings") }}</a>{% endif %}
 </section>
 {% endif %}
 {% endblock %}

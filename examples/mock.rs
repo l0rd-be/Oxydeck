@@ -25,6 +25,7 @@ const SAB_VERSION: &str = "5.1.3";
 const QBIT_VERSION: &str = "v5.3.1";
 pub const SAB_KEY: &str = "demo-sab";
 pub const PROWLARR_KEY: &str = "demo-prowlarr";
+pub const JACKETT_KEY: &str = "demo-jackett";
 pub const QBIT_USER: &str = "demo";
 pub const QBIT_PASSWORD: &str = "demo-qbit";
 /// Session cookie, named as in qBittorrent 5.2 and later.
@@ -1090,6 +1091,72 @@ async fn prowlarr_download(Query(q): Query<Fields>) -> Response {
     (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, to)]).into_response()
 }
 
+pub fn jackett_app() -> Router {
+    async fn check(Query(q): Query<Fields>, req: Request, next: Next) -> Response {
+        if field(&q, if req.uri().path().starts_with("/dl/") { "jackett_apikey" } else { "apikey" }) != JACKETT_KEY {
+            // Asked for its indexers, it says so in its own way.
+            let refused = "<error code=\"100\" description=\"Invalid API Key\" />";
+            let torznab = req.uri().path().ends_with("/torznab/api");
+            return if torznab { refused.into_response() } else { StatusCode::UNAUTHORIZED.into_response() };
+        }
+        next.run(req).await
+    }
+    let indexers =
+        "<indexers><indexer id=\"one\" configured=\"true\"/><indexer id=\"two\" configured=\"true\"/></indexers>";
+    Router::new()
+        .route("/api/v2.0/indexers/all/results/torznab/api", get(move || async move { indexers }))
+        .route(
+            "/api/v2.0/indexers/all/results",
+            get(async |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| {
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
+                Json(jackett_results(host, &q))
+            }),
+        )
+        .route(
+            "/dl/{indexer}/",
+            get(async |Query(q): Query<Fields>| {
+                let file = field(&q, "file");
+                format!("d4:infod6:lengthi1e4:name{}:{file}ee", file.len())
+            }),
+        )
+        .layer(middleware::from_fn(check))
+}
+
+/// "partial" in the search: one of its indexers fails.
+fn jackett_results(host: &str, asked: &[(String, String)]) -> Value {
+    let query = asked.iter().find(|(k, _)| k == "Query").map_or("", |(_, v)| v.as_str());
+    let wanted: Vec<u32> =
+        asked.iter().filter(|(k, _)| k == "Category[]").filter_map(|(_, v)| v.parse().ok()).collect();
+    let fits = |c: u32| wanted.is_empty() || wanted.iter().any(|w| *w == c || w % 1000 == 0 && w / 1000 == c / 1000);
+    let start = query.split_whitespace().collect::<Vec<_>>().join(".");
+    let list = [
+        ("1080p.WEB.Tracker.Demo", 2040, 4.4, 310, 22, false),
+        ("S02E01.1080p.Tracker.Demo", 5040, 1.8, 76, 9, true),
+        ("Comic.Tracker.Demo", 7030, 0.1, 14, 1, false),
+    ];
+    let kept = list.iter().filter(|r| query != "nothing" && fits(r.1));
+    let results: Vec<Value> = kept
+        .map(|(end, category, size, seeds, peers, magnet)| {
+            let title = format!("{start}.{end}");
+            let mut link = reqwest::Url::parse(&format!("http://{host}/dl/one/")).unwrap();
+            link.query_pairs_mut().append_pair("jackett_apikey", JACKETT_KEY).append_pair("file", &title);
+            let to = format!("magnet:?xt=urn:btih:{:040x}&dn={title}", title.len());
+            json!({
+                "Tracker": "Demo Tracker", "TrackerId": "one", "Title": title, "Category": [category, 100_002],
+                "Size": (size * GIB) as u64, "PublishDate": "2026-12-30T18:00:00.5569381+01:00",
+                "Seeders": seeds, "Peers": peers,
+                "Link": (!magnet).then_some(link.as_str()), "MagnetUri": magnet.then_some(to),
+            })
+        })
+        .collect();
+    let error = query.contains("partial").then_some("Exception (two): https://indexer.example/?passkey=demo-indexer");
+    json!({"Results": results, "Indexers": [
+        {"ID": "one", "Name": "Demo Tracker", "Status": 2, "Error": null},
+        {"ID": "two", "Name": "Demo Second", "Status": 2, "Error": error},
+    ]})
+}
+
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let (mut sabs, mut qbits) = ([Sab::demo(), Sab::demo()], [Qbit::demo(), Qbit::demo()]);
@@ -1117,7 +1184,11 @@ async fn main() -> std::io::Result<()> {
     let prowlarr_port = TcpListener::bind(("127.0.0.1", first + 4)).await?;
     println!("Fake Prowlarr    : http://{}  API key: {PROWLARR_KEY}", prowlarr_port.local_addr()?);
     servers.spawn(async { axum::serve(prowlarr_port, prowlarr_app()).await });
-    println!("Add them in Oxydeck, Instances page, and Prowlarr in its settings. Ctrl+C to stop.");
+    // Further: 8090, 8095 and 8096 are those of the compose stack.
+    let jackett_port = TcpListener::bind(("127.0.0.1", first + 9)).await?;
+    println!("Fake Jackett     : http://{}  API key: {JACKETT_KEY}", jackett_port.local_addr()?);
+    servers.spawn(async { axum::serve(jackett_port, jackett_app()).await });
+    println!("Add them in Oxydeck, Instances page, Prowlarr and Jackett in its settings. Ctrl+C to stop.");
     let clock = async {
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {

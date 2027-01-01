@@ -1,5 +1,5 @@
-//! Search through Prowlarr, which asks every indexer it knows. The links it gives hold its own API key, which opens all
-//! of it: they stay on the server, and the pages only get a number. Hence no `Debug` in this file.
+//! Search through Prowlarr and Jackett, which ask every indexer they know. The links they give hold their own API key,
+//! which opens all of them: they stay on the server, and the pages only get a number. Hence no `Debug` on what holds one.
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex},
@@ -17,13 +17,11 @@ use crate::{
         why,
     },
     hub::now_ms,
-    i18n::msg,
+    i18n::{msg, t, told},
     store::{Kind, Store},
 };
 
-const SETTING: &str = "prowlarr";
-pub const ADDRESS: &str = "http://127.0.0.1:9696";
-/// Prowlarr waits for its slowest indexer. Under the minute after which many reverse proxies give up on the page.
+/// Both wait for their slowest indexer. Under the minute after which many reverse proxies give up on the page.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(50);
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// A search is kept this long, for its results to be sorted and sent without asking the indexers again.
@@ -33,10 +31,52 @@ const SEARCHES_MAX: usize = 20;
 const FOUND_MAX: usize = 1000;
 pub const QUERY_MAX: usize = 200;
 
+/// Applications that know the indexers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum App {
+    Prowlarr,
+    Jackett,
+}
+
+impl App {
+    pub const ALL: [App; 2] = [App::Prowlarr, App::Jackett];
+
+    /// In addresses, and the name of its setting.
+    pub fn code(self) -> &'static str {
+        match self {
+            App::Prowlarr => "prowlarr",
+            App::Jackett => "jackett",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            App::Prowlarr => "Prowlarr",
+            App::Jackett => "Jackett",
+        }
+    }
+
+    /// Where it listens when nothing was changed.
+    pub fn address(self) -> &'static str {
+        match self {
+            App::Prowlarr => "http://127.0.0.1:9696",
+            App::Jackett => "http://127.0.0.1:9117",
+        }
+    }
+}
+
+/// How to reach one of them, as saved.
 #[derive(Clone, Default, Serialize, Deserialize)]
-pub struct Prowlarr {
+pub struct Access {
     pub url: String,
     pub key: String,
+}
+
+#[derive(Clone)]
+pub struct Source {
+    pub app: App,
+    access: Access,
 }
 
 #[derive(Clone)]
@@ -52,6 +92,8 @@ pub struct Found {
     pub peers: Option<u64>,
     /// Never empty.
     pub topics: Vec<Topic>,
+    /// Who gave it, and will give its file.
+    pub app: App,
     link: String,
 }
 
@@ -193,9 +235,85 @@ impl Release {
             seeds: count(self.seeders),
             peers: count(self.leechers),
             topics: Topic::all_of(&categories),
+            app: App::Prowlarr,
             link,
         })
     }
+}
+
+/// What Jackett answers to a search.
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct JackettAnswer {
+    results: Vec<serde_json::Value>,
+    #[serde(default)]
+    indexers: Vec<JackettIndexer>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct JackettIndexer {
+    #[serde(default)]
+    name: String,
+    /// Several lines meant for its developers, which may hold an address: only whether there is one counts.
+    #[serde(default)]
+    error: Option<serde_json::Value>,
+}
+
+/// One result, as Jackett writes it. It only knows torrents.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct JackettRelease {
+    title: Option<String>,
+    tracker: Option<String>,
+    category: Option<Vec<u32>>,
+    size: Option<f64>,
+    publish_date: Option<String>,
+    seeders: Option<f64>,
+    /// Without the seeds, on this page of its API.
+    peers: Option<f64>,
+    link: Option<String>,
+    magnet_uri: Option<String>,
+}
+
+impl JackettRelease {
+    fn found(self, now: i64) -> Option<Found> {
+        let link = [self.link, self.magnet_uri].into_iter().flatten().find(|l| !l.is_empty())?;
+        let count = |n: Option<f64>| n.filter(|n| *n >= 0.0).map(|n| n as u64);
+        Some(Found {
+            title: self.title.unwrap_or_default(),
+            indexer: self.tracker.unwrap_or_default(),
+            kind: Kind::Qbittorrent,
+            size: self.size.unwrap_or_default() as u64,
+            published_ms: self.publish_date.and_then(|d| date_ms(&d)).unwrap_or(now),
+            seeds: count(self.seeders),
+            peers: count(self.peers),
+            topics: Topic::all_of(&self.category.unwrap_or_default()),
+            app: App::Jackett,
+            link,
+        })
+    }
+}
+
+/// "2027-01-01T19:41:18.55+01:00", to the second.
+fn date_ms(date: &str) -> Option<i64> {
+    let n = |range: std::ops::Range<usize>| date.get(range)?.parse::<i64>().ok();
+    let (year, month, day) = (n(0..4)?, n(5..7)?, n(8..10)?);
+    // Days since 1970, with years that start in March: the day added every four years is then the last.
+    let y = if month <= 2 { year - 1 } else { year };
+    let days =
+        y * 365 + y.div_euclid(4) - y.div_euclid(100) + y.div_euclid(400) + (153 * ((month + 9) % 12) + 2) / 5 + day
+            - 719_469;
+    let zone = date.get(19..)?.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    let ahead = match zone.split_at_checked(1) {
+        Some((sign @ ("+" | "-"), at)) => {
+            let (h, m) = at.split_once(':')?;
+            let minutes = h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?;
+            if sign == "+" { minutes } else { -minutes }
+        }
+        _ => 0,
+    };
+    Some((days * 86_400 + n(11..13)? * 3600 + n(14..16)? * 60 + n(17..19)? - ahead * 60) * 1000)
 }
 
 fn parse_url(raw: &str) -> Result<Url> {
@@ -203,22 +321,14 @@ fn parse_url(raw: &str) -> Result<Url> {
     url.ok_or_else(|| anyhow!(msg!("the URL must start with http:// or https://")))
 }
 
-impl Prowlarr {
-    pub fn saved(store: &Store) -> Result<Option<Prowlarr>> {
-        Ok(store.setting(SETTING)?.map(|json| serde_json::from_str(&json)).transpose()?)
-    }
-
-    pub fn save(&self, store: &Store) -> Result<()> {
-        store.set_setting(SETTING, &serde_json::to_string(self)?)
-    }
-
-    pub fn forget(store: &Store) -> Result<()> {
-        store.delete_setting(SETTING)
+impl Access {
+    pub fn saved(store: &Store, app: App) -> Result<Option<Access>> {
+        Ok(store.setting(app.code())?.map(|json| serde_json::from_str(&json)).transpose()?)
     }
 
     /// Checks what was typed. A key left blank is the saved one, but only for the same server:
     /// otherwise typing another address would be enough to get it sent there.
-    pub fn checked(self, known: Option<&Prowlarr>) -> Result<Prowlarr> {
+    pub fn checked(self, known: Option<&Access>) -> Result<Access> {
         let url = parse_url(&self.url)?;
         let mut key = self.key.trim().to_string();
         if key.is_empty() {
@@ -228,7 +338,29 @@ impl Prowlarr {
             }
             key = known.key.clone();
         }
-        Ok(Prowlarr { url: self.url.trim().trim_end_matches('/').to_string(), key })
+        Ok(Access { url: self.url.trim().trim_end_matches('/').to_string(), key })
+    }
+}
+
+/// Results, and what went wrong beside them.
+pub struct Answer {
+    pub found: Vec<Found>,
+    pub notes: Vec<String>,
+}
+
+impl Source {
+    pub fn new(app: App, access: Access) -> Source {
+        Source { app, access }
+    }
+
+    /// Those that are set. One that can't be read hides none of the others.
+    pub fn all(store: &Store) -> Vec<Source> {
+        let saved = |app| Some(Source { app, access: Access::saved(store, app).ok().flatten()? });
+        App::ALL.into_iter().filter_map(saved).collect()
+    }
+
+    pub fn save(&self, store: &Store) -> Result<()> {
+        store.set_setting(self.app.code(), &serde_json::to_string(&self.access)?)
     }
 
     /// A redirect is never followed: it would lead to the site of an indexer, or show the key to another server.
@@ -236,24 +368,32 @@ impl Prowlarr {
         Ok(reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(TIMEOUT).build()?)
     }
 
-    /// The key goes in a header: in the address, it would end up in access logs.
-    async fn ask<T: serde::de::DeserializeOwned>(
-        &self,
-        path: &str,
-        query: &[(&str, &str)],
-        timeout: Duration,
-    ) -> Result<T> {
-        let asked = Self::http()?.get(format!("{}{path}", self.url)).query(query).timeout(timeout);
-        let answer = asked.header("X-Api-Key", &self.key).send().await.map_err(unreachable)?;
+    async fn ask(&self, path: &str, query: &[(&str, &str)], timeout: Duration) -> Result<Bytes> {
+        let app = self.app.name();
+        let mut asked = Self::http()?.get(format!("{}{path}", self.access.url)).query(query).timeout(timeout);
+        asked = match self.app {
+            // In the address, the key would end up in access logs.
+            App::Prowlarr => asked.header("X-Api-Key", &self.access.key),
+            // Which takes it nowhere else.
+            App::Jackett => asked.query(&[("apikey", &self.access.key)]),
+        };
+        let answer = asked.send().await.map_err(|e| self.unreachable(e))?;
         match answer.status() {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(msg!("Prowlarr refuses the API key")),
-            // Its answer when none of this type is there, or when they all failed a moment ago.
-            StatusCode::BAD_REQUEST => bail!(msg!("No indexer of Prowlarr can answer this search for now")),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(msg!("{0} refuses the API key", app)),
+            // Prowlarr, when no indexer of this type is there, or when they all failed a moment ago.
+            StatusCode::BAD_REQUEST => bail!(msg!("No indexer of {0} can answer this search for now", app)),
             s if s.is_success() => {}
-            s => bail!(msg!("Prowlarr answered HTTP {0}", s.as_u16())),
+            s => bail!(msg!("{0} answered HTTP {1}", app, s.as_u16())),
         }
-        let body = answer.bytes().await.map_err(unreachable)?;
-        serde_json::from_slice(&body).map_err(|_| anyhow!(msg!("this address does not answer like Prowlarr")))
+        answer.bytes().await.map_err(|e| self.unreachable(e))
+    }
+
+    fn read<T: serde::de::DeserializeOwned>(&self, body: &[u8]) -> Result<T> {
+        serde_json::from_slice(body).map_err(|_| self.unlike())
+    }
+
+    fn unlike(&self) -> anyhow::Error {
+        anyhow!(msg!("this address does not answer like {0}", self.app.name()))
     }
 
     /// Number of indexers that a search asks.
@@ -262,56 +402,89 @@ impl Prowlarr {
         struct Indexer {
             enable: bool,
         }
-        let list: Vec<Indexer> = self.ask("/api/v1/indexer", &[], TIMEOUT).await?;
-        Ok(list.iter().filter(|i| i.enable).count() as u64)
+        match self.app {
+            App::Prowlarr => {
+                let list: Vec<Indexer> = self.read(&self.ask("/api/v1/indexer", &[], TIMEOUT).await?)?;
+                Ok(list.iter().filter(|i| i.enable).count() as u64)
+            }
+            App::Jackett => {
+                let path = "/api/v2.0/indexers/all/results/torznab/api";
+                let body = self.ask(path, &[("t", "indexers"), ("configured", "true")], TIMEOUT).await?;
+                let text = String::from_utf8_lossy(&body);
+                // Its only way to refuse the key here.
+                if text.contains("<error code=\"100\"") {
+                    bail!(msg!("{0} refuses the API key", self.app.name()));
+                }
+                if !text.contains("<indexers") {
+                    return Err(self.unlike());
+                }
+                Ok(text.matches("<indexer ").count() as u64)
+            }
+        }
     }
 
-    pub async fn search(&self, query: &str, scope: &Scope) -> Result<Vec<Found>> {
-        let mut fields = vec![("query", query), ("type", "search")];
-        match scope.kind {
-            Some(Kind::Sabnzbd) => fields.push(("indexerIds", "-1")),
-            Some(Kind::Qbittorrent) => fields.push(("indexerIds", "-2")),
-            None => {}
-        }
+    async fn search(&self, query: &str, scope: &Scope) -> Result<Answer> {
+        let now = now_ms();
         let categories: Option<Vec<_>> = scope.topics.iter().map(|t| t.asked()).collect();
         let categories: Vec<String> = categories.unwrap_or_default().concat().iter().map(u32::to_string).collect();
-        fields.extend(categories.iter().map(|c| ("categories", c.as_str())));
-        let list: Vec<serde_json::Value> = self.ask("/api/v1/search", &fields, SEARCH_TIMEOUT).await?;
-        let now = now_ms();
         // One that can't be read takes none of the others away.
-        let read = list.into_iter().filter_map(|r| serde_json::from_value::<Release>(r).ok()?.found(now));
-        let mut found: Vec<Found> = read.collect();
-        found.sort_by_key(|f| Order::default().rank(f));
-        found.truncate(FOUND_MAX);
-        Ok(found)
+        match self.app {
+            App::Prowlarr => {
+                let mut fields = vec![("query", query), ("type", "search")];
+                match scope.kind {
+                    Some(Kind::Sabnzbd) => fields.push(("indexerIds", "-1")),
+                    Some(Kind::Qbittorrent) => fields.push(("indexerIds", "-2")),
+                    None => {}
+                }
+                fields.extend(categories.iter().map(|c| ("categories", c.as_str())));
+                let list: Vec<serde_json::Value> =
+                    self.read(&self.ask("/api/v1/search", &fields, SEARCH_TIMEOUT).await?)?;
+                let found = list.into_iter().filter_map(|r| serde_json::from_value::<Release>(r).ok()?.found(now));
+                Ok(Answer { found: found.collect(), notes: Vec::new() })
+            }
+            App::Jackett => {
+                let mut fields = vec![("Query", query)];
+                fields.extend(categories.iter().map(|c| ("Category[]", c.as_str())));
+                let body = self.ask("/api/v2.0/indexers/all/results", &fields, SEARCH_TIMEOUT).await?;
+                let answer: JackettAnswer = self.read(&body)?;
+                let list = answer.results.into_iter();
+                let found = list.filter_map(|r| serde_json::from_value::<JackettRelease>(r).ok()?.found(now));
+                let failed = answer.indexers.into_iter().filter(|i| i.error.as_ref().is_some_and(|e| !e.is_null()));
+                let failed: Vec<String> = failed.map(|i| i.name).collect();
+                let note = (!failed.is_empty()).then(|| t!("These indexers of Jackett failed: {0}", failed.join(", ")));
+                Ok(Answer { found: found.collect(), notes: note.into_iter().collect() })
+            }
+        }
     }
 
-    /// Asks Prowlarr for a result. It gives the file of a torrent, or a redirect: to a magnet link, or to the site of
-    /// the indexer, always so for an NZB. Oxydeck does not open that one, it hands it over.
+    /// Asks for a result. What comes is the file of a torrent, or a redirect: to a magnet link, or to the site of the
+    /// indexer, always so for an NZB. Oxydeck does not open that one, it hands it over.
     pub async fn fetch(&self, found: &Found) -> Result<Got> {
+        let app = self.app.name();
         if found.link.to_ascii_lowercase().starts_with("magnet:") {
             return Ok(Got::Link(found.link.clone()));
         }
-        // Whatever the address in the link, only the saved Prowlarr is called.
-        let link = Url::parse(&found.link).map_err(|_| anyhow!(msg!("Prowlarr gave no link for this result")))?;
-        let mut url = parse_url(&self.url)?;
+        // Whatever the address in the link, only the saved one is called.
+        let link = Url::parse(&found.link).map_err(|_| anyhow!(msg!("{0} gave no link for this result", app)))?;
+        let mut url = parse_url(&self.access.url)?;
         url.set_path(link.path());
         url.set_query(link.query());
-        let mut answer = Self::http()?.get(url).send().await.map_err(unreachable)?;
+        let mut answer = Self::http()?.get(url).send().await.map_err(|e| self.unreachable(e))?;
         match answer.status() {
             s if s.is_redirection() => {
                 // The names in a magnet link are not always plain ASCII.
                 let to = answer.headers().get(LOCATION).map(|l| String::from_utf8_lossy(l.as_bytes()).into_owned());
-                return Ok(Got::Link(to.ok_or_else(|| msg!("Prowlarr gave no link for this result"))?));
+                return Ok(Got::Link(to.ok_or_else(|| msg!("{0} gave no link for this result", app))?));
             }
             StatusCode::TOO_MANY_REQUESTS => bail!(msg!("The download limit of this indexer is reached")),
-            StatusCode::GONE => bail!(msg!("This result is no longer available")),
-            s if !s.is_success() => bail!(msg!("Prowlarr answered HTTP {0}", s.as_u16())),
+            // The second one is Jackett, when the site of the indexer no longer has it.
+            StatusCode::GONE | StatusCode::NOT_FOUND => bail!(msg!("This result is no longer available")),
+            s if !s.is_success() => bail!(msg!("{0} answered HTTP {1}", app, s.as_u16())),
             _ => {}
         }
         let max = max_bytes(found.kind);
         let mut data = Vec::new();
-        while let Some(part) = answer.chunk().await.map_err(unreachable)? {
+        while let Some(part) = answer.chunk().await.map_err(|e| self.unreachable(e))? {
             if data.len() + part.len() > max {
                 bail!(too_big(found.kind));
             }
@@ -325,14 +498,55 @@ impl Prowlarr {
         let name = format!("{}.{extension}", found.title.replace(['/', '\\'], " "));
         Ok(Got::File(check_file(found.kind, &name, Bytes::from(data))?))
     }
+
+    /// Without the address, which may hold the key.
+    fn unreachable(&self, e: reqwest::Error) -> anyhow::Error {
+        if e.is_timeout() {
+            return anyhow!(msg!("{0} takes too long to answer", self.app.name()));
+        }
+        anyhow!(msg!("{0} can't be reached: {1}", self.app.name(), why(e)))
+    }
 }
 
-/// Without the address, which may hold the key.
-fn unreachable(e: reqwest::Error) -> anyhow::Error {
-    if e.is_timeout() {
-        return anyhow!(msg!("Prowlarr takes too long to answer"));
+/// Asks all of them at once. One that fails is told beside the results of the other.
+pub async fn search(sources: Vec<Source>, query: &str, scope: &Scope) -> Result<Answer> {
+    if sources.is_empty() {
+        bail!(msg!("Neither Prowlarr nor Jackett is set"));
     }
-    anyhow!(msg!("Prowlarr can't be reached: {0}", why(e)))
+    let mut asked: Vec<_> = sources.into_iter().map(Some).collect();
+    if scope.kind == Some(Kind::Sabnzbd) {
+        asked.retain(|s| s.as_ref().is_some_and(|s| s.app != App::Jackett));
+        if asked.is_empty() {
+            bail!(msg!("Jackett only finds torrents"));
+        }
+    }
+    asked.resize_with(App::ALL.len(), || None);
+    let ask = async |source: &Option<Source>| match source {
+        Some(source) => Some(source.search(query, scope).await),
+        None => None,
+    };
+    let (first, second) = tokio::join!(ask(&asked[0]), ask(&asked[1]));
+    let mut all = Answer { found: Vec::new(), notes: Vec::new() };
+    let (mut answered, mut failed) = (false, None);
+    for answer in [first, second].into_iter().flatten() {
+        match answer {
+            Ok(a) => {
+                answered = true;
+                all.found.extend(a.found);
+                all.notes.extend(a.notes);
+            }
+            Err(e) => {
+                all.notes.push(told(&e));
+                failed = failed.or(Some(e));
+            }
+        }
+    }
+    if let (false, Some(e)) = (answered, failed) {
+        return Err(e);
+    }
+    all.found.sort_by_key(|f| Order::default().rank(f));
+    all.found.truncate(FOUND_MAX);
+    Ok(all)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -424,6 +638,8 @@ pub struct Search {
     at: Instant,
     pub query: String,
     pub scope: Scope,
+    /// What went wrong, if anything did.
+    pub notes: Vec<String>,
     pub found: Vec<Found>,
 }
 
@@ -434,11 +650,19 @@ pub struct Searches {
 }
 
 impl Searches {
-    pub fn keep(&self, account: &str, query: &str, scope: Scope, found: Vec<Found>) -> Arc<Search> {
+    pub fn keep(&self, account: &str, query: &str, scope: Scope, answer: Answer) -> Arc<Search> {
         let mut kept = self.kept.lock().unwrap();
         kept.0 += 1;
         let (account, query) = (account.to_string(), query.to_string());
-        let search = Arc::new(Search { id: kept.0, account, at: Instant::now(), query, scope, found });
+        let search = Arc::new(Search {
+            id: kept.0,
+            account,
+            at: Instant::now(),
+            query,
+            scope,
+            notes: answer.notes,
+            found: answer.found,
+        });
         kept.1.retain(|s| s.at.elapsed() < KEPT);
         if kept.1.len() >= SEARCHES_MAX {
             kept.1.pop_front();
@@ -487,5 +711,17 @@ mod tests {
         ] {
             assert_eq!(Topic::all_of(categories), topics, "{categories:?}");
         }
+    }
+    #[test]
+    fn dates_of_jackett() {
+        for (date, ms) in [
+            ("1970-01-01T00:00:00Z", 0),
+            ("2000-02-29T12:00:00.123+00:00", 951_825_600_000),
+            ("2026-12-31T23:59:59+01:00", 1_798_757_999_000),
+            ("2027-01-01T19:41:18.5569381-05:30", 1_798_852_278_000),
+        ] {
+            assert_eq!(date_ms(date), Some(ms), "{date}");
+        }
+        assert_eq!(date_ms("yesterday"), None);
     }
 }

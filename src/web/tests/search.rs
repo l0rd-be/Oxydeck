@@ -1,7 +1,7 @@
 //! Search through the fake Prowlarr of `examples/mock.rs`, and sending to the fake instances.
 use super::{downloads::with_mocks, roles::HASH, *};
 use crate::clients::mock_tests::{
-    mock::{self, PROWLARR_KEY},
+    mock::{self, JACKETT_KEY, PROWLARR_KEY},
     serve,
 };
 
@@ -9,7 +9,7 @@ use crate::clients::mock_tests::{
 async fn go(app: &Router, req: Request<Body>) -> (StatusCode, String) {
     let r = app.clone().oneshot(req).await.unwrap();
     let (status, text) = (r.status(), body(r).await);
-    for secret in [PROWLARR_KEY, "/download", "indexer.example", "demo-indexer"] {
+    for secret in [PROWLARR_KEY, JACKETT_KEY, "/dl/", "/download", "indexer.example", "demo-indexer"] {
         assert!(!text.contains(secret), "{secret} in {text}");
     }
     (status, text)
@@ -18,7 +18,7 @@ async fn go(app: &Router, req: Request<Body>) -> (StatusCode, String) {
 async fn searching() -> (Router, AppState) {
     let (app, st) = with_mocks(true).await;
     let url = serve(mock::prowlarr_app()).await;
-    let r = go(&app, form("/settings/prowlarr", &format!("url={url}&key={PROWLARR_KEY}"))).await;
+    let r = go(&app, form("/settings/indexers/prowlarr", &format!("url={url}&key={PROWLARR_KEY}"))).await;
     assert_eq!(r.0, StatusCode::SEE_OTHER);
     (app, st)
 }
@@ -34,16 +34,16 @@ async fn prowlarr_settings_are_tested_then_saved() {
     let (app, st) = with_mocks(true).await;
     let home = async || go(&app, get_req("/")).await.1;
     assert!(!home().await.contains("href=\"/search\""));
-    assert!(go(&app, get_req("/search")).await.1.contains("/settings#prowlarr"));
-    assert!(go(&app, form("/search", "q=x")).await.1.contains("Prowlarr n"));
+    assert!(go(&app, get_req("/search")).await.1.contains("/settings?open=indexers#indexers"));
+    assert!(go(&app, form("/search", "q=x")).await.1.contains("Ni Prowlarr"));
 
     let url = serve(mock::prowlarr_app()).await;
-    let test = async |fields: &str| go(&app, form("/settings/prowlarr/test", fields)).await.1;
+    let test = async |fields: &str| go(&app, form("/settings/indexers/prowlarr/test", fields)).await.1;
     assert!(test(&format!("url={url}&key={PROWLARR_KEY}")).await.contains("2 indexeurs activés"));
     assert!(test(&format!("url={url}&key=x")).await.contains("refuse la clé"));
     assert!(st.store.setting("prowlarr").unwrap().is_none());
 
-    let save = async |fields: &str| go(&app, form("/settings/prowlarr", fields)).await;
+    let save = async |fields: &str| go(&app, form("/settings/indexers/prowlarr", fields)).await;
     for bad in [format!("url={url}&key="), "url=nowhere&key=k".to_string()] {
         let (status, page) = save(&bad).await;
         assert!(status == StatusCode::UNPROCESSABLE_ENTITY && page.contains("Rien n"), "{bad}");
@@ -179,4 +179,57 @@ async fn results_stay_with_their_account() {
         let r = send(&app, form("/instances/2/send", &format!("item={item}")), who).await;
         assert_eq!(r.status(), expected);
     }
+}
+
+/// Jackett alone, then beside Prowlarr.
+#[tokio::test]
+async fn jackett_is_searched_too() {
+    let (app, st) = with_mocks(true).await;
+    let url = serve(mock::jackett_app()).await;
+    let test =
+        async |key: &str| go(&app, form("/settings/indexers/jackett/test", &format!("url={url}&key={key}"))).await.1;
+    assert!(test("x").await.contains("Jackett refuse la clé"));
+    assert!(test(JACKETT_KEY).await.contains("2 indexeurs activés"));
+    let save = async |app_: &str, url: &str, key: &str| {
+        let r = go(&app, form(&format!("/settings/indexers/{app_}"), &format!("url={url}&key={key}"))).await;
+        assert_eq!(r.0, StatusCode::SEE_OTHER);
+    };
+    save("jackett", &url, JACKETT_KEY).await;
+    assert_eq!(go(&app, form("/settings/indexers/other", "url=&key=")).await.0, StatusCode::BAD_REQUEST);
+    let page = go(&app, get_req("/search")).await.1;
+    assert!(page.contains("name=\"q\"") && page.contains("/settings?open=indexers#indexers"));
+
+    let search = async |fields: &str| go(&app, form("/search", fields)).await.1;
+    let page = search("q=Hills").await;
+    assert!(page.contains("3 résultats") && page.contains("Demo Tracker") && !page.contains("échoué"), "{page}");
+    assert!(search("q=Hills&topic=books").await.contains("1 résultat<"));
+    assert!(search("q=Hills&kind=sabnzbd").await.contains("que des torrents"));
+    // The names of the indexers that failed, never their errors. Filtering keeps them.
+    let partial = search("q=partial").await;
+    assert!(partial.contains("3 résultats") && partial.contains("échoué : Demo Second"), "{partial}");
+    let id = item(&partial, "partial.Comic.Tracker.Demo").split('-').next().unwrap().to_string();
+    assert!(go(&app, get_req(&format!("/search/results?search={id}&topic=tv"))).await.1.contains("Demo Second"));
+
+    for title in ["Hills.1080p.WEB.Tracker.Demo", "Hills.S02E01.1080p.Tracker.Demo"] {
+        let item = item(&page, title);
+        let (status, text) = go(&app, form("/instances/2/send", &format!("item={item}&category=tv"))).await;
+        assert!(status == StatusCode::OK && text.contains("Envoyé à"), "{text}");
+        let status = st.hub.snapshot(2).unwrap().status.unwrap();
+        assert!(status.queue.iter().any(|q| q.name.starts_with(title)), "{title}");
+    }
+
+    save("prowlarr", &serve(mock::prowlarr_app()).await, PROWLARR_KEY).await;
+    let both = search("q=Hills").await;
+    assert!(both.contains("18 résultats") && both.contains("Demo Usenet") && both.contains("Demo Tracker"));
+    assert!(search("q=Hills&kind=sabnzbd").await.contains("5 résultats"));
+    // One of them gone: its error beside the results of the other.
+    save("jackett", "http://127.0.0.1:9", "k").await;
+    let one = search("q=Hills").await;
+    assert!(one.contains("15 résultats") && one.contains("Jackett est injoignable"), "{one}");
+    save("prowlarr", "http://127.0.0.1:9", "k").await;
+    assert!(search("q=Hills").await.contains("role=\"alert\""));
+    // A result whose application was removed since can no longer be fetched.
+    save("jackett", "", "").await;
+    let item = item(&both, "Hills.1080p.WEB.Tracker.Demo");
+    assert_eq!(go(&app, form("/instances/2/send", &format!("item={item}"))).await.0, StatusCode::UNPROCESSABLE_ENTITY);
 }

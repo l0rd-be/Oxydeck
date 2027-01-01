@@ -1120,6 +1120,9 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 .search-bar .waiting { display: none; margin: 0; }
 .search-bar.htmx-request .waiting { display: block; }
 #found:has(#found-search, .alert) { margin-top: var(--gap); }
+#indexers { scroll-margin-top: 5rem; }
+#indexers h3 { margin: 1.25rem 0 0.75rem; font-size: calc(1 * var(--size)); }
+#indexers form + h3 { margin-top: 1.75rem; padding-top: 1.25rem; border-top: var(--bw) solid var(--border); }
 .hint-line { margin: 0 0 0.75rem; color: var(--orange); font-size: calc(0.875 * var(--size)); }
 .found .total { margin: 0 0 0.75rem; }
 .found .total .sub { display: block; color: var(--faint); font-size: calc(0.8125 * var(--size)); }

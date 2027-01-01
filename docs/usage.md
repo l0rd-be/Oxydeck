@@ -117,10 +117,11 @@ SABnzbd resumes on its own a paused download whose priority changes.
 
 ## Searching the indexers
 
-Oxydeck searches through [Prowlarr](https://prowlarr.com), which knows the indexers and their accounts. Once its address
-and its API key are in Settings, "Search" appears in the menu of whoever can control an instance.
+Oxydeck searches through [Prowlarr](https://prowlarr.com) or [Jackett](https://github.com/Jackett/Jackett), which know
+the indexers and their accounts; with both, they are searched together. Once the address and the API key of one are in
+Settings, "Search" appears in the menu of whoever can control an instance.
 
-- A search is sent when asked for, never while typing: each one counts for the limits of the indexers. Prowlarr waits
+- A search is sent when asked for, never while typing: each one counts for the limits of the indexers. Both wait
   for the slowest of them, up to 50 seconds
 - Torrents go to qBittorrent, NZBs to SABnzbd. Only what one of your instances can take is listed
 - The type and the categories chosen before a search are asked of the indexers, which often give 100 results each: for a
@@ -130,7 +131,10 @@ and its API key are in Settings, "Search" appears in the menu of whoever can con
 - The category is the one the indexer gives: some file everything under "Other"
 - A least number of seeds or peers leaves the NZBs out, as they have none
 - The results can be sent for 30 minutes, or until Oxydeck restarts
-- When an indexer does not answer, Prowlarr leaves it out without saying so: its own page tells which one fails
+- Jackett only finds torrents: NZBs need Prowlarr
+- When an indexer does not answer, the page names it with Jackett. Prowlarr leaves it out without saying so: its own page
+  tells which one fails
+- An indexer set in both is asked twice, and its results come twice
 
 ## Deleting a download
 
@@ -228,7 +232,7 @@ For global admins, shared by every account.
 | Disk warning, amber | 1 to 99 % free | 15 % |
 | Disk critical, red | 1 to 99 %, below the warning | 5 % |
 | Notifications by webhook | see [By webhook](#by-webhook) | off |
-| Search with Prowlarr | see [Searching the indexers](#searching-the-indexers) | not set |
+| Search of the indexers | see [Searching the indexers](#searching-the-indexers) | not set |
 | OpenID Connect sign-in | see [Accounts and sign-in](accounts.md#openid-connect-sign-in) | environment variables |
 
 The interval applies to readings, pages and charts without a restart.
