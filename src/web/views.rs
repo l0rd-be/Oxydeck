@@ -1176,6 +1176,20 @@ pub struct AltLimitsDialog {
     pub up: String,
 }
 
+/// The category of a download, for its dialog.
+#[derive(Template)]
+#[template(path = "category_dialog.html")]
+pub struct CategoryDialog {
+    pub id: i64,
+    pub instance: String,
+    pub is_qbit: bool,
+    pub item: String,
+    pub name: String,
+    /// Empty: none.
+    pub current: String,
+    pub list: Vec<String>,
+}
+
 /// The warnings of SABnzbd, for their dialog.
 #[derive(Template)]
 #[template(path = "warnings_dialog.html")]

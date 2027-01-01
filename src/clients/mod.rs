@@ -348,6 +348,11 @@ impl Client {
         each!(self, c => c.act_on(id, action).await)
     }
 
+    /// Files a torrent, or a download from the queue of SABnzbd, in one of `categories`, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        each!(self, c => c.set_category(id, category).await)
+    }
+
     /// Deletes a torrent, or a download from the queue of SABnzbd, along with its files if `with_data`.
     pub async fn delete(&self, id: &str, with_data: bool) -> Result<()> {
         each!(self, c => c.delete(id, with_data).await)

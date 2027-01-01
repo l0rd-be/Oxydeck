@@ -91,6 +91,9 @@ SABnzbd resumes on its own a paused download whose priority changes.
   again" does not wait for their next turn, and is not offered for a paused torrent, which contacts none
 - "Queued", here and on the dashboard, only counts what is still to download
 - On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it
+- "Change the category" files a torrent, or a download waiting in SABnzbd, in another category of its instance. SABnzbd
+  gives it the priority and the script of that category too. With automatic torrent management, qBittorrent also moves
+  the files to the folder of the category
 - On a narrow page, and for the queue of SABnzbd as well, all the actions of a row are in the menu of its three dots
 
 ## Adding a download

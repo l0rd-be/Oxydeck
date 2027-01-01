@@ -302,6 +302,14 @@ impl Sab {
         }
     }
 
+    /// `false` if the job is unknown. The priority follows, as if each category had the default one.
+    fn change_category(&mut self, id: &str, cat: &str) -> bool {
+        let Some(i) = self.jobs.iter().position(|j| j.nzo_id() == id) else { return false };
+        let job = self.jobs.remove(i);
+        self.insert(Job { category: category(cat), priority: 0, ..job });
+        true
+    }
+
     fn archive(&mut self, job: Job, age: f64) {
         let failed = self.done.len() % 6 == 2;
         self.done.insert(
@@ -515,6 +523,7 @@ fn sab_call(sab: &Mutex<Sab>, q: &Fields, file: Option<(String, Vec<u8>)>) -> Js
                 arg("failed_only") == "1",
             ));
         }
+        "change_cat" => return Json(json!({"status": sab.change_category(arg("value"), arg("value2"))})),
         "retry" => return Json(sab.retry(arg("value"))),
         "addfile" => return Json(sab.add_file(file, arg("cat"))),
         "addurl" => return Json(sab.add(arg("name"), arg("cat"))),
@@ -900,6 +909,21 @@ pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
         .route(
             "/api/v2/torrents/recheck",
             post(async |State(q): Qb, Form(f): Form<Fields>| q.lock().unwrap().recheck(field(&f, "hashes"))),
+        )
+        .route(
+            "/api/v2/torrents/setCategory",
+            post(async |State(q): Qb, Form(f): Form<Fields>| {
+                let wanted = field(&f, "category");
+                if category(wanted) != wanted {
+                    return StatusCode::CONFLICT;
+                }
+                let mut q = q.lock().unwrap();
+                q.torrents
+                    .iter_mut()
+                    .filter(|t| t.hash == field(&f, "hashes"))
+                    .for_each(|t| t.category = category(wanted));
+                StatusCode::OK
+            }),
         )
         .route("/api/v2/torrents/reannounce", post(async || StatusCode::OK))
         .route("/api/v2/torrents/topPrio", to(|_, _| 0))

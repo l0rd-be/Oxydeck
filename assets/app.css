@@ -502,8 +502,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .fleet .newer .why::after { left: 0; right: auto; }
 .fleet .sub.newer { overflow: visible; margin-top: 0.25rem; }
 .fleet .sub { white-space: normal; overflow-wrap: anywhere; }
-#queue th.acts { width: 9.5rem; }
-#queue .torrents th.acts { width: 11.75rem; }
+#queue th.acts { width: 11.75rem; }
 .queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.875rem; margin-bottom: 0.875rem; }
 .queue-head h2 { margin: 0; }
 .queue-head h2 { margin-right: auto; }
@@ -596,7 +595,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 @container (max-width: 68rem) { #queue .sent { display: none; } #queue .sent-total { display: block; } #queue th.ratio { width: calc(7.75 * var(--size)); } }
 /* Little room left for the name: the actions of a row go in one menu. */
 @container (max-width: 60rem) {
-  #queue .torrents th.acts { width: 9.5rem; }
+  #queue th.acts { width: 9.5rem; }
   #queue .icon-btn.more { display: inline-grid; }
   .row-acts:not(:popover-open) { display: none; }
   .row-acts:popover-open { display: flex; flex-direction: column; }
