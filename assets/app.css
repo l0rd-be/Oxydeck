@@ -367,8 +367,9 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 /* The height of a button, whether or not there is one beside the title. */
 .page-head { min-height: 2.25rem; }
 /* Sat on the line of the letters and as tall as a capital, a little more: centred on the word, not on its line box. */
-.with-logo { display: flex; align-items: baseline; gap: 0.875rem; min-width: 0; }
-.kind-logo { flex: none; width: 1.2cap; height: 1.2cap; translate: 0 0.2cap; }
+.with-logo { min-width: 0; }
+.with-logo .no-break { white-space: nowrap; }
+.kind-logo { width: 1.2cap; height: 1.2cap; margin-left: 0.875rem; vertical-align: baseline; translate: 0 0.2cap; }
 /* Side by side, the buttons share the width of the longest one. */
 .head-actions { display: grid; flex: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
 .head-actions > .btn { justify-content: center; }
