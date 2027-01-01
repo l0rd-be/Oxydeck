@@ -161,7 +161,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("For a large torrent, this takes a long time, and nothing is received or sent meanwhile", "Suurella torrentilla tämä kestää kauan, ja samalla mitään ei vastaanoteta eikä lähetetä"),
     ("Check started", "Tarkistus aloitettu"),
     ("Contact the trackers again", "Ota uudelleen yhteys trackereihin"),
-    ("Contact the trackers of {0} again", "Ota uudelleen yhteys trackereihin: {0}"),
     ("Request sent to the trackers", "Pyyntö lähetetty trackereille"),
     ("A paused torrent does not contact its trackers", "Keskeytetty torrent ei ota yhteyttä trackereihinsa"),
     ("SABnzbd can no longer restart this download", "SABnzbd ei voi enää käynnistää tätä latausta uudelleen"),

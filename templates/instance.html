@@ -219,8 +219,6 @@
           <button type="button" class="icon-btn others" id="more-{{ q.id }}" popovertarget="others-{{ q.id }}" title="{{ t!("Actions") }}" aria-label="{{ t!("Actions for {0}", q.name) }}">{{ crate::web::icon("dots-vertical") }}</button>
           <div class="others-menu" id="others-{{ q.id }}" popover>
             <button type="button" class="icon-btn" id="recheck-{{ q.id }}" data-recheck="{{ q.id }}" data-url="/instances/{{ s.card.id }}/torrents/recheck" data-name="{{ q.name }}" data-instance="{{ s.card.name }}" aria-label="{{ t!("Check {0} again", q.name) }}">{{ crate::web::icon("circle-check") }}<span class="act-label">{{ t!("Check again") }}</span></button>
-            {# Paused, a torrent contacts no tracker. #}
-            {% if !q.paused %}<button type="button" class="icon-btn" id="trackers-{{ q.id }}" data-retry="{{ q.id }}" data-url="/instances/{{ s.card.id }}/torrents/trackers" aria-label="{{ t!("Contact the trackers of {0} again", q.name) }}">{{ crate::web::icon("refresh") }}<span class="act-label">{{ t!("Contact the trackers again") }}</span></button>{% endif %}
             <button type="button" class="icon-btn" id="contacts-{{ q.id }}" data-dialog="trackers-dialog" data-src="/instances/{{ s.card.id }}/torrents/trackers?item={{ q.id }}" aria-label="{{ t!("Trackers and peers of {0}", q.name) }}">{{ crate::web::icon("world") }}<span class="act-label">{{ t!("Trackers and peers") }}</span></button>
           </div>
           {% endif %}

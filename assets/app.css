@@ -411,6 +411,8 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 .modal .target { overflow-wrap: anywhere; }
 .modal .target > * { display: block; }
 .modal .form-actions { justify-content: flex-end; }
+.modal .spread { align-items: center; }
+.modal .spread [data-close] { margin-left: auto; }
 .modal [aria-busy] .btn { opacity: 0.6; pointer-events: none; }
 .modal .or { margin: -0.25rem 0; }
 .modal .test-row { display: grid; gap: 0.5rem; justify-items: start; }

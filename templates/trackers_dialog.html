@@ -17,8 +17,9 @@
   </ul>
   {% endif %}
   <p class="alert" role="alert" data-error hidden></p>
-  <div class="form-actions">
+  <div class="form-actions spread">
+    {# Paused, a torrent contacts no tracker. #}
+    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn ghost small">{{ crate::web::icon("refresh") }}{{ t!("Contact the trackers again") }}</button>{% endif %}
     <button type="button" class="btn ghost" data-close>{{ t!("Close") }}</button>
-    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn primary">{{ t!("Contact the trackers again") }}</button>{% endif %}
   </div>
 </form>

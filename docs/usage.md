@@ -87,11 +87,11 @@ SABnzbd resumes on its own a paused download whose priority changes.
 - A tag is cut at 15 characters. Its whole name shows on hover, and in the list behind "+2"
 - A complete torrent can be paused, resumed and deleted, but has no priority
 - The three dots of a torrent hold what serves less often. "Check again" makes qBittorrent read its data again from the
-  disk, after a disk problem for example: it asks first, since a large torrent takes a long time. "Contact the trackers
-  again" does not wait for their next turn, and is not offered for a paused torrent, which contacts none
+  disk, after a disk problem for example: it asks first, since a large torrent takes a long time
 - "Trackers and peers", in the same menu, helps to see why a torrent does not move: the state of each tracker, what it
   answered, and how many seeds and peers are connected. Of a tracker, only the host is shown, and a key it repeats in
-  its answer is taken out. The addresses of the peers are not shown
+  its answer is taken out. The addresses of the peers are not shown. From there, "Contact the trackers again" does not
+  wait for their next turn; a paused torrent, which contacts none, does not offer it
 - "Queued", here and on the dashboard, only counts what is still to download
 - On a narrow screen, the list is folded under its title, with the number of torrents: touch the title to open it
 - On a narrow page, and for the queue of SABnzbd as well, all the actions of a row are in the menu of its three dots

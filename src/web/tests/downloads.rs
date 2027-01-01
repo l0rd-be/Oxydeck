@@ -313,18 +313,19 @@ async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
     };
     let status = |id: &str| st.hub.snapshot(2).unwrap().status.unwrap().item(id).unwrap().status.clone();
     let page = go(get_req("/instances/2")).await.1;
-    let (all, contacts) = (targets(&page, "data-recheck"), targets(&page, "data-retry"));
+    let all = targets(&page, "data-recheck");
     let read = st.hub.snapshot(2).unwrap().status.unwrap();
     let paused = read.queue.iter().find(|q| q.paused).unwrap().id.clone();
     assert!(all.len() == read.queue.len() + read.complete.len() && all.contains(&paused));
-    assert!(contacts.len() + 1 == all.len() && !contacts.contains(&paused), "not offered for the paused one");
+    assert!(targets(&page, "data-retry").is_empty(), "the trackers are contacted from their dialog only");
+    let running = read.queue.iter().find(|q| !q.paused).unwrap().id.clone();
 
     // Complete or paused, the list shows the check at once.
     for (id, state) in [(&read.complete[0].id, "checkingUP"), (&paused, "checkingDL")] {
         assert_eq!(post(2, "recheck", id).await, (StatusCode::OK, "Vérification lancée".into()));
         assert_eq!(status(id), state);
     }
-    assert_eq!(post(2, "trackers", &contacts[0]).await, (StatusCode::OK, "Demande envoyée aux trackers".into()));
+    assert_eq!(post(2, "trackers", &running).await, (StatusCode::OK, "Demande envoyée aux trackers".into()));
 
     // qBittorrent answers "success" in each of these cases.
     let stopped = read.complete[1].id.clone();
@@ -342,7 +343,7 @@ async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
     // What the trackers say, without the key, and no button to contact them when paused.
     let dialog =
         async |inst: i64, id: &str| go(get_req(&format!("/instances/{inst}/torrents/trackers?item={id}"))).await;
-    let (status, shown) = dialog(2, &contacts[0]).await;
+    let (status, shown) = dialog(2, &running).await;
     assert!(status == StatusCode::OK && shown.contains("Unknown passkey …, see private.example"), "{shown}");
     assert!(shown.contains("Sources : 12, pairs : 3") && shown.contains("Recontacter") && !shown.contains("KEY"));
     assert!(!dialog(2, &stopped).await.1.contains("Recontacter"));

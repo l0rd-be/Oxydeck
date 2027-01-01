@@ -158,7 +158,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("For a large torrent, this takes a long time, and nothing is received or sent meanwhile", "Для великого торента це триває довго, і тим часом нічого не приймається й не надсилається"),
     ("Check started", "Перевірку розпочато"),
     ("Contact the trackers again", "Знову звернутися до трекерів"),
-    ("Contact the trackers of {0} again", "Знову звернутися до трекерів: {0}"),
     ("Request sent to the trackers", "Запит надіслано трекерам"),
     ("A paused torrent does not contact its trackers", "Призупинений торент не звертається до своїх трекерів"),
     ("SABnzbd can no longer restart this download", "SABnzbd більше не може перезапустити це завантаження"),
