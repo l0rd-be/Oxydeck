@@ -184,7 +184,7 @@ pub fn router(st: AppState) -> Router {
         .route("/instances/{id}/history", get(pages::history).post(pages::history_per_page))
         .route("/instances/{id}/downloads/delete", post(downloads::delete))
         .route("/instances/{id}/torrents/recheck", post(downloads::recheck))
-        .route("/instances/{id}/torrents/trackers", post(downloads::contact_trackers))
+        .route("/instances/{id}/torrents/trackers", get(downloads::trackers).post(downloads::contact_trackers))
         .route("/instances/{id}/warnings", get(pages::warnings).post(pages::clear_warnings))
         .route("/instances/{id}/queue/ids", get(downloads::queue_ids))
         .route("/instances/{id}/queue/clear", post(downloads::clear_queue))

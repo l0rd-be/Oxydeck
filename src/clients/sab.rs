@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use super::{
     HistoryItem, HistoryPage, ItemAction, Level, Limit, Priority, QUEUE_MAX, QueueItem, SLOW_TIMEOUT, Status, Warning,
-    host_of,
+    host_of, hosts_only,
 };
 
 pub struct SabClient {
@@ -193,20 +193,6 @@ fn warning(v: &Value) -> Warning {
         text: hosts_only(v["text"].as_str().unwrap_or("?").lines().next().unwrap_or("?")),
         at: num(&v["time"]).unwrap_or(0.0) as i64,
     }
-}
-
-/// The address of an indexer often holds a personal key: only its host stays.
-fn hosts_only(text: &str) -> String {
-    let mut shown = String::new();
-    let mut rest = text;
-    while let Some(at) = ["http://", "https://"].iter().filter_map(|scheme| rest.find(scheme)).min() {
-        let (before, address) = rest.split_at(at);
-        let end = address.find(|c: char| c.is_whitespace() || "\"'<>()[]".contains(c)).unwrap_or(address.len());
-        shown += before;
-        shown += &host_of(&address[..end]).unwrap_or_else(|| "…".into());
-        rest = &address[end..];
-    }
-    shown + rest
 }
 
 impl SabClient {

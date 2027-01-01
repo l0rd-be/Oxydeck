@@ -10,7 +10,10 @@ use tokio::sync::Mutex;
 use crate::i18n::msg;
 
 use super::files::Upload;
-use super::{HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QueueItem, SLOW_TIMEOUT, Status, host_of};
+use super::{
+    Contacts, HistoryItem, HistoryPage, ItemAction, Limit, Move, Priority, QueueItem, SLOW_TIMEOUT, Status, Tracker,
+    TrackerState, host_of, hosts_only,
+};
 
 /// qBittorrent's "infinite" ETA (100 days).
 const ETA_INFINITE: u64 = 8_640_000;
@@ -207,6 +210,47 @@ fn session_cookie(set_cookie: &str) -> Option<String> {
     let (name, value) = pair.split_once('=')?;
     let known = name == "SID" || name.starts_with("QBT_SID");
     (known && !value.is_empty()).then(|| pair.to_string())
+}
+
+/// One of the trackers of a torrent; `None` for DHT, PeX and LSD, which are in the same list.
+fn tracker(v: &Value) -> Option<Tracker> {
+    let address = v["url"].as_str()?;
+    let known = |v: &Value| v.as_i64().and_then(|n| u64::try_from(n).ok());
+    let state = match v["status"].as_u64()? {
+        0 => TrackerState::Off,
+        1 => TrackerState::Waiting,
+        2 => TrackerState::Working,
+        3 => TrackerState::Updating,
+        5 => TrackerState::Refused,
+        6 => TrackerState::Unreachable,
+        _ => TrackerState::Failing,
+    };
+    // Before the first answer, qBittorrent gives zeros.
+    let counted = |v| known(v).filter(|_| state == TrackerState::Working);
+    Some(Tracker {
+        host: host_of(address)?,
+        state,
+        message: without_key(v["msg"].as_str().unwrap_or_default(), address),
+        seeds: counted(&v["num_seeds"]),
+        peers: counted(&v["num_leeches"]),
+    })
+}
+
+/// A tracker that refuses a key may repeat it. What its address holds besides the host leaves the message too.
+fn without_key(message: &str, address: &str) -> String {
+    let mut text = hosts_only(message);
+    if let Ok(url) = reqwest::Url::parse(address) {
+        let mut parts: Vec<String> = url.path().split(['/', '.']).map(str::to_string).collect();
+        parts.extend(url.query_pairs().flat_map(|(name, value)| [name.into_owned(), value.into_owned()]));
+        parts.extend([url.username(), url.password().unwrap_or_default()].map(str::to_string));
+        // Short ones and "announce" are words, not keys. The longest first: one may hold another.
+        parts.retain(|p| p.len() >= 6 && !["announce", "passkey", "authkey", "torrent_pass"].contains(&p.as_str()));
+        parts.sort_by_key(|p| std::cmp::Reverse(p.len()));
+        for part in parts {
+            text = text.replace(&part, "…");
+        }
+    }
+    text.chars().take(300).collect()
 }
 
 impl QbitClient {
@@ -432,8 +476,25 @@ impl QbitClient {
         Ok(())
     }
 
+    /// The trackers of a torrent, in the order it tries them, and how many it is connected to.
+    pub async fn contacts(&self, id: &str) -> Result<Contacts> {
+        let t = self.torrent(id).await?;
+        let list: Vec<Value> = self.json("/api/v2/torrents/trackers", &[("hash", id)]).await?;
+        Ok(Contacts {
+            name: t["name"].as_str().unwrap_or("?").to_string(),
+            paused: t["state"].as_str().is_some_and(|s| STOPPED.contains(&s)),
+            seeds: u(&t["num_seeds"]),
+            peers: u(&t["num_leechs"]),
+            trackers: list.iter().filter_map(tracker).collect(),
+        })
+    }
+
     /// Current state of a torrent, which must be there: an action on an unknown one is a "success" to qBittorrent.
     async fn state(&self, id: &str) -> Result<String> {
+        Ok(self.torrent(id).await?["state"].as_str().unwrap_or_default().to_string())
+    }
+
+    async fn torrent(&self, id: &str) -> Result<Value> {
         if !is_hash(id) {
             bail!(msg!("Invalid download identifier"));
         }
@@ -442,7 +503,7 @@ impl QbitClient {
             .as_array()
             .and_then(|l| l.iter().find(|t| t["hash"].as_str().is_some_and(|hash| hash.eq_ignore_ascii_case(id))));
         match found {
-            Some(t) => Ok(t["state"].as_str().unwrap_or_default().to_string()),
+            Some(t) => Ok(t.clone()),
             None => bail!(msg!("This torrent no longer exists in qBittorrent")),
         }
     }
@@ -803,6 +864,31 @@ mod tests {
         let srv = server("v5.0.4").await;
         let err = QbitClient::new(http(), &srv.uri(), "admin", "nope").status().await.unwrap_err().to_string();
         assert!(err.contains("mot de passe incorrect"), "{err}");
+    }
+
+    #[test]
+    fn a_tracker_shows_neither_its_key_nor_dht() {
+        let read = |url: &str, status: u64, msg: &str, seeds: i64| {
+            tracker(
+                &serde_json::json!({"url": url, "status": status, "msg": msg, "num_seeds": seeds, "num_leeches": 3}),
+            )
+        };
+        assert_eq!(read("** [DHT] **", 2, "", 0), None);
+        let good = read("udp://t.example:6969/announce", 2, "", 12).unwrap();
+        assert_eq!((good.host.as_str(), good.seeds, good.peers), ("t.example", Some(12), Some(3)));
+        assert_eq!(read("http://t.example/announce", 2, "", -1).unwrap().seeds, None);
+        assert_eq!(read("http://t.example/announce", 1, "", 0).unwrap().seeds, None, "not contacted yet");
+        for url in [
+            "https://t.example/MYSECRET1/announce",
+            "https://t.example/MYSECRET1.announce",
+            "https://t.example/announce.php?passkey=MYSECRET1",
+            "https://MYSECRET1:x@t.example/announce",
+        ] {
+            let said = "invalid passkey MYSECRET1, no announce, see https://t.example/help?k=MYSECRET1";
+            let got = read(url, 5, said, -1).unwrap();
+            assert_eq!(got.message, "invalid passkey …, no announce, see t.example", "{url}");
+            assert_eq!((got.host.as_str(), got.state), ("t.example", TrackerState::Refused));
+        }
     }
 
     /// qBittorrent bans an address after a few refused sign-ins: one refusal must not become one per reading.

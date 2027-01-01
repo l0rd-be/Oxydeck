@@ -1,0 +1,24 @@
+{# Content of #trackers-dialog, read from qBittorrent each time it opens. #}
+<form class="form" data-url="/instances/{{ id }}/torrents/trackers">
+  <h2 id="trackers-title">{{ t!("Trackers and peers") }}</h2>
+  <p class="target"><b>{{ contacts.name }}</b><span class="sub">{{ instance }}</span></p>
+  <input type="hidden" name="item" value="{{ item }}">
+  <dl class="contacts">
+    <div><dt>{{ t!("Connected seeds") }}</dt><dd>{{ contacts.seeds }}</dd></div>
+    <div><dt>{{ t!("Connected peers") }}</dt><dd>{{ contacts.peers }}</dd></div>
+  </dl>
+  {% if contacts.trackers.is_empty() %}
+  <p class="muted">{{ t!("No tracker") }}</p>
+  {% else %}
+  <ul class="files trackers" tabindex="0" aria-labelledby="trackers-title">
+    {% for k in contacts.trackers %}
+    <li><span><b>{{ k.host }}</b>{% if !k.message.is_empty() %}<span class="sub{% if k.state.class() == "bad" %} bad{% endif %}">{{ k.message }}</span>{% endif %}{% if let (Some(seeds), Some(peers)) = (k.seeds, k.peers) %}<span class="sub">{{ t!("Seeds: {0}, peers: {1}", seeds, peers) }}</span>{% endif %}</span><span class="badge {{ k.state.class() }}">{{ k.state.label() }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="alert" role="alert" data-error hidden></p>
+  <div class="form-actions">
+    <button type="button" class="btn ghost" data-close>{{ t!("Close") }}</button>
+    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn primary">{{ t!("Contact the trackers again") }}</button>{% endif %}
+  </div>
+</form>

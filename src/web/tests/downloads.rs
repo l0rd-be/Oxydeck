@@ -338,6 +338,17 @@ async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
         refused(post(1, what, "SABnzbd_nzo_a").await, "Action inconnue");
     }
     assert!(targets(&go(get_req("/instances/1")).await.1, "data-recheck").is_empty());
+
+    // What the trackers say, without the key, and no button to contact them when paused.
+    let dialog =
+        async |inst: i64, id: &str| go(get_req(&format!("/instances/{inst}/torrents/trackers?item={id}"))).await;
+    let (status, shown) = dialog(2, &contacts[0]).await;
+    assert!(status == StatusCode::OK && shown.contains("Unknown passkey …, see private.example"), "{shown}");
+    assert!(shown.contains("Sources : 12, pairs : 3") && shown.contains("Recontacter") && !shown.contains("KEY"));
+    assert!(!dialog(2, &stopped).await.1.contains("Recontacter"));
+    refused(dialog(2, &"0".repeat(40)).await, "n'existe plus");
+    refused(dialog(2, "all").await, "invalide");
+    refused(dialog(1, "SABnzbd_nzo_a").await, "Action inconnue");
 }
 
 #[tokio::test]

@@ -2,7 +2,7 @@
 //! Like the account routes, these answer with a plain message, which `dialogs.js` displays: 200 if done, 422 otherwise.
 use axum::{
     Form, Json,
-    extract::{Multipart, State},
+    extract::{Multipart, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -14,6 +14,8 @@ use super::{
     AppState,
     access::Controllable,
     pages::{settle, snapshot_status},
+    render,
+    views::TrackersDialog,
 };
 use crate::{
     clients::{
@@ -142,6 +144,18 @@ pub async fn recheck(
         Ok(t!("Check started"))
     };
     answer(run.await)
+}
+
+/// Asked only when the dialog opens.
+pub async fn trackers(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Query(f): Query<ItemForm>,
+) -> Response {
+    match async { st.hub.client(&inst)?.contacts(&f.item).await }.await {
+        Ok(contacts) => render(TrackersDialog { id: inst.id, instance: inst.name, item: f.item, contacts }),
+        Err(e) => answer(Err(e)),
+    }
 }
 
 pub async fn contact_trackers(
