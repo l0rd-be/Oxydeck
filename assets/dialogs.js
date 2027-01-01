@@ -100,7 +100,7 @@
       busy = false;
       form.removeAttribute("aria-busy");
       if (!ok) {
-        for (const secret of form.querySelectorAll("[type=password]")) secret.value = "";
+        for (const secret of form.querySelectorAll("[type=password]:not([data-keep])")) secret.value = "";
         return show(text);
       }
       dialog.close();
@@ -119,6 +119,17 @@
       open(id) { opener = id; show(form().dataset.warning ?? ""); dialog.showModal(); },
     };
   };
+
+  // The eye of a password shows it or hides it; a form emptied or closed hides it again.
+  const reveal = (eye, on) => {
+    eye.setAttribute("aria-pressed", on);
+    $(eye.dataset.reveal).type = on ? "text" : "password";
+  };
+  document.addEventListener("click", (e) => {
+    const eye = e.target.closest?.("[data-reveal]");
+    if (eye) reveal(eye, eye.getAttribute("aria-pressed") !== "true");
+  });
+  document.addEventListener("reset", (e) => { for (const eye of e.target.querySelectorAll("[data-reveal]")) reveal(eye, false); });
 
   const addDialog = $("add-dialog") && (() => {
     const picked = [];

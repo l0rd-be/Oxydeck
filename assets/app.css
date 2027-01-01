@@ -1141,6 +1141,13 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .form .events { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
 .form .events legend { padding: 0; margin-bottom: 0.5rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); font-weight: 500; }
 .form label:not(.choice, .drop) { display: grid; gap: 0.35rem; color: var(--muted); font-size: calc(0.8125 * var(--size)); font-weight: 500; }
+.secret { position: relative; display: grid; gap: 0.35rem; }
+.secret input { padding-right: 2.75rem; }
+.secret .icon-btn { position: absolute; right: 0.25rem; bottom: 0; }
+.secret .icon-btn:hover { background: none; }
+.secret [aria-pressed="false"] .i:last-child, .secret [aria-pressed="true"] .i:first-child { display: none; }
+/* Edge draws an eye of its own. */
+.secret input::-ms-reveal { display: none; }
 .form label.check { display: flex; align-items: center; gap: 0.5rem; color: var(--text); font-size: calc(0.875 * var(--size)); }
 .form label.check input { height: auto; accent-color: var(--accent); }
 /* A number and its unit. */

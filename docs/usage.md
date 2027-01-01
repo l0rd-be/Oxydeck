@@ -104,8 +104,8 @@ SABnzbd resumes on its own a paused download whose priority changes.
 - Files are sent one after the other; a refused file turns red without stopping the others
 - Oxydeck hands the link over and never opens it: see [Security](security.md)
 - "Archive password", for SABnzbd only: what a protected archive needs to be unpacked. With several files, it goes with
-  each of them. Oxydeck hands it over without keeping it. In the history, the key beside "Retry" gives it to a download
-  that failed
+  each of them. It is typed hidden; the eye shows it. Oxydeck hands it over without keeping it. In the history, the
+  key beside "Retry" gives it to a download that failed
 - A magnet pasted into "Add an NZB" switches the dialog to qBittorrent
 - "Link sent" means the software accepted the link, not that the download succeeded
 

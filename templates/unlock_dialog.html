@@ -5,7 +5,7 @@
     <h2 id="unlock-title">{{ t!("Retry with a password") }}</h2>
     <p class="target" id="unlock-target"><b data-name></b><span class="sub">{{ s.card.name }}</span></p>
     <input type="hidden" name="item">
-    <label>{{ t!("Archive password") }}<input name="password" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus></label>
+    {% call m::archive_password("unlock-password", t!("Archive password"), true) %}{% endcall %}
     {% call m::dialog_end(t!("Retry"), false) %}{% endcall %}
   </form>
 </dialog>

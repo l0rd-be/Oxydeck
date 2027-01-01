@@ -156,6 +156,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Archive password", "Arkiston salasana"),
     ("Archive password (optional)", "Arkiston salasana (valinnainen)"),
     ("Retry with a password", "Yritä uudelleen salasanalla"),
+    ("Show the password", "Näytä salasana"),
     ("Retry {0} with a password", "Yritä uudelleen salasanalla: {0}"),
     ("Download restarted", "Lataus käynnistetty uudelleen"),
     ("Check again", "Tarkista uudelleen"),

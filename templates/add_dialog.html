@@ -23,8 +23,7 @@
     <label>{{ t!("Category") }}
       <select name="category"><option value="">{{ t!("none") }}</option></select>
     </label>
-    {# Written in the clear, as SABnzbd does: it comes with the post, and a mistake costs a whole download. #}
-    <label data-archive>{{ t!("Archive password (optional)") }}<input name="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    {% call m::archive_password("add-password", t!("Archive password (optional)"), false) %}{% endcall %}
     {% call m::dialog_end(t!("Add"), false) %}{% endcall %}
   </form>
 </dialog>

@@ -153,6 +153,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Archive password", "Contraseña del archivo comprimido"),
     ("Archive password (optional)", "Contraseña del archivo comprimido (opcional)"),
     ("Retry with a password", "Reintentar con una contraseña"),
+    ("Show the password", "Mostrar la contraseña"),
     ("Retry {0} with a password", "Reintentar {0} con una contraseña"),
     ("Download restarted", "Descarga reiniciada"),
     ("Check again", "Volver a comprobar"),

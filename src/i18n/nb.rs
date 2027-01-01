@@ -156,6 +156,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Archive password", "Passord for arkivet"),
     ("Archive password (optional)", "Passord for arkivet (valgfritt)"),
     ("Retry with a password", "Prøv igjen med et passord"),
+    ("Show the password", "Vis passordet"),
     ("Retry {0} with a password", "Prøv {0} igjen med et passord"),
     ("Download restarted", "Nedlasting startet på nytt"),
     ("Check again", "Sjekk på nytt"),

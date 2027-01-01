@@ -16,3 +16,13 @@
 {% macro row_menu_button(key, label) -%}
 <button type="button" class="btn ghost small" id="act-{{ key }}" popovertarget="menu-{{ key }}" aria-label="{{ label }}">{{ t!("Actions") }}{{ crate::web::icon("chevron-down") }}</button>
 {%- endmacro %}
+
+{# Password of an archive: hidden, with an eye to read it over. `data-keep`: it survives a refusal, as it would go unseen.
+   "new-password" keeps the browser from filling in the one of Oxydeck. The eye stays out of the label, which names the field alone. #}
+{% macro archive_password(id, label, required) -%}
+<div class="secret" data-archive>
+  <label for="{{ id }}">{{ label }}</label>
+  <input id="{{ id }}" name="password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-keep{% if required %} required autofocus{% endif %}>
+  <button type="button" class="icon-btn" data-reveal="{{ id }}" aria-pressed="false" aria-label="{{ t!("Show the password") }}" title="{{ t!("Show the password") }}">{{ crate::web::icon("eye") }}{{ crate::web::icon("eye-off") }}</button>
+</div>
+{%- endmacro %}

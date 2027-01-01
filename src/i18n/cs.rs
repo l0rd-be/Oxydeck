@@ -153,6 +153,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Archive password", "Heslo archivu"),
     ("Archive password (optional)", "Heslo archivu (nepovinné)"),
     ("Retry with a password", "Zopakovat s heslem"),
+    ("Show the password", "Zobrazit heslo"),
     ("Retry {0} with a password", "Zopakovat {0} s heslem"),
     ("Download restarted", "Stahování znovu spuštěno"),
     ("Check again", "Zkontrolovat znovu"),

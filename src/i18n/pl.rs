@@ -153,6 +153,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Archive password", "Hasło archiwum"),
     ("Archive password (optional)", "Hasło archiwum (opcjonalne)"),
     ("Retry with a password", "Ponów z hasłem"),
+    ("Show the password", "Pokaż hasło"),
     ("Retry {0} with a password", "Ponów {0} z hasłem"),
     ("Download restarted", "Ponowiono pobieranie"),
     ("Check again", "Sprawdź ponownie"),
