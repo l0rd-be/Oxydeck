@@ -1230,8 +1230,9 @@ impl SearchPage {
         ]
     }
 
-    fn topics(&self) -> impl Iterator<Item = (&'static str, String)> {
-        Topic::ALL.into_iter().map(|t| (t.code(), topic_label(t)))
+    /// Code, emoji and label.
+    fn topics(&self) -> impl Iterator<Item = (&'static str, &'static str, String)> {
+        Topic::ALL.into_iter().map(|t| (t.code(), topic_emoji(t), topic_label(t)))
     }
 
     /// Name and label.
@@ -1246,6 +1247,8 @@ pub struct FoundRow {
     pub title: String,
     pub indexer: String,
     pub kind: &'static str,
+    /// Of its first category.
+    pub emoji: &'static str,
     pub topics: Vec<String>,
     pub size: String,
     pub published_ms: i64,
@@ -1265,6 +1268,20 @@ fn topic_label(topic: Topic) -> String {
         Topic::Software => t!("Software"),
         Topic::Adult => t!("Adult"),
         Topic::Other => t!("[[topic]] Other"),
+    }
+}
+
+fn topic_emoji(topic: Topic) -> &'static str {
+    match topic {
+        Topic::Movies => "🎬",
+        Topic::Tv => "📺",
+        Topic::Anime => "🌸",
+        Topic::Music => "🎵",
+        Topic::Books => "📚",
+        Topic::Games => "🎮",
+        Topic::Software => "💾",
+        Topic::Adult => "🔞",
+        Topic::Other => "📦",
     }
 }
 
@@ -1306,6 +1323,7 @@ impl FoundList {
             title: f.title.clone(),
             indexer: f.indexer.clone(),
             kind: if f.kind == Kind::Qbittorrent { "Torrent" } else { "NZB" },
+            emoji: topic_emoji(f.topics[0]),
             topics: f.topics.iter().filter(|t| **t != Topic::Other).map(|t| topic_label(*t)).collect(),
             size: if f.size == 0 { String::new() } else { fmt_bytes(f.size) },
             published_ms: f.published_ms,

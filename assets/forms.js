@@ -56,6 +56,27 @@
     e.target.parentElement.animate([start, {}], { pseudoElement: "::before", duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" });
   });
 
+  // Categories of a search: what is ticked is written on the button. "All" stands for none, and unticks the others. Seen on
+  // its way down, for the request that follows to leave with what is then ticked.
+  const topics = document.getElementById("topics");
+  if (topics) {
+    const all = topics.querySelector("[data-all]"), others = [...topics.querySelectorAll("[name=topic]")];
+    const name = (box) => box.parentElement.querySelector("[data-name]").textContent;
+    const write = () => {
+      const chosen = others.filter((box) => box.checked);
+      all.checked = !chosen.length;
+      const shown = document.getElementById("topics-chosen");
+      shown.textContent = (chosen.length ? chosen : [all]).map(name).join(", ");
+      shown.parentElement.title = chosen.length > 1 ? shown.textContent : "";
+    };
+    topics.addEventListener("change", (e) => {
+      if (e.target === all) for (const box of others) box.checked = false;
+      write();
+    }, true);
+    // The browser may put back what was ticked.
+    addEventListener("pageshow", write);
+  }
+
   // The bar of the disk alerts follows its two fields as they are typed: red up to "critical", orange up to "warning".
   for (const zones of document.querySelectorAll(".zones")) {
     const draw = () => { for (const name of ["warning", "critical"]) zones.style.setProperty(`--${name}`, Number(zones.closest("form")[name].value) || 0); };
