@@ -58,10 +58,14 @@
     </nav>
     {% if !nav.instances.is_empty() %}
     <nav class="side-nav side-instances" id="side-instances" aria-labelledby="side-instances-title">
-      <h2 id="side-instances-title">{{ t!("Instances") }}</h2>
+      {# More than three can be folded, all but the one that is open: nav.js. #}
+      {% let folds = nav.instances.len() > 3 %}
+      <h2 id="side-instances-title">{% if folds %}<button type="button" id="fold-instances" aria-expanded="true" aria-controls="side-list">{{ t!("Instances") }}{{ crate::web::icon_as("chevron-down", "chev") }}</button>{% else %}{{ t!("Instances") }}{% endif %}</h2>
+      <div class="side-list{% if folds %} folds{% endif %}" id="side-list">
       {% for i in nav.instances %}
       <a href="/instances/{{ i.id }}" data-state="{{ i.state }}" title="{{ i.state_label }}" {% if i.id == nav.instance %}aria-current="page"{% endif %}>{{ crate::web::icon("server-2") }}<span class="label">{{ i.name }}<span class="visually-hidden"> ({{ i.state_label }})</span></span></a>
       {% endfor %}
+      </div>
     </nav>
     {% endif %}
     </div>

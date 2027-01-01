@@ -169,6 +169,11 @@ In the tables of the dashboard, the downloads, the history, the search, the inst
 a column to move it, or use the left and right arrow keys on it. The name stays first and the actions keep their place.
 The browser remembers the order of each table.
 
+## Folding the instances of the menu
+
+With more than three instances, the title "Instances" of the side menu folds their list. The one whose page is open
+stays. The browser remembers it.
+
 ## Language and units
 
 Theme, main colour, language, units and rows per page belong to each account.

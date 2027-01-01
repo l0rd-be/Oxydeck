@@ -16,6 +16,20 @@
   const save = (v) => { try { localStorage.setItem(KEY, v); } catch { /* without memory */ } };
   root.classList.toggle("nav-collapsed", load() === "collapsed");
 
+  // ---- Instances of the menu ----
+  // The class is on the page, not on the list: the refresh of the dashboard brings another list.
+  const FOLD = "oxydeck-instances", FOLDED = "instances-folded";
+  try { root.classList.toggle(FOLDED, localStorage.getItem(FOLD) === "folded"); } catch { /* without memory */ }
+  const told = () => document.getElementById("fold-instances")?.setAttribute("aria-expanded", String(!root.classList.contains(FOLDED)));
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.("#fold-instances")) return;
+    const folded = root.classList.toggle(FOLDED);
+    try { localStorage.setItem(FOLD, folded ? "folded" : "open"); } catch { /* without memory */ }
+    told();
+  });
+  document.addEventListener("DOMContentLoaded", told);
+  document.addEventListener("htmx:oobAfterSwap", told);
+
   // ---- Theme ----
   // The page comes with the theme of the account. One made before the last change (fetched ahead by the browser, or
   // found again with Back) has the old one: the last choice is kept here, with the time the server saved it.
