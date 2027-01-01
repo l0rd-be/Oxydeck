@@ -43,7 +43,11 @@ case "${1:-demo}" in
     if [ -z "${OXYDECK_AUTH:-}${OXYDECK_ADMIN_USER:-}" ]; then
       cargo build
       export OXYDECK_ADMIN_USER=demo
-      OXYDECK_ADMIN_PASSWORD_HASH=$(target/debug/oxydeck hash-password demo)
+      # Kept from one run to the next: a session ends when the hash changes, and each one has its own salt.
+      hash="${OXYDECK_DATA_DIR:-./data/dev}/demo-hash"
+      mkdir -p "$(dirname "$hash")"
+      [ -s "$hash" ] || target/debug/oxydeck hash-password demo > "$hash"
+      OXYDECK_ADMIN_PASSWORD_HASH=$(cat "$hash")
       export OXYDECK_ADMIN_PASSWORD_HASH
       echo "Oxydeck on $url: sign in with demo / demo, the four fake instances are added for you"
     fi

@@ -26,7 +26,7 @@ Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: two fake SABnzbd, t
 fake Prowlarr are already there. It finds something for any search, except "nothing".
 
 The script sets that admin through the environment and adds the instances on the first run.
-To add one by hand:
+A restart keeps you signed in. To add one by hand:
 
 | Software | Address | Username | API key or password |
 |---|---|---|---|
