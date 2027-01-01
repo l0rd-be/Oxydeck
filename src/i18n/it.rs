@@ -158,6 +158,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("For a large torrent, this takes a long time, and nothing is received or sent meanwhile", "Per un torrent grande ci vuole molto tempo, e intanto non si riceve né si invia nulla"),
     ("Check started", "Controllo avviato"),
     ("Contact the trackers again", "Ricontatta i tracker"),
+    ("Contact again", "Ricontatta"),
     ("Request sent to the trackers", "Richiesta inviata ai tracker"),
     ("A paused torrent does not contact its trackers", "Un torrent in pausa non contatta i suoi tracker"),
     ("SABnzbd can no longer restart this download", "SABnzbd non può più riavviare questo download"),

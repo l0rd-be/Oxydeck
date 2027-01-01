@@ -1,6 +1,10 @@
 {# Content of #trackers-dialog, read from qBittorrent each time it opens. #}
 <form class="form" data-url="/instances/{{ id }}/torrents/trackers">
-  <h2 id="trackers-title">{{ t!("Trackers and peers") }}</h2>
+  <div class="title-row">
+    <h2 id="trackers-title">{{ t!("Trackers and peers") }}</h2>
+    {# Paused, a torrent contacts no tracker. #}
+    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn ghost small" title="{{ t!("Contact the trackers again") }}">{{ crate::web::icon("refresh") }}<span>{{ t!("Contact again") }}</span></button>{% endif %}
+  </div>
   <p class="target"><b>{{ contacts.name }}</b><span class="sub">{{ instance }}</span></p>
   <input type="hidden" name="item" value="{{ item }}">
   <dl class="contacts">
@@ -17,9 +21,7 @@
   </ul>
   {% endif %}
   <p class="alert" role="alert" data-error hidden></p>
-  <div class="form-actions spread">
-    {# Paused, a torrent contacts no tracker. #}
-    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn ghost small">{{ crate::web::icon("refresh") }}{{ t!("Contact the trackers again") }}</button>{% endif %}
-    <button type="button" class="btn ghost" data-close>{{ t!("Close") }}</button>
+  <div class="form-actions">
+    <button type="button" class="btn ghost" data-close autofocus>{{ t!("Close") }}</button>
   </div>
 </form>
