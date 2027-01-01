@@ -4,6 +4,7 @@ use axum::{
     extract::{Query, State},
     response::Response,
 };
+use axum_extra::extract::Query as ListQuery;
 use serde::Deserialize;
 
 use super::{
@@ -17,7 +18,7 @@ use super::{
 };
 use crate::{
     i18n::{msg, told},
-    prowlarr::{Order, Prowlarr, QUERY_MAX},
+    prowlarr::{Filter, Order, Prowlarr, QUERY_MAX, Topic},
     store::Kind,
 };
 
@@ -51,7 +52,7 @@ pub async fn search(
         found.retain(|f| instances.iter().any(|i| i.kind == f.kind));
         let account = account::me().unwrap_or_default();
         let kept = st.searches.keep(account.key(), q, found);
-        anyhow::Ok(FoundList::new(kept.id, q, &kept.found, Order::default(), None))
+        anyhow::Ok(FoundList::new(kept.id, q, &kept.found, &Filter::default()))
     };
     render(run.await.unwrap_or_else(|e| FoundList::failed(told(&e))))
 }
@@ -64,14 +65,25 @@ pub struct ShownForm {
     sort: String,
     #[serde(default)]
     kind: String,
+    #[serde(default)]
+    topic: Vec<String>,
+    #[serde(default)]
+    seeds: u64,
+    #[serde(default)]
+    peers: u64,
 }
 
-/// The same results, in another order or of one kind: the indexers are not asked again.
-pub async fn results(_: Searching, State(st): State<AppState>, Query(f): Query<ShownForm>) -> Response {
+/// The same results, in another order or only some of them: the indexers are not asked again.
+pub async fn results(_: Searching, State(st): State<AppState>, ListQuery(f): ListQuery<ShownForm>) -> Response {
     let kept = st.searches.get(account::me().unwrap_or_default().key(), f.search);
-    let list = kept.map(|kept| {
-        FoundList::new(kept.id, &kept.query, &kept.found, Order::parse(&f.sort), Kind::parse(&f.kind).ok())
-    });
+    let filter = Filter {
+        kind: Kind::parse(&f.kind).ok(),
+        topics: f.topic.iter().filter_map(|t| Topic::parse(t)).collect(),
+        seeds: f.seeds,
+        peers: f.peers,
+        order: Order::parse(&f.sort),
+    };
+    let list = kept.map(|kept| FoundList::new(kept.id, &kept.query, &kept.found, &filter));
     render(list.unwrap_or_else(|e| FoundList::failed(told(&e))))
 }
 

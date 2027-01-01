@@ -66,7 +66,7 @@ async fn results_are_sorted_filtered_then_sent() {
     let (app, st) = searching().await;
     let page = go(&app, form("/search", "q=The+Hills")).await.1;
     let at = |page: &str, title: &str| page.find(&format!("title=\"The.Hills.{title}.Demo\""));
-    assert!(page.contains("6 résultats") && page.contains("name=\"kind\""));
+    assert!(page.contains("15 résultats") && page.contains("name=\"kind\""));
     assert!(at(&page, "1080p.WEB") < at(&page, "2160p.WEB") && at(&page, "2160p.WEB") < at(&page, "2160p.WEB.Usenet"));
 
     let search = item(&page, "The.Hills.1080p.WEB.Demo").split('-').next().unwrap().to_string();
@@ -74,7 +74,19 @@ async fn results_are_sorted_filtered_then_sent() {
     let sized = shown("&sort=size&kind=").await;
     assert!(at(&sized, "2160p.WEB.Usenet") < at(&sized, "2160p.WEB") && at(&sized, "2160p.WEB.Usenet").is_some());
     let nzb = shown("&sort=date&kind=sabnzbd").await;
-    assert!(nzb.contains("2 résultats") && at(&nzb, "2160p.WEB").is_none() && nzb.contains("name=\"kind\""));
+    assert!(nzb.contains("5 résultats") && at(&nzb, "2160p.WEB").is_none() && nzb.contains("name=\"kind\""));
+    // Several categories add up; a filter that leaves nothing keeps the filters on the page.
+    let some = shown("&topic=tv&topic=books&topic=odd&kind=").await;
+    assert!(
+        some.contains("4 résultats") && at(&some, "Audiobook").is_some() && at(&some, "S01E01.1080p.WEB").is_some()
+    );
+    assert!(at(&some, "S01E01.Anime.1080p").is_none() && some.matches(" checked").count() == 3, "{some}");
+    let busy = shown("&seeds=50&peers=50&sort=peers").await;
+    assert!(busy.contains("2 résultats") && at(&busy, "1080p.WEB") < at(&busy, "PC.Game"), "{busy}");
+    let none = shown("&seeds=100&topic=music").await;
+    assert!(none.contains("Aucun résultat") && none.contains("name=\"topic\"") && !none.contains("<table"));
+    // An NZB has neither seeds nor peers: these filters leave with the torrents.
+    assert!(!nzb.contains("name=\"seeds\"") && page.contains("name=\"seeds\""));
     // A number stays that of its result, whatever the order.
     assert_eq!(item(&nzb, "The.Hills.2160p.WEB.Usenet.Demo"), item(&page, "The.Hills.2160p.WEB.Usenet.Demo"));
 
@@ -126,7 +138,7 @@ async fn results_stay_with_their_account() {
     let cfg = Config { auth_none: false, ..(*st.cfg).clone() };
     let app = router(AppState { cfg: std::sync::Arc::new(cfg), ..st.clone() });
     let page = body(send(&app, form("/search", "q=Hills"), &ann).await).await;
-    assert!(page.contains("4 résultats") && !page.contains("Usenet"), "{page}");
+    assert!(page.contains("10 résultats") && !page.contains("Usenet"), "{page}");
     let item = item(&page, "Hills.2160p.WEB.Demo");
     for (who, expected) in [(&bob, StatusCode::UNPROCESSABLE_ENTITY), (&ann, StatusCode::OK)] {
         let r = send(&app, get_req(&format!("/search/send?item={item}")), who).await;

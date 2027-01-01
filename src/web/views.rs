@@ -11,7 +11,7 @@ use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, 
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
 use crate::options::{self, Thresholds};
-use crate::prowlarr::{Found, Order};
+use crate::prowlarr::{Filter, Found, Order, Topic};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
 use crate::units::{self, decimal};
@@ -1207,6 +1207,7 @@ pub struct FoundRow {
     pub title: String,
     pub indexer: String,
     pub kind: &'static str,
+    pub topics: Vec<String>,
     pub size: String,
     pub published_ms: i64,
     /// Empty if unknown.
@@ -1214,18 +1215,48 @@ pub struct FoundRow {
     pub peers: String,
 }
 
-/// Results of a search, also served alone in another order.
+pub struct TopicChoice {
+    pub code: &'static str,
+    pub label: String,
+    /// Results it would show, with the other filters as they are.
+    pub count: usize,
+    pub chosen: bool,
+}
+
+fn topic_label(topic: Topic) -> String {
+    match topic {
+        Topic::Movies => t!("Movies"),
+        Topic::Tv => t!("TV shows"),
+        Topic::Anime => t!("Anime"),
+        Topic::Music => t!("Music"),
+        Topic::Books => t!("Books"),
+        Topic::Games => t!("Games"),
+        Topic::Software => t!("Software"),
+        Topic::Adult => t!("Adult"),
+        Topic::Other => t!("[[topic]] Other"),
+    }
+}
+
+/// Results of a search, also served alone once filtered or in another order.
 #[derive(Default, Template)]
 #[template(path = "found.html")]
 pub struct FoundList {
     pub search: u64,
     pub query: String,
     pub rows: Vec<FoundRow>,
-    /// Those of the chosen kind, shown or not.
+    /// The search found nothing, whatever the filters.
+    pub nothing: bool,
+    /// Those the filters keep, shown or not.
     pub total: u64,
     /// Both kinds are there: one can be chosen.
     pub both: bool,
     pub kind: &'static str,
+    /// Those of the whole search: filtering takes none away.
+    pub topics: Vec<TopicChoice>,
+    /// Torrents are there, and not left out: they can be chosen by their seeds and peers.
+    pub shared: bool,
+    pub seeds: u64,
+    pub peers: u64,
     pub order: &'static str,
     pub error: Option<String>,
 }
@@ -1233,18 +1264,30 @@ pub struct FoundList {
 impl FoundList {
     /// Rows on the page: further down, a more precise search does better.
     const SHOWN: usize = 200;
+    /// The least seeds or peers that can be asked for. 0: any.
+    const LEAST: [u64; 6] = [0, 1, 5, 10, 50, 100];
 
-    pub fn new(search: u64, query: &str, found: &[Found], order: Order, kind: Option<Kind>) -> Self {
+    pub fn new(search: u64, query: &str, found: &[Found], filter: &Filter) -> Self {
         let has = |k: Kind| found.iter().any(|f| f.kind == k);
         // Each keeps its number, whatever the order.
-        let mut list: Vec<_> = found.iter().enumerate().filter(|(_, f)| kind.is_none_or(|k| k == f.kind)).collect();
-        list.sort_by_key(|(_, f)| order.rank(f));
+        let fit: Vec<_> = found.iter().enumerate().filter(|(_, f)| filter.fits(f)).collect();
+        let topics = Topic::ALL.into_iter().filter(|t| found.iter().any(|f| f.topics.contains(t)));
+        let topics = topics.map(|t| TopicChoice {
+            code: t.code(),
+            label: topic_label(t),
+            count: fit.iter().filter(|(_, f)| f.topics.contains(&t)).count(),
+            chosen: filter.topics.contains(&t),
+        });
+        let topics = topics.collect();
+        let mut list: Vec<_> = fit.into_iter().filter(|(_, f)| filter.about(f)).collect();
+        list.sort_by_key(|(_, f)| filter.order.rank(f));
         let count = |n: Option<u64>| n.map(|n| n.to_string()).unwrap_or_default();
         let rows = list.iter().take(Self::SHOWN).map(|(n, f)| FoundRow {
             item: format!("{search}-{n}"),
             title: f.title.clone(),
             indexer: f.indexer.clone(),
             kind: if f.kind == Kind::Qbittorrent { "Torrent" } else { "NZB" },
+            topics: f.topics.iter().filter(|t| **t != Topic::Other).map(|t| topic_label(*t)).collect(),
             size: if f.size == 0 { String::new() } else { fmt_bytes(f.size) },
             published_ms: f.published_ms,
             seeds: count(f.seeds),
@@ -1254,10 +1297,15 @@ impl FoundList {
             search,
             query: query.into(),
             rows: rows.collect(),
+            nothing: found.is_empty(),
             total: list.len() as u64,
             both: has(Kind::Qbittorrent) && has(Kind::Sabnzbd),
-            kind: kind.map_or("", Kind::as_str),
-            order: order.code(),
+            kind: filter.kind.map_or("", Kind::as_str),
+            topics,
+            shared: has(Kind::Qbittorrent) && filter.kind != Some(Kind::Sabnzbd),
+            seeds: filter.seeds,
+            peers: filter.peers,
+            order: filter.order.code(),
             error: None,
         }
     }
@@ -1266,9 +1314,10 @@ impl FoundList {
         FoundList { error: Some(why), ..Self::default() }
     }
 
-    fn orders(&self) -> [(&'static str, String); 3] {
+    fn orders(&self) -> [(&'static str, String); 4] {
         [
             (Order::Seeds.code(), t!("Most seeds")),
+            (Order::Peers.code(), t!("Most peers")),
             (Order::Size.code(), t!("Largest")),
             (Order::Date.code(), t!("Most recent")),
         ]
@@ -1280,6 +1329,11 @@ impl FoundList {
             (Kind::Qbittorrent.as_str(), "Torrent".into()),
             (Kind::Sabnzbd.as_str(), "NZB".into()),
         ]
+    }
+
+    /// Name, label, and what is chosen.
+    fn minimums(&self) -> [(&'static str, String, u64); 2] {
+        [("seeds", t!("Seeds"), self.seeds), ("peers", t!("Peers"), self.peers)]
     }
 }
 

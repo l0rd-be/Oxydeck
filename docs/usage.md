@@ -123,7 +123,10 @@ and its API key are in Settings, "Search" appears in the menu of whoever can con
 - A search is sent when asked for, never while typing: each one counts for the limits of the indexers. Prowlarr waits
   for the slowest of them, up to 50 seconds
 - Torrents go to qBittorrent, NZBs to SABnzbd. Only what one of your instances can take is listed
-- Sorting the results, or keeping one kind, does not ask the indexers again. The first 200 are shown
+- The results can be sorted, and filtered by type, by category (several at once) and by the least seeds or peers. That
+  does not ask the indexers again: it chooses among what they gave, often 100 results each. The first 200 are shown
+- The category is the one the indexer gives: some file everything under "Other"
+- A least number of seeds or peers leaves the NZBs out, as they have none
 - The results can be sent for 30 minutes, or until Oxydeck restarts
 - When an indexer does not answer, Prowlarr leaves it out without saying so: its own page tells which one fails
 

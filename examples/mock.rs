@@ -1024,22 +1024,33 @@ fn releases(host: &str, query: &str) -> Value {
         return json!([]);
     }
     let start = query.split_whitespace().collect::<Vec<_>>().join(".");
-    // End of the name, kind of link, size in GiB, age in hours, seeds and peers.
-    let list = [
-        ("2160p.WEB.Demo", "torrent", 14.2, 30.0, Some((412, 38))),
-        ("1080p.WEB.Demo", "torrent", 4.1, 52.0, Some((1260, 95))),
+    // End of the name, kind of link, size in GiB, age in hours, seeds and peers, categories.
+    type Made<'a> = (&'a str, &'a str, f64, f64, Option<(u32, u32)>, &'a [u32]);
+    let list: [Made; 15] = [
+        ("2160p.WEB.Demo", "torrent", 14.2, 30.0, Some((412, 38)), &[2000, 2045]),
+        ("1080p.WEB.Demo", "torrent", 4.1, 52.0, Some((1260, 95)), &[2000, 2040]),
         (
             "1080p.BluRay.With.A.Really.Very.Long.Name.To.Check.That.The.Table.Cuts.It.Properly.Demo",
             "magnet",
             9.7,
             2200.0,
             Some((57, 4)),
+            &[2000, 2050],
         ),
-        ("720p.WEB.Demo", "gone", 1.9, 9000.0, Some((0, 1))),
-        ("2160p.WEB.Usenet.Demo", "nzb", 15.0, 31.0, None),
-        ("1080p.WEB.Usenet.Demo", "nzb", 4.3, 700.0, None),
+        ("720p.WEB.Demo", "gone", 1.9, 9000.0, Some((0, 1)), &[2000, 2040]),
+        ("2160p.WEB.Usenet.Demo", "nzb", 15.0, 31.0, None, &[2000, 2045]),
+        ("1080p.WEB.Usenet.Demo", "nzb", 4.3, 700.0, None, &[2000, 2040]),
+        ("S01E01.1080p.WEB.Demo", "torrent", 1.6, 80.0, Some((230, 12)), &[5000, 5040]),
+        ("S01E01.720p.WEB.Usenet.Demo", "nzb", 0.9, 90.0, None, &[5000, 5040]),
+        ("S01E01.Anime.1080p.Demo", "torrent", 1.3, 400.0, Some((18, 2)), &[5000, 5070]),
+        ("Soundtrack.FLAC.Demo", "torrent", 0.4, 1500.0, Some((9, 0)), &[3000, 3040]),
+        ("Book.EPUB.Demo", "nzb", 0.004, 2600.0, None, &[7000, 7020]),
+        ("Audiobook.Demo", "torrent", 0.6, 3100.0, Some((4, 1)), &[3000, 3030]),
+        ("PC.Game.Demo", "torrent", 38.0, 600.0, Some((88, 51)), &[4000, 4050, 100_401]),
+        ("Software.x64.Demo", "torrent", 0.2, 5000.0, Some((2, 0)), &[4000, 4010]),
+        ("Unsorted.Demo", "nzb", 0.1, 6000.0, None, &[100_999]),
     ];
-    let found = list.iter().map(|(end, link, size, age, peers)| {
+    let found = list.iter().map(|(end, link, size, age, peers, categories)| {
         let title = format!("{start}.{end}");
         let mut url = reqwest::Url::parse(&format!("http://{host}/1/download")).unwrap();
         url.query_pairs_mut().append_pair("apikey", PROWLARR_KEY).append_pair("link", link).append_pair("file", &title);
@@ -1049,6 +1060,7 @@ fn releases(host: &str, query: &str) -> Value {
             "indexer": if usenet { "Demo Usenet" } else { "Demo Torrents" },
             "protocol": if usenet { "usenet" } else { "torrent" },
             "seeders": peers.map(|p| p.0), "leechers": peers.map(|p| p.1),
+            "categories": categories.iter().map(|id| json!({"id": id, "name": "", "subCategories": []})).collect::<Vec<_>>(),
             if *link == "magnet" { "magnetUrl" } else { "downloadUrl" }: url.as_str(),
         })
     });

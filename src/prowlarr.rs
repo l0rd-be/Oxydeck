@@ -50,7 +50,84 @@ pub struct Found {
     /// Torrents only, if the indexer says so.
     pub seeds: Option<u64>,
     pub peers: Option<u64>,
+    /// Never empty.
+    pub topics: Vec<Topic>,
     link: String,
+}
+
+/// What a result is about: the well-known categories of the indexers, a few of their sub-categories apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Topic {
+    Movies,
+    Tv,
+    Anime,
+    Music,
+    Books,
+    Games,
+    Software,
+    Adult,
+    Other,
+}
+
+impl Topic {
+    pub const ALL: [Topic; 9] = [
+        Topic::Movies,
+        Topic::Tv,
+        Topic::Anime,
+        Topic::Music,
+        Topic::Books,
+        Topic::Games,
+        Topic::Software,
+        Topic::Adult,
+        Topic::Other,
+    ];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Topic::Movies => "movies",
+            Topic::Tv => "tv",
+            Topic::Anime => "anime",
+            Topic::Music => "music",
+            Topic::Books => "books",
+            Topic::Games => "games",
+            Topic::Software => "software",
+            Topic::Adult => "adult",
+            Topic::Other => "other",
+        }
+    }
+
+    pub fn parse(code: &str) -> Option<Topic> {
+        Self::ALL.into_iter().find(|t| t.code() == code)
+    }
+
+    /// `None`: the category is the own of an indexer, from 100000 up, and says nothing.
+    fn of(category: u32) -> Option<Topic> {
+        Some(match category {
+            5070 => Topic::Anime,
+            // Audiobooks are under audio.
+            3030 | 7000..=7999 => Topic::Books,
+            // Consoles, then PC games, which are under software.
+            1000..=1999 | 4050 => Topic::Games,
+            2000..=2999 => Topic::Movies,
+            3000..=3999 => Topic::Music,
+            4000..=4999 => Topic::Software,
+            5000..=5999 => Topic::Tv,
+            6000..=6999 => Topic::Adult,
+            _ => return None,
+        })
+    }
+
+    /// A category comes with the one above it ("PC", then "PC/Games"), which then says nothing more.
+    fn all_of(categories: &[u32]) -> Vec<Topic> {
+        let precise = |c: u32| !c.is_multiple_of(1000) || !categories.iter().any(|o| *o != c && o / 1000 == c / 1000);
+        let mut topics: Vec<_> = categories.iter().filter(|c| precise(**c)).filter_map(|c| Topic::of(*c)).collect();
+        topics.sort();
+        topics.dedup();
+        if topics.is_empty() {
+            topics.push(Topic::Other);
+        }
+        topics
+    }
 }
 
 /// What a result turned into once asked for.
@@ -58,6 +135,12 @@ pub enum Got {
     /// For the instance to open, as a link pasted by hand.
     Link(String),
     File(Upload),
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Category {
+    id: u32,
 }
 
 /// One result, as Prowlarr writes it.
@@ -71,6 +154,7 @@ struct Release {
     age_minutes: f64,
     seeders: Option<f64>,
     leechers: Option<f64>,
+    categories: Option<Vec<Category>>,
     download_url: Option<String>,
     magnet_url: Option<String>,
 }
@@ -84,6 +168,7 @@ impl Release {
         };
         let link = [self.download_url, self.magnet_url].into_iter().flatten().find(|l| !l.is_empty())?;
         let count = |n: Option<f64>| n.filter(|n| *n >= 0.0 && kind == Kind::Qbittorrent).map(|n| n as u64);
+        let categories: Vec<u32> = self.categories.unwrap_or_default().iter().map(|c| c.id).collect();
         Some(Found {
             title: self.title.unwrap_or_default(),
             indexer: self.indexer.unwrap_or_default(),
@@ -92,6 +177,7 @@ impl Release {
             published_ms: now - (self.age_minutes * 60_000.0) as i64,
             seeds: count(self.seeders),
             peers: count(self.leechers),
+            topics: Topic::all_of(&categories),
             link,
         })
     }
@@ -229,6 +315,7 @@ pub enum Order {
     /// The most shared first; an NZB has none, and comes by date after them.
     #[default]
     Seeds,
+    Peers,
     Size,
     Date,
 }
@@ -237,23 +324,49 @@ impl Order {
     pub fn code(self) -> &'static str {
         match self {
             Order::Seeds => "seeds",
+            Order::Peers => "peers",
             Order::Size => "size",
             Order::Date => "date",
         }
     }
 
     pub fn parse(code: &str) -> Order {
-        [Order::Size, Order::Date].into_iter().find(|o| o.code() == code).unwrap_or_default()
+        [Order::Peers, Order::Size, Order::Date].into_iter().find(|o| o.code() == code).unwrap_or_default()
     }
 
     /// The largest first, in every order.
     pub fn rank(self, f: &Found) -> std::cmp::Reverse<(i64, i64)> {
         let first = match self {
             Order::Seeds => f.seeds.map_or(-1, |s| s as i64),
+            Order::Peers => f.peers.map_or(-1, |p| p as i64),
             Order::Size => f.size as i64,
             Order::Date => f.published_ms,
         };
         std::cmp::Reverse((first, f.published_ms))
+    }
+}
+
+/// What to show of the results, and in which order. Nothing chosen: all of them.
+#[derive(Default)]
+pub struct Filter {
+    pub kind: Option<Kind>,
+    /// Any of them.
+    pub topics: Vec<Topic>,
+    /// At least that many. An NZB has none, so either leaves it out.
+    pub seeds: u64,
+    pub peers: u64,
+    pub order: Order,
+}
+
+impl Filter {
+    /// Whatever the topics.
+    pub fn fits(&self, f: &Found) -> bool {
+        let enough = |n: Option<u64>, min: u64| min == 0 || n.is_some_and(|n| n >= min);
+        self.kind.is_none_or(|k| k == f.kind) && enough(f.seeds, self.seeds) && enough(f.peers, self.peers)
+    }
+
+    pub fn about(&self, f: &Found) -> bool {
+        self.topics.is_empty() || f.topics.iter().any(|t| self.topics.contains(t))
     }
 }
 
@@ -300,5 +413,31 @@ impl Searches {
             .ok_or_else(|| msg!("Invalid download identifier"))?;
         let search = self.get(account, search)?;
         Ok(search.found.get(n).cloned().ok_or_else(|| msg!("Invalid download identifier"))?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_give_their_topics() {
+        for (categories, topics) in [
+            (&[2000, 2040][..], &[Topic::Movies][..]),
+            (&[2000], &[Topic::Movies]),
+            (&[4000, 4050], &[Topic::Games]),
+            (&[4000, 4050, 100123], &[Topic::Games]),
+            // As Prowlarr 3.2 gives a PC game: its own numbers, and "Other" for a category it does not know.
+            (&[4000, 104_000, 4050, 104_050, 8000, 200_401], &[Topic::Games]),
+            (&[4010, 4050], &[Topic::Games, Topic::Software]),
+            (&[3000, 3030], &[Topic::Books]),
+            (&[5000, 5070], &[Topic::Anime]),
+            (&[7030, 5040], &[Topic::Tv, Topic::Books]),
+            (&[8010], &[Topic::Other]),
+            (&[100123], &[Topic::Other]),
+            (&[], &[Topic::Other]),
+        ] {
+            assert_eq!(Topic::all_of(categories), topics, "{categories:?}");
+        }
     }
 }
