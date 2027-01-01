@@ -86,6 +86,10 @@ pub async fn search(
     let only = only(&instances);
     let sources = choices(&st, only);
     let run = async {
+        // A general admin comes here before there is an instance: the indexers would be asked for nothing.
+        if instances.is_empty() {
+            anyhow::bail!(msg!("No instance can take this result"));
+        }
         let q = f.q.trim();
         if q.is_empty() || q.chars().count() > QUERY_MAX {
             anyhow::bail!(msg!("Type what to search for, {0} characters at most", QUERY_MAX));

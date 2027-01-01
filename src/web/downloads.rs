@@ -313,27 +313,37 @@ async fn read_file_form(inst: &Instance, mut form: Multipart) -> anyhow::Result<
         _ => msg!("Upload interrupted"),
     };
     let mut out = FileForm::default();
-    while let Some(field) = form.next_field().await.map_err(failed)? {
-        match field.name().unwrap_or_default() {
-            "category" => out.category = field.text().await.map_err(failed)?,
-            "password" => out.password = field.text().await.map_err(failed)?,
-            "sent" => out.sent = field.text().await.map_err(failed)?.parse().unwrap_or(0),
+    while let Some(mut field) = moving(form.next_field()).await?.map_err(failed)? {
+        let name = field.name().unwrap_or_default().to_string();
+        let file = field.file_name().unwrap_or_default().to_string();
+        let mut data = Vec::new();
+        while let Some(part) = moving(field.chunk()).await?.map_err(failed)? {
+            data.extend_from_slice(&part);
+        }
+        let text = |data: Vec<u8>| String::from_utf8_lossy(&data).into_owned();
+        match name.as_str() {
+            "category" => out.category = text(data),
+            "password" => out.password = text(data),
+            "sent" => out.sent = text(data).parse().unwrap_or(0),
             "more" => out.more = true,
-            "file" if out.file.is_none() => {
-                let name = field.file_name().unwrap_or_default().to_string();
-                out.file = Some((name, field.bytes().await.map_err(failed)?));
-            }
+            "file" if out.file.is_none() => out.file = Some((file, data.into())),
             _ => anyhow::bail!(msg!("Upload interrupted")),
         }
     }
     Ok(out)
 }
 
+/// The next piece of an upload, unless nothing comes any more.
+async fn moving<T>(next: impl Future<Output = T>) -> anyhow::Result<T> {
+    Ok(tokio::time::timeout(STALLED, next).await.map_err(|_| msg!("Upload interrupted"))?)
+}
+
 /// Files are held in memory until they are handed over: together they never take more than the largest one alone,
 /// counted in MB. Small ones pass side by side, the others wait for their turn before they are read.
 const ROOM_MB: u32 = (MAX_BYTES >> 20) as u32 + 1;
 static ROOM: Semaphore = Semaphore::const_new(ROOM_MB as usize);
-/// A connection that stalls gives its room back.
+/// A connection that stalls gives its room back, and so does one that lasts.
+const STALLED: Duration = Duration::from_secs(30);
 const READ_MAX: Duration = Duration::from_secs(600);
 
 /// Room for a request, by the size it announces; without one, all of it.

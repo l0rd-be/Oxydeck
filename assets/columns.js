@@ -45,12 +45,6 @@
     order.splice(to, 0, th.dataset.col);
     kept[table.dataset.columns] = order;
     try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* without memory */ }
-    // The same rows: nothing to read out again.
-    const live = table.closest("[aria-live]"), how = live?.getAttribute("aria-live");
-    if (live && how !== "off") {
-      live.setAttribute("aria-live", "off");
-      setTimeout(() => live.setAttribute("aria-live", how), 100);
-    }
     place(table);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rows = [...table.rows].filter((row) => { const { top, bottom } = row.getBoundingClientRect(); return bottom > 0 && top < innerHeight; });

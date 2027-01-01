@@ -27,8 +27,11 @@ const SEARCH_TIMEOUT: Duration = Duration::from_secs(50);
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// A search is kept this long, for its results to be sorted and sent without asking the indexers again.
 const KEPT: Duration = Duration::from_secs(30 * 60);
-/// Searches kept, all accounts together, and results kept of each.
+/// Searches kept, all accounts together and for each of them, and results kept of each.
 const SEARCHES_MAX: usize = 20;
+const SEARCHES_EACH: usize = 5;
+/// Hundreds of indexers fit in it. Beyond, something else is answering.
+const ANSWER_MAX: usize = 32 << 20;
 const FOUND_MAX: usize = 1000;
 pub const QUERY_MAX: usize = 200;
 pub const NAME_MAX: usize = 50;
@@ -250,7 +253,7 @@ impl Release {
             indexer: self.indexer.unwrap_or_default(),
             kind,
             size: self.size as u64,
-            published_ms: now - (self.age_minutes * 60_000.0) as i64,
+            published_ms: now.saturating_sub((self.age_minutes * 60_000.0) as i64),
             seeds: count(self.seeders),
             peers: count(self.leechers),
             topics: Topic::all_of(&categories),
@@ -441,7 +444,7 @@ impl Source {
             // Which takes it nowhere else.
             App::Jackett => asked.query(&[("apikey", &self.key)]),
         };
-        let answer = asked.send().await.map_err(|e| self.unreachable(e))?;
+        let mut answer = asked.send().await.map_err(|e| self.unreachable(e))?;
         match answer.status() {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(msg!("{0} refuses the API key", app)),
             // Prowlarr, when no indexer of this type is there, or when they all failed a moment ago.
@@ -449,7 +452,19 @@ impl Source {
             s if s.is_success() => {}
             s => bail!(msg!("{0} answered HTTP {1}", app, s.as_u16())),
         }
-        answer.bytes().await.map_err(|e| self.unreachable(e))
+        self.body(&mut answer, ANSWER_MAX).await?.ok_or_else(|| self.unlike())
+    }
+
+    /// None beyond `max` bytes.
+    async fn body(&self, answer: &mut reqwest::Response, max: usize) -> Result<Option<Bytes>> {
+        let mut data = Vec::new();
+        while let Some(part) = answer.chunk().await.map_err(|e| self.unreachable(e))? {
+            if data.len() + part.len() > max {
+                return Ok(None);
+            }
+            data.extend_from_slice(&part);
+        }
+        Ok(Some(data.into()))
     }
 
     fn read<T: serde::de::DeserializeOwned>(&self, body: &[u8]) -> Result<T> {
@@ -565,21 +580,14 @@ impl Source {
             s if !s.is_success() => bail!(msg!("{0} answered HTTP {1}", app, s.as_u16())),
             _ => {}
         }
-        let max = max_bytes(found.kind);
-        let mut data = Vec::new();
-        while let Some(part) = answer.chunk().await.map_err(|e| self.unreachable(e))? {
-            if data.len() + part.len() > max {
-                bail!(too_big(found.kind));
-            }
-            data.extend_from_slice(&part);
-        }
+        let data = self.body(&mut answer, max_bytes(found.kind)).await?.ok_or_else(|| too_big(found.kind))?;
         if data.starts_with(b"magnet:") {
             return Ok(Got::Link(String::from_utf8_lossy(&data).trim().to_string()));
         }
         let extension = if found.kind == Kind::Qbittorrent { "torrent" } else { "nzb" };
         // A "/" in a title is not a folder.
         let name = format!("{}.{extension}", found.title.replace(['/', '\\'], " "));
-        Ok(Got::File(check_file(found.kind, &name, Bytes::from(data))?))
+        Ok(Got::File(check_file(found.kind, &name, data)?))
     }
 
     /// Without the address, which may hold the key.
@@ -795,7 +803,12 @@ impl Searches {
             found: answer.found,
         });
         kept.1.retain(|s| s.at.elapsed() < KEPT);
-        if kept.1.len() >= SEARCHES_MAX {
+        // The oldest of this account first: one that searches a lot does not take the results of the others.
+        let theirs = |s: &Arc<Search>| s.account == search.account;
+        if kept.1.iter().filter(|s| theirs(s)).count() >= SEARCHES_EACH {
+            let oldest = kept.1.iter().position(theirs);
+            oldest.and_then(|n| kept.1.remove(n));
+        } else if kept.1.len() >= SEARCHES_MAX {
             kept.1.pop_front();
         }
         kept.1.push_back(search.clone());
@@ -842,6 +855,19 @@ mod tests {
         ] {
             assert_eq!(Topic::all_of(categories), topics, "{categories:?}");
         }
+    }
+    #[test]
+    fn one_account_does_not_take_the_searches_of_another() {
+        let searches = Searches::default();
+        let keep =
+            |who: &str| searches.keep(who, "q", Scope::default(), Answer { found: Vec::new(), notes: Vec::new() }).id;
+        let theirs = keep("b");
+        let mine: Vec<_> = (0..SEARCHES_MAX + 5).map(|_| keep("a")).collect();
+        assert!(searches.get("b", theirs).is_ok());
+        assert!(searches.get("a", theirs).is_err());
+        let left = mine.iter().filter(|id| searches.get("a", **id).is_ok()).count();
+        assert_eq!(left, SEARCHES_EACH);
+        assert!(searches.get("a", *mine.last().unwrap()).is_ok());
     }
     #[test]
     fn dates_of_jackett() {

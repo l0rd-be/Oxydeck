@@ -1,5 +1,6 @@
 {% import "macros.html" as m %}
 {% for (code, n) in counts %}<span class="muted" id="found-{{ code }}" hx-swap-oob="true">{{ n }}</span>{% endfor %}
+<p class="visually-hidden" hx-swap-oob="innerHTML:#found-said">{% for note in notes %}{{ note }}. {% endfor %}{% if error.is_some() %}{% else if nothing %}{{ t!("Nothing matches “{0}”", self.query) }}{% else if rows.is_empty() %}{{ t!("No result fits these filters") }}{% else %}{{ tn!(self.total, "{0} result|{0} results", self.total) }}{% endif %}</p>
 {% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>
 {% else %}
 <input type="hidden" name="search" id="found-search" value="{{ search }}">
