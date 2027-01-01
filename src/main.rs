@@ -55,8 +55,10 @@ async fn main() -> Result<()> {
     }
     std::fs::create_dir_all(&cfg.data_dir)?;
     let store = store::Store::open(&cfg.data_dir.join("oxydeck.db"), &cfg.secret_key)?;
-    let refresh = options::saved(&store, cfg.poll).refresh;
-    let app_state = web::AppState::new(cfg.clone(), store, hub::Hub::new(refresh));
+    let saved = options::saved(&store, cfg.poll);
+    let hub = hub::Hub::new(saved.refresh);
+    hub.set_reannounce(saved.reannounce);
+    let app_state = web::AppState::new(cfg.clone(), store, hub);
     if web::setup::needed(&app_state) {
         tracing::warn!("no local account: the first visitor to {} can create the admin account", cfg.public_url);
     }

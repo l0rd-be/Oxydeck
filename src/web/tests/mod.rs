@@ -445,12 +445,13 @@ fn a_setting_is_seen_changing_before_it_is_sent() {
         js.contains(r#"closest?.("button.choice[aria-pressed]")"#)
             && js.contains("startViewTransition(pick).finished.finally(send)")
     );
-    // The two settings with nothing to show once saved are sent behind the page: no reload, no icon blinking.
+    // The settings with nothing to show once saved are sent behind the page: no reload, no icon blinking.
     assert!(js.contains(r#"if (!("quiet" in form.dataset)) return form.requestSubmit(button);"#));
     let page = include_str!("../../../templates/settings.html");
     assert!(
         page.contains(r#"action="/settings/refresh" data-quiet"#)
             && page.contains(r#"action="/settings/updates" class="form" data-quiet"#)
+            && page.contains(r#"action="/settings/reannounce" class="form" data-quiet"#)
     );
     assert!(css.contains(".modal[open] { opacity: 1; scale: 1; }") && css.contains("[open]::details-content"));
 }
@@ -781,12 +782,25 @@ async fn the_health_probe_needs_no_login() {
 }
 
 #[tokio::test]
+async fn stuck_torrents_are_left_alone_unless_asked() {
+    let (app, st) = app(true);
+    for (fields, on) in [("", false), ("reannounce=on", true), ("", false)] {
+        app.clone().oneshot(form("/settings/reannounce", fields)).await.unwrap();
+        let page = body(app.clone().oneshot(get_req("/settings")).await.unwrap()).await;
+        let (_, after) = page.split_once(r#"name="reannounce""#).unwrap();
+        assert_eq!(after.split('>').next().unwrap().contains("checked"), on);
+        assert_eq!(crate::options::saved(&st.store, st.cfg.poll).reannounce, on);
+    }
+}
+
+#[tokio::test]
 async fn settings_need_login() {
     let (app, st) = app(false);
     for uri in [
         "/account/units",
         "/settings/refresh",
         "/settings/updates",
+        "/settings/reannounce",
         "/settings/disk",
         "/settings/webhook",
         "/settings/webhook/test",
