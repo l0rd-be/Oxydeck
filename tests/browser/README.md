@@ -15,5 +15,7 @@ npx playwright test search --headed     # one file, in a window
 - They start a demo of their own on port 8180, with its fake servers from 8185 on and its database in
   `target/browser-tests`: yours can stay open
 - `OXYDECK_TEST_URL=http://…` tests a demo that already runs. The tests send a download to it, pause one and resume it
+- Under WSL, Node has to be installed in Linux too: `which node` must not start with `/mnt/c`, as the one of Windows cannot
+  work in a folder of Linux
 - After a failure, `npx playwright show-trace` opens the trace kept in `test-results`
 - Safari on a real iPhone also differs by its address bar and its touches: these tests do not replace a phone

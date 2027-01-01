@@ -1,6 +1,6 @@
 [package]
 name = "oxydeck"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2024"
 rust-version = "1.100"
 description = "Lightweight self-hosted dashboard for SABnzbd and qBittorrent, written in Rust"
