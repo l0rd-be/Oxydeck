@@ -1,0 +1,27 @@
+{% import "macros.html" as m %}
+{# Content of #source-dialog: empty in the settings, or loaded from /settings/indexers/{id}. #}
+<form class="form" id="source-form" data-kind="{{ self.app().code() }}" data-url="/settings/indexers{% if let Some(s) = source %}/{{ s.id }}{% endif %}">
+  <h2 id="source-title">{% if let Some(s) = source %}{{ t!("Edit {0}", s.name) }}{% else %}{{ t!("Add an indexer") }}{% endif %}</h2>
+  {% if let Some(s) = source %}<input type="hidden" name="id" value="{{ s.id }}">{% endif %}
+  <label>{{ t!("Type") }}
+    <select name="kind" data-change="kind">
+      {% for app in App::ALL %}<option value="{{ app.code() }}" data-address="{{ app.address() }}" {% if app == self.app() %}selected{% endif %}>{{ app.name() }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ t!("Name (optional)") }}
+    <input name="name" value="{% if let Some(s) = source %}{{ s.name }}{% endif %}" autocomplete="off" maxlength="{{ crate::indexers::NAME_MAX }}">
+  </label>
+  <label>{{ t!("Address") }}
+    <input name="url" type="url" required autocomplete="off" value="{% if let Some(s) = source %}{{ s.url }}{% endif %}" placeholder="{{ self.app().address() }}">
+  </label>
+  <label>{{ t!("API key") }}
+    <input name="key" type="password" autocomplete="new-password" {% if source.is_some() %}placeholder="{{ t!("Unchanged if empty") }}"{% else %}required{% endif %}>
+    <span class="note only-prowlarr">{{ t!("In Prowlarr: Settings, General, Security") }}</span>
+    <span class="note only-jackett">{{ t!("In Jackett: at the top of its page") }}</span>
+  </label>
+  <div class="test-row">
+    <button class="btn ghost" type="button" hx-post="/settings/indexers/test" hx-include="#source-form" hx-target="#source-result">{{ crate::web::icon("plug") }}{{ t!("Test connection") }}</button>
+    <div id="source-result" aria-live="polite"></div>
+  </div>
+  {% if source.is_some() %}{% call m::dialog_end(t!("Save"), false) %}{% endcall %}{% else %}{% call m::dialog_end(t!("Add"), false) %}{% endcall %}{% endif %}
+</form>

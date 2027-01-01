@@ -24,7 +24,7 @@
 {% if s.can_control && s.card.state != "off" %}
 {# In the part that refreshes itself: qBittorrent can also switch by its own schedule. #}
 <div class="form alt-limits" hx-target="#stats-{{ s.card.id }}" hx-swap="innerHTML">
-  <div class="alt-switch">
+  <div class="switch-line">
     <label class="check"><input type="checkbox" role="switch" id="alt-limits" name="on" value="1" hx-post="/instances/{{ s.card.id }}/limits/alternative" hx-trigger="change"{% if on %} checked aria-describedby="alt-limits-on"{% endif %}> {{ t!("Alternative limits") }}</label>
     {% let what = t!("A second pair of speed limits kept by qBittorrent. On, it replaces the usual ones, which come back once it is off") %}<span class="why" id="alt-limits-what" tabindex="0" role="img" aria-label="{{ what }}" data-why="{{ what }}">{{ crate::web::icon("question-mark") }}</span>
   </div>

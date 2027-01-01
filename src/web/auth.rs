@@ -97,6 +97,8 @@ pub fn verify_password(password: &str, hash: &str) -> bool {
 
 /// Fingerprint of OpenID Connect sessions: this prefix, then the account's stable ID. A hash contains no ":".
 const SSO: &str = "sso:";
+/// What is kept of a refused username.
+const USERNAME_SHOWN: usize = 64;
 
 /// Fingerprint of the hash put in the cookie: it changes with the password, which closes the account's sessions.
 fn fingerprint(hash: &str) -> &str {
@@ -219,12 +221,16 @@ pub async fn login(State(st): State<AppState>, jar: PrivateCookieJar, Form(f): F
     let LoginForm { username, password, remember } = f;
     let remember = remember.is_some();
     let ttl = if remember { REMEMBER_MS } else { SESSION_MS };
-    let error = match authenticate(&st, &username, password).await {
+    let signed = authenticate(&st, &username, password).await;
+    // Neither the log nor the page has to carry a name longer than that of any account.
+    let username: String = username.chars().take(USERNAME_SHOWN).collect();
+    let error = match signed {
         Ok(Some((user, hash))) => {
             return (add_session(jar, &st, &user, fingerprint(&hash), ttl), Redirect::to("/")).into_response();
         }
         Ok(None) => {
-            tracing::warn!(user = %username, "sign-in failed");
+            // Quoted: what was typed cannot pass for a line of the log.
+            tracing::warn!(user = ?username, "sign-in failed");
             t!("Wrong username or password")
         }
         Err(e) => {

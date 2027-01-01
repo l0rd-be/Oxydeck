@@ -98,7 +98,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
                     id: s["nzo_id"].as_str().filter(|id| is_nzo_id(id)).unwrap_or_default().to_string(),
                     paused: s["status"] == "Paused",
                     priority: Priority::Level(level_of(&s["priority"])),
-                    name: s["filename"].as_str().unwrap_or("?").to_string(),
+                    name: name(&s["filename"]),
                     category: text(&s["cat"]),
                     // Its "labels" field carries internal hints, not tags.
                     tags: vec![],
@@ -159,7 +159,7 @@ pub fn parse_history(body: Value) -> Result<HistoryPage> {
         .iter()
         .map(|s| HistoryItem {
             id: s["nzo_id"].as_str().filter(|id| is_nzo_id(id)).unwrap_or_default().to_string(),
-            name: s["name"].as_str().unwrap_or("?").to_string(),
+            name: name(&s["name"]),
             category: text(&s["category"]),
             tags: vec![],
             size_bytes: num(&s["bytes"]).unwrap_or(0.0) as u64,
@@ -167,7 +167,7 @@ pub fn parse_history(body: Value) -> Result<HistoryPage> {
             status: s["status"].as_str().unwrap_or("").to_string(),
             duration_secs: num(&s["download_time"]).map(|v| v as u64),
             postproc_secs: num(&s["postproc_time"]).map(|v| v as u64),
-            fail_message: text(&s["fail_message"]),
+            fail_message: text(&s["fail_message"]).map(|m| hosts_only(&m)),
             // The page of the release at the indexer. A file sent by Sonarr or Radarr has none.
             source: s["url_info"].as_str().and_then(host_of),
         })
@@ -185,6 +185,12 @@ pub fn limit_value(bps: Option<u64>) -> String {
         }
         _ => "0".into(),
     }
+}
+
+/// While it fetches a link, and after a failure to, SABnzbd names the download after it: that address may hold the key of
+/// an indexer.
+fn name(v: &Value) -> String {
+    hosts_only(v.as_str().unwrap_or("?"))
 }
 
 /// Its first line only: after it comes the trace of an error in SABnzbd itself.
@@ -487,6 +493,18 @@ mod tests {
             assert_eq!(read("WARNING", text).text, want);
         }
         assert!(!read("WARNING", "x").error);
+    }
+
+    #[test]
+    fn a_download_named_after_its_link_shows_no_key() {
+        let link = "https://indexer.example/api?t=get&id=1&apikey=KEY";
+        let slot = serde_json::json!({"nzo_id": "SABnzbd_nzo_a", "filename": link, "name": link, "status": "Failed",
+            "fail_message": format!("URL Fetching failed; {link}")});
+        let queue = parse_queue(&serde_json::json!({"queue": {"slots": [slot]}})).unwrap().queue;
+        assert_eq!(queue[0].name, "indexer.example");
+        let item = parse_history(serde_json::json!({"history": {"slots": [slot]}})).unwrap().items.remove(0);
+        assert_eq!(item.name, "indexer.example");
+        assert_eq!(item.fail_message.as_deref(), Some("URL Fetching failed; indexer.example"));
     }
 
     #[test]

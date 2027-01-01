@@ -11,6 +11,7 @@ use tower::ServiceExt;
 mod dialogs;
 mod downloads;
 mod roles;
+mod search;
 
 fn app(auth_none: bool) -> (Router, AppState) {
     let mut cfg = Config::for_tests();
@@ -804,6 +805,10 @@ async fn settings_need_login() {
         "/settings/disk",
         "/settings/webhook",
         "/settings/webhook/test",
+        "/settings/indexers",
+        "/settings/indexers/test",
+        "/settings/indexers/1",
+        "/settings/indexers/1/delete",
         "/settings/oidc",
         "/settings/oidc/test",
         "/settings/oidc/reset",

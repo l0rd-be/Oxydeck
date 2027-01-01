@@ -1,5 +1,5 @@
-//! Two fake SABnzbd and two fake qBittorrent, to try Oxydeck without touching the real ones: `cargo run --example mock`.
-//! They take four ports in a row, SABnzbd then qBittorrent, twice. A port as argument changes the first one.
+//! Two fake SABnzbd, two fake qBittorrent and a fake Prowlarr, to try Oxydeck without touching the real ones: `cargo run --example mock`.
+//! They take five ports in a row, SABnzbd then qBittorrent, twice, then Prowlarr. A port as argument changes the first one.
 //!
 //! They only answer the calls Oxydeck makes, on 127.0.0.1. Everything is made up and kept in memory:
 //! the queues advance every second and refill, except what has been deleted, and rerunning the command starts from scratch.
@@ -24,6 +24,8 @@ const PORT: u16 = 8085;
 const SAB_VERSION: &str = "5.1.3";
 const QBIT_VERSION: &str = "v5.3.1";
 pub const SAB_KEY: &str = "demo-sab";
+pub const PROWLARR_KEY: &str = "demo-prowlarr";
+pub const JACKETT_KEY: &str = "demo-jackett";
 pub const QBIT_USER: &str = "demo";
 pub const QBIT_PASSWORD: &str = "demo-qbit";
 /// Session cookie, named as in qBittorrent 5.2 and later.
@@ -101,6 +103,10 @@ fn nzb_name(data: &[u8], file_name: &str) -> Option<String> {
 }
 
 type Fields = HashMap<String, String>;
+
+fn field<'a>(f: &'a Fields, name: &str) -> &'a str {
+    f.get(name).map_or("", String::as_str)
+}
 
 /// A form, with the name and content of its file if it has one.
 struct Sent {
@@ -837,9 +843,6 @@ impl Qbit {
 type Qb = State<Arc<Mutex<Qbit>>>;
 
 pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
-    fn field<'a>(f: &'a Fields, name: &str) -> &'a str {
-        f.get(name).map_or("", String::as_str)
-    }
     fn limit(f: &Fields) -> f64 {
         f.get("limit").and_then(|v| v.parse().ok()).unwrap_or(0.0)
     }
@@ -991,6 +994,184 @@ async fn qbit_login(Form(f): Form<Fields>) -> Response {
 
 // ---- Start-up ----
 
+/// The time that the indexers take: long for a search with "slow" in it, to see what the page shows meanwhile.
+async fn think(q: &[(String, String)], ms: u64) {
+    let slow = q.iter().any(|(_, v)| v.to_lowercase().contains("slow"));
+    tokio::time::sleep(Duration::from_millis(if slow { 8000 } else { ms })).await;
+}
+
+/// Like the real one: every link leads back to it, with its key. A search finds made-up names that begin with what was
+/// typed, and nothing for "nothing".
+/// `end`: added to the names of its indexers and results, to tell several apart.
+/// Without `torrents`, it only has Usenet indexers.
+pub fn prowlarr_app(end: &'static str, torrents: bool) -> Router {
+    let first = if torrents { "torrent" } else { "usenet" };
+    Router::new()
+        .route(
+            "/api/v1/indexer",
+            get(move |h: HeaderMap| async move { prowlarr(&h, || json!([{"enable": true, "protocol": first}, {"enable": true, "protocol": "usenet"}, {"enable": false, "protocol": "torrent"}])) }),
+        )
+        .route(
+            "/api/v1/search",
+            get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
+                think(&q, 700).await;
+                // No indexer of this type.
+                if !torrents && q.iter().any(|(k, v)| k == "indexerIds" && v == "-2") {
+                    return StatusCode::BAD_REQUEST.into_response();
+                }
+                let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
+                prowlarr(&h, || releases(host, &q, end, torrents))
+            }),
+        )
+        .route("/{indexer}/download", get(prowlarr_download))
+}
+
+fn prowlarr(headers: &HeaderMap, answer: impl FnOnce() -> Value) -> Response {
+    if headers.get("x-api-key").is_none_or(|k| k != PROWLARR_KEY) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    Json(answer()).into_response()
+}
+
+fn releases(host: &str, asked: &[(String, String)], last: &str, torrents: bool) -> Value {
+    let all = |name: &str| asked.iter().filter(|(k, _)| k == name).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+    let query = all("query").concat();
+    // A category stands for those under it. -1: every Usenet indexer; -2: every torrent indexer.
+    let (wanted, indexers) = (all("categories"), all("indexerIds"));
+    let wanted: Vec<u32> = wanted.iter().filter_map(|c| c.parse().ok()).collect();
+    let fits = |c: &u32| wanted.iter().any(|w| w == c || w % 1000 == 0 && w / 1000 == c / 1000);
+    if query == "nothing" {
+        return json!([]);
+    }
+    let start = query.split_whitespace().collect::<Vec<_>>().join(".");
+    // End of the name, kind of link, size in GiB, age in hours, seeds and peers, categories.
+    type Made<'a> = (&'a str, &'a str, f64, f64, Option<(u32, u32)>, &'a [u32]);
+    let list: [Made; 15] = [
+        ("2160p.WEB.Demo", "torrent", 14.2, 30.0, Some((412, 38)), &[2000, 2045]),
+        ("1080p.WEB.Demo", "torrent", 4.1, 52.0, Some((1260, 95)), &[2000, 2040]),
+        (
+            "1080p.BluRay.With.A.Really.Very.Long.Name.To.Check.That.The.Table.Cuts.It.Properly.Demo",
+            "magnet",
+            9.7,
+            2200.0,
+            Some((57, 4)),
+            &[2000, 2050],
+        ),
+        ("720p.WEB.Demo", "gone", 1.9, 9000.0, Some((0, 1)), &[2000, 2040]),
+        ("2160p.WEB.Usenet.Demo", "nzb", 15.0, 31.0, None, &[2000, 2045]),
+        ("1080p.WEB.Usenet.Demo", "nzb", 4.3, 700.0, None, &[2000, 2040]),
+        ("S01E01.1080p.WEB.Demo", "torrent", 1.6, 80.0, Some((230, 12)), &[5000, 5040]),
+        ("S01E01.720p.WEB.Usenet.Demo", "nzb", 0.9, 90.0, None, &[5000, 5040]),
+        ("S01E01.Anime.1080p.Demo", "torrent", 1.3, 400.0, Some((18, 2)), &[5000, 5070]),
+        ("Soundtrack.FLAC.Demo", "torrent", 0.4, 1500.0, Some((9, 0)), &[3000, 3040]),
+        ("Book.EPUB.Demo", "nzb", 0.004, 2600.0, None, &[7000, 7020]),
+        ("Audiobook.Demo", "torrent", 0.6, 3100.0, Some((4, 1)), &[3000, 3030]),
+        ("PC.Game.Demo", "torrent", 38.0, 600.0, Some((88, 51)), &[4000, 4050, 100_401]),
+        ("Software.x64.Demo", "torrent", 0.2, 5000.0, Some((2, 0)), &[4000, 4010]),
+        ("Unsorted.Demo", "nzb", 0.1, 6000.0, None, &[100_999]),
+    ];
+    let kept = list.iter().filter(|(_, link, .., categories)| {
+        (torrents || *link == "nzb")
+            && (wanted.is_empty() || categories.iter().any(fits))
+            && (indexers.is_empty() || indexers.contains(&if *link == "nzb" { "-1" } else { "-2" }))
+    });
+    let found = kept.map(|(end, link, size, age, peers, categories)| {
+        let title = format!("{start}.{end}{last}");
+        let mut url = reqwest::Url::parse(&format!("http://{host}/1/download")).unwrap();
+        url.query_pairs_mut().append_pair("apikey", PROWLARR_KEY).append_pair("link", link).append_pair("file", &title);
+        let usenet = *link == "nzb";
+        json!({
+            "guid": title, "title": title, "size": (size * GIB) as u64, "ageMinutes": age * 60.0,
+            "indexer": format!("{}{last}", if usenet { "Demo Usenet" } else { "Demo Torrents" }),
+            "protocol": if usenet { "usenet" } else { "torrent" },
+            "seeders": peers.map(|p| p.0), "leechers": peers.map(|p| p.1),
+            "categories": categories.iter().map(|id| json!({"id": id, "name": "", "subCategories": []})).collect::<Vec<_>>(),
+            if *link == "magnet" { "magnetUrl" } else { "downloadUrl" }: url.as_str(),
+        })
+    });
+    Value::Array(found.collect())
+}
+
+/// The file of a torrent, otherwise a redirect: a magnet link, or the site of the indexer.
+async fn prowlarr_download(Query(q): Query<Fields>) -> Response {
+    let file = field(&q, "file");
+    let to = match field(&q, "link") {
+        _ if field(&q, "apikey") != PROWLARR_KEY => return StatusCode::UNAUTHORIZED.into_response(),
+        "gone" => return StatusCode::GONE.into_response(),
+        "torrent" => return format!("d4:infod6:lengthi1e4:name{}:{file}ee", file.len()).into_response(),
+        "magnet" => format!("magnet:?xt=urn:btih:{:040x}&dn={file}", file.len()),
+        _ => format!("https://indexer.example/get/{file}.nzb?key=demo-indexer"),
+    };
+    (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, to)]).into_response()
+}
+
+/// `end`: see `prowlarr_app`.
+pub fn jackett_app(end: &'static str) -> Router {
+    async fn check(Query(q): Query<Fields>, req: Request, next: Next) -> Response {
+        if field(&q, if req.uri().path().starts_with("/dl/") { "jackett_apikey" } else { "apikey" }) != JACKETT_KEY {
+            // Asked for its indexers, it says so in its own way.
+            let refused = "<error code=\"100\" description=\"Invalid API Key\" />";
+            let torznab = req.uri().path().ends_with("/torznab/api");
+            return if torznab { refused.into_response() } else { StatusCode::UNAUTHORIZED.into_response() };
+        }
+        next.run(req).await
+    }
+    let indexers =
+        "<indexers><indexer id=\"one\" configured=\"true\"/><indexer id=\"two\" configured=\"true\"/></indexers>";
+    Router::new()
+        .route("/api/v2.0/indexers/all/results/torznab/api", get(move || async move { indexers }))
+        .route(
+            "/api/v2.0/indexers/all/results",
+            get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
+                think(&q, 400).await;
+                let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
+                Json(jackett_results(host, &q, end))
+            }),
+        )
+        .route(
+            "/dl/{indexer}/",
+            get(async |Query(q): Query<Fields>| {
+                let file = field(&q, "file");
+                format!("d4:infod6:lengthi1e4:name{}:{file}ee", file.len())
+            }),
+        )
+        .layer(middleware::from_fn(check))
+}
+
+/// "partial" in the search: one of its indexers fails.
+fn jackett_results(host: &str, asked: &[(String, String)], last: &str) -> Value {
+    let query = asked.iter().find(|(k, _)| k == "Query").map_or("", |(_, v)| v.as_str());
+    let wanted: Vec<u32> =
+        asked.iter().filter(|(k, _)| k == "Category[]").filter_map(|(_, v)| v.parse().ok()).collect();
+    let fits = |c: u32| wanted.is_empty() || wanted.iter().any(|w| *w == c || w % 1000 == 0 && w / 1000 == c / 1000);
+    let start = query.split_whitespace().collect::<Vec<_>>().join(".");
+    let list = [
+        ("1080p.WEB.Tracker.Demo", 2040, 4.4, 310, 22, false),
+        ("S02E01.1080p.Tracker.Demo", 5040, 1.8, 76, 9, true),
+        ("Comic.Tracker.Demo", 7030, 0.1, 14, 1, false),
+    ];
+    let kept = list.iter().filter(|r| query != "nothing" && fits(r.1));
+    let results: Vec<Value> = kept
+        .map(|(end, category, size, seeds, peers, magnet)| {
+            let title = format!("{start}.{end}{last}");
+            let mut link = reqwest::Url::parse(&format!("http://{host}/dl/one/")).unwrap();
+            link.query_pairs_mut().append_pair("jackett_apikey", JACKETT_KEY).append_pair("file", &title);
+            let to = format!("magnet:?xt=urn:btih:{:040x}&dn={title}", title.len());
+            json!({
+                "Tracker": format!("Demo Tracker{last}"), "TrackerId": "one", "Title": title, "Category": [category, 100_002],
+                "Size": (size * GIB) as u64, "PublishDate": "2026-12-30T18:00:00.5569381+01:00",
+                "Seeders": seeds, "Peers": peers,
+                "Link": (!magnet).then_some(link.as_str()), "MagnetUri": magnet.then_some(to),
+            })
+        })
+        .collect();
+    let error = query.contains("partial").then_some("Exception (two): https://indexer.example/?passkey=demo-indexer");
+    json!({"Results": results, "Indexers": [
+        {"ID": "one", "Name": format!("Demo Tracker{last}"), "Status": 2, "Error": null},
+        {"ID": "two", "Name": format!("Demo Second{last}"), "Status": 2, "Error": error},
+    ]})
+}
+
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let (mut sabs, mut qbits) = ([Sab::demo(), Sab::demo()], [Qbit::demo(), Qbit::demo()]);
@@ -1015,7 +1196,18 @@ async fn main() -> std::io::Result<()> {
         servers.spawn(async { axum::serve(sab_port, sab_app(sab)).await });
         servers.spawn(async { axum::serve(qbit_port, qbit_app(qbit)).await });
     }
-    println!("Add them in Oxydeck, Instances page. Ctrl+C to stop.");
+    // 8090, 8095 and 8096 are those of the compose stack.
+    for (port, end, torrents) in [(first + 4, "", true), (first + 6, ".2", false)] {
+        let port = TcpListener::bind(("127.0.0.1", port)).await?;
+        println!("Fake Prowlarr    : http://{}  API key: {PROWLARR_KEY}", port.local_addr()?);
+        servers.spawn(async move { axum::serve(port, prowlarr_app(end, torrents)).await });
+    }
+    for (port, end) in [(first + 9, ""), (first + 7, ".2")] {
+        let port = TcpListener::bind(("127.0.0.1", port)).await?;
+        println!("Fake Jackett     : http://{}  API key: {JACKETT_KEY}", port.local_addr()?);
+        servers.spawn(async move { axum::serve(port, jackett_app(end)).await });
+    }
+    println!("Add them in Oxydeck, Instances page, Prowlarr and Jackett in its settings. Ctrl+C to stop.");
     let clock = async {
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {

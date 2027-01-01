@@ -54,6 +54,9 @@ cargo clippy --all-targets
 cargo test
 ```
 
+A change to the pages is also tried in two browsers, a computer and a phone: see
+[the browser tests](tests/browser/README.md).
+
 Run all three before sending a change; clippy should print no warning. Some tests guard rules that are easy to miss:
 
 - Every route needs an access rule in `src/web/tests/roles.rs`

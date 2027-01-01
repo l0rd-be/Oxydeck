@@ -5,6 +5,7 @@ mod config;
 mod crypto;
 mod hub;
 mod i18n;
+mod indexers;
 mod options;
 mod releases;
 mod store;

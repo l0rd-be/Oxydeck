@@ -49,6 +49,8 @@
     const ended = $("history");
     if (ended) htmx.ajax("GET", ended.getAttribute("hx-get"), { source: ended, target: ended, swap: "outerHTML" });
     if ($("users")) return htmx.ajax("GET", "/users", { source: "#users", target: "#users", select: "#users", swap: "outerHTML" });
+    // The results of a search: nothing of them changes.
+    if (!$("queue") && !$("fleet")) return;
     const [target, select, swap] = $("queue") ? ["#queue", "#queue > *", "innerHTML settle:0ms"] : ["#fleet", "#fleet", "outerHTML"];
     return htmx.ajax("GET", location.pathname, { source: target, target, select, swap });
   };
@@ -107,8 +109,14 @@
       form.reset();
       // An instance added, changed or deleted also shows in the menu, the totals and the buttons: the whole page again.
       if (dialog.id.startsWith("instance-")) return location.reload();
+      // Unfolded, and with "Search" in the menu or no longer.
+      if (dialog.id.startsWith("source-")) {
+        history.replaceState(null, "", "/settings?open=indexers#indexers");
+        return location.reload();
+      }
       say(text);
-      await (["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) ? refreshStats(document.querySelector(".stats")) : refresh());
+      const stats = ["warnings-dialog", "alt-limits-dialog"].includes(dialog.id) && document.querySelector(".stats");
+      await (stats ? refreshStats(stats) : refresh());
       back();
     });
     // `data-warning`: what the server already has to say about the form it sent.

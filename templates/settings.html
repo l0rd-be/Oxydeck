@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "macros.html" as m %}
 {% block title %}{{ t!("Settings") }}{% endblock %}
 {% block content %}
 <div class="page-head"><h1>{{ t!("Settings") }}</h1></div>
@@ -25,8 +26,10 @@
 <section class="panel form-panel">
   <h2>{{ crate::web::icon("refresh") }}{{ t!("Stuck torrents") }}</h2>
   <form method="post" action="/settings/reannounce" class="form" data-quiet>
-    <label class="check"><input type="checkbox" role="switch" name="reannounce" data-change="submit" aria-describedby="reannounce-what" {% if crate::options::current().reannounce %}checked{% endif %}> {{ t!("Contact their trackers again automatically") }}</label>
-    <p class="note" id="reannounce-what">{{ t!("After 5 minutes without receiving anything, then 30 minutes later, then once an hour. Some private trackers limit these contacts: check their rules.") }}</p>
+    <div class="switch-line">
+      <label class="check"><input type="checkbox" role="switch" name="reannounce" data-change="submit" {% if crate::options::current().reannounce %}checked{% endif %}> {{ t!("Contact their trackers again automatically") }}</label>
+      {% let (when, rules) = (t!("After 5 minutes without receiving anything, then 30 minutes later, then once an hour"), t!("Some private trackers limit these contacts: check their rules")) %}<span class="why" id="reannounce-what" tabindex="0" role="img" aria-label="{{ when }} {{ rules }}" data-why="{{ when }}&#10;{{ rules }}">{{ crate::web::icon("question-mark") }}</span>
+    </div>
   </form>
 </section>
 
@@ -91,6 +94,28 @@
   </details>
 </section>
 
+<section class="panel form-panel" id="indexers">
+  <details class="fold" {% if open_sources %}open{% endif %}>
+  <summary><h2>{{ crate::web::icon("search") }}{{ t!("Search of the indexers") }}</h2>{{ crate::web::icon_as("chevron-down", "chev") }}</summary>
+  {% if let Some(err) = sources_error %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+  {% if sources.is_empty() %}<p class="muted">{{ t!("Prowlarr and Jackett know the indexers and their accounts: add one or several of each") }}</p>{% else %}
+  <ul class="sources">
+    {% for s in sources %}
+    <li>
+      <span class="what"><b>{{ s.name }}</b> <span class="tag">{{ s.app.name() }}</span><span class="url">{{ s.url }}</span></span>
+      {% call m::row_menu_button(format!("s{}", s.id), t!("Actions for {0}", s.name)) %}{% endcall %}
+      <div class="rank-menu row-menu" id="menu-s{{ s.id }}" popover role="group" aria-label="{{ t!("Actions for {0}", s.name) }}" data-name="{{ s.name }}">
+        <button type="button" class="account-item" data-dialog="source-dialog" data-src="/settings/indexers/{{ s.id }}">{{ crate::web::icon("pencil") }}{{ t!("Edit") }}</button>
+        <div class="apart"><button type="button" class="account-item danger" data-dialog="source-remove-dialog" data-url="/settings/indexers/{{ s.id }}/delete">{{ crate::web::icon("trash") }}{{ t!("Delete") }}</button></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <button type="button" class="btn primary" id="add-source" data-dialog="source-dialog" data-template="source-new">{{ crate::web::icon("plus") }}{{ t!("Add an indexer") }}</button>
+  </details>
+</section>
+
 <section class="panel form-panel" id="oidc">
   {# Folded unless there is something to read in it: an error or the confirmation of a save. #}
   <details class="fold" {% if error.is_some() || saved == "oidc" %}open{% endif %}>
@@ -138,4 +163,15 @@
   </form>
   </details>
 </section>
+
+{# Filled in by dialogs.js. #}
+<template id="source-new">{{ crate::web::views::new_source_form()|safe }}</template>
+<dialog class="modal" id="source-dialog" aria-labelledby="source-title"></dialog>
+<dialog class="modal" id="source-remove-dialog" aria-labelledby="source-remove-title" aria-describedby="source-remove-target">
+  <form class="form">
+    <h2 id="source-remove-title" class="danger">{{ crate::web::icon("alert-triangle") }}{{ t!("Delete an indexer") }}</h2>
+    <p class="target" id="source-remove-target"><b data-name></b>{{ t!("Oxydeck forgets its address and its key") }}</p>
+    {% call m::dialog_end(t!("Delete"), true) %}{% endcall %}
+  </form>
+</dialog>
 {% endblock %}

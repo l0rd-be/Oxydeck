@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ t!("Search") }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ t!("Search") }}</h1>
+  {% if set && nav.me.can(Action::ManageSettings) %}<a class="btn ghost tall" href="/settings?open=indexers#indexers">{{ crate::web::icon("settings") }}{{ t!("Indexers") }}</a>{% endif %}
+</div>
+{% if set %}
+{# Only when asked for, never while typing: each search asks every indexer. #}
+<form class="panel search-bar" role="search" data-account="{{ nav.me.key() }}" hx-post="/search" hx-target="#found" hx-disabled-elt="find .primary" hx-sync="this:replace">
+  {# Once there are results, these choose among them. One changed during the search waits for its end. What is searched
+     for stays out of the address. #}
+  <div class="narrow" hx-get="/search/results" hx-trigger="change" hx-include="closest form, #found-search" hx-params="not q" hx-sync="closest form:queue last">
+    <div class="sets">
+      {% if only.is_none() %}<fieldset class="choices" data-slide><legend class="titled">{{ crate::web::icon("stack") }}{{ t!("Type") }}</legend>{% for (code, label) in self.kinds() %}<label class="choice"><input type="radio" name="kind" value="{{ code }}"{% if code.is_empty() %} checked{% endif %}>{{ label }}</label>{% endfor %}</fieldset>{% endif %}
+      <div class="many">
+        <span class="titled" id="topics-label">{{ crate::web::icon("category") }}{{ t!("Category") }}</span>
+        {# Several can be ticked: forms.js writes them on the button. None is all of them. #}
+        <button type="button" popovertarget="topics" aria-labelledby="topics-label topics-chosen"><span id="topics-chosen" data-none="{{ t!("All") }}">{{ t!("All") }}</span>{{ crate::web::icon("chevron-down") }}</button>
+        <div class="rank-menu" id="topics" popover role="group" aria-labelledby="topics-label">
+          {% for (code, emoji, label) in self.topics() %}<label><input type="checkbox" name="topic" value="{{ code }}"><span data-name>{{ label }}</span><span class="emoji" aria-hidden="true">{{ emoji }}</span><span class="muted" id="found-{{ code }}"></span></label>
+          {% endfor %}
+          <button type="button" class="account-item" id="untick-topics" disabled>{{ crate::web::icon("x") }}{{ t!("Clear all") }}</button>
+        </div>
+      </div>
+      {# With a type, only those that give it: forms.js. #}
+      {% if !sources.is_empty() %}<div class="many">
+        <span class="titled" id="sources-label">{{ crate::web::icon("database-search") }}{{ t!("Indexer") }}</span>
+        <button type="button" popovertarget="sources" aria-labelledby="sources-label sources-chosen"><span id="sources-chosen" data-none="{{ t!("[[kind]] All") }}">{{ t!("[[kind]] All") }}</span>{{ crate::web::icon("chevron-down") }}</button>
+        <div class="rank-menu" id="sources" popover role="group" aria-labelledby="sources-label">
+          {% for (kinds, s) in sources %}<label><input type="checkbox" name="source" value="{{ s.id }}" data-kinds="{% for k in kinds %}{{ k.as_str() }} {% endfor %}"><span data-name>{{ s.name }}</span><span class="muted" id="found-s{{ s.id }}"></span></label>
+          {% endfor %}
+          <button type="button" class="account-item" id="untick-sources" disabled>{{ crate::web::icon("x") }}{{ t!("Clear all") }}</button>
+        </div>
+      </div>{% endif %}
+    </div>
+    <div class="lists">
+      {% if self.only != Some(Kind::Sabnzbd) %}{% for (name, icon, label) in self.minimums() %}<label class="least"><span class="titled">{{ crate::web::icon(icon) }}{{ label }}</span>
+        <select name="{{ name }}">{% for n in Self::LEAST %}<option value="{{ n }}">{% if n == 0 %}{{ t!("[[number]] Any") }}{% else %}≥ {{ n }}{% endif %}</option>{% endfor %}</select>
+      </label>{% endfor %}{% endif %}
+      <label><span class="titled">{{ crate::web::icon("arrows-sort") }}{{ t!("Sort") }}</span>
+        <select name="sort">{% for (code, label) in self.orders() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+      </label>
+    </div>
+  </div>
+  <div class="ask">
+    <div class="query"><input name="q" type="search" maxlength="{{ crate::indexers::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
+      <button type="button" class="icon-btn" id="clear-search" aria-label="{{ t!("Clear search") }}" title="{{ t!("Clear search") }}">{{ crate::web::icon("x") }}</button></div>
+    <button class="btn primary">{% include "loupe.html" %}{{ t!("Search") }}</button>
+    <button type="button" class="btn ghost" id="reset-filters" disabled>{{ crate::web::icon("x") }}{{ t!("Clear filters") }}</button>
+  </div>
+  <p class="muted waiting" role="status">{{ t!("The indexers are answering, this can take up to a minute…") }}</p>
+</form>
+{# In place of the results while they are awaited, down to the bottom of the page: enough rows for a tall screen. The
+   form says it in words. #}
+<section class="panel bones" aria-hidden="true">
+  <i class="total"></i>
+  {% for _ in 0..5 %}{% for width in [62, 84, 48, 73, 55, 90, 67, 51] %}<div><i class="face"></i><span><i style="width: {{ width }}%"></i><i></i></span><i></i><i></i><i></i><i></i><i></i></div>
+  {% endfor %}{% endfor %}
+</section>
+{# What a screen reader says of them: their number, not the whole list. #}
+<p class="visually-hidden" role="status" id="found-said"></p>
+<div id="found"></div>
+<dialog class="modal" id="send-dialog" aria-labelledby="send-title"></dialog>
+{% else %}
+<section class="empty">
+  {{ crate::web::icon_as("search", "hint") }}
+  <p>{{ t!("Oxydeck searches the indexers through Prowlarr or Jackett, once one is added in the settings") }}</p>
+  {% if nav.me.can(Action::ManageSettings) %}<a class="btn primary" href="/settings?open=indexers#indexers">{{ t!("Settings") }}</a>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use axum::{
     Form,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Redirect, Response},
 };
@@ -16,14 +16,16 @@ use serde::{Deserialize, Serialize};
 use super::{
     AppState,
     access::ManagesSettings,
+    downloads::answer,
     oidc,
     pages::{nav, server_error},
     render,
-    views::{OidcFields, OidcLists, SettingsPage, TestResult},
+    views::{OidcFields, OidcLists, SettingsPage, SourceDialog, TestResult},
 };
 use crate::{
     config::{OidcConfig, clean_group},
-    i18n::{lang, msg, t, told},
+    i18n::{lang, msg, t, tn, told},
+    indexers::{Source, Typed},
     options::{self, Thresholds},
     store::normalize_url,
     webhook::Webhook,
@@ -159,6 +161,8 @@ struct Shown {
     disk_error: Option<String>,
     hook: Option<Webhook>,
     hook_error: Option<String>,
+    /// Block to unfold.
+    open: String,
     saved: String,
 }
 
@@ -197,6 +201,10 @@ fn page(st: &AppState, shown: Shown) -> Response {
     let mut hook = shown.hook.or(known_hook).unwrap_or_else(Webhook::offered);
     // What was typed too: it may be a token, and the page would show it.
     hook.headers.clear();
+    let (sources, sources_error) = match Source::all(&st.store) {
+        Ok(all) => (all, None),
+        Err(e) => (Vec::new(), Some(t!("The list of the indexers can't be read, enter them again: {0}", told(&e)))),
+    };
     // The page doesn't wait for the issuer: its lists come afterwards.
     let offered_lists = lists(&form.groups_claim, None);
     let view = SettingsPage {
@@ -210,6 +218,9 @@ fn page(st: &AppState, shown: Shown) -> Response {
         hook,
         has_headers,
         hook_error,
+        open_sources: shown.open == "indexers" || sources_error.is_some(),
+        sources,
+        sources_error,
         form,
         has_secret,
         lists: offered_lists,
@@ -226,10 +237,12 @@ fn page(st: &AppState, shown: Shown) -> Response {
 pub struct Saved {
     #[serde(default)]
     saved: String,
+    #[serde(default)]
+    open: String,
 }
 
 pub async fn show(_: ManagesSettings, State(st): State<AppState>, Query(q): Query<Saved>) -> Response {
-    page(&st, Shown { saved: q.saved, ..Shown::default() })
+    page(&st, Shown { saved: q.saved, open: q.open, ..Shown::default() })
 }
 
 #[derive(Deserialize)]
@@ -360,6 +373,40 @@ pub async fn test_webhook(_: ManagesSettings, State(st): State<AppState>, Form(f
     let sent = async { typed.checked(known.as_ref(), forget)?.test().await }.await;
     render(match sent {
         Ok(code) => TestResult::passed(t!("Sent: the address answered HTTP {0}", code), None),
+        Err(e) => TestResult::failed(told(&e)),
+    })
+}
+
+pub async fn add_source(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<Typed>) -> Response {
+    answer(Source::add(&st.store, f).map(|()| t!("Indexer added")))
+}
+
+pub async fn edit_source(_: ManagesSettings, State(st): State<AppState>, Path(id): Path<i64>) -> Response {
+    match Source::get(&st.store, id) {
+        Ok(source) => render(SourceDialog { source: Some(source) }),
+        Err(e) => answer(Err(e)),
+    }
+}
+
+pub async fn update_source(
+    _: ManagesSettings,
+    State(st): State<AppState>,
+    Path(id): Path<i64>,
+    Form(f): Form<Typed>,
+) -> Response {
+    answer(Source::update(&st.store, id, f).map(|()| t!("Indexer saved")))
+}
+
+pub async fn remove_source(_: ManagesSettings, State(st): State<AppState>, Path(id): Path<i64>) -> Response {
+    answer(Source::remove(&st.store, id).map(|()| t!("Indexer deleted")))
+}
+
+/// Asks for the indexers with what is typed, saved or not.
+pub async fn test_source(_: ManagesSettings, State(st): State<AppState>, Form(f): Form<Typed>) -> Response {
+    let known = f.id.and_then(|id| Source::get(&st.store, id).ok());
+    let count = async { f.checked(known.as_ref())?.test().await }.await;
+    render(match count {
+        Ok(n) => TestResult::passed(t!("Connected"), Some(tn!(n, "{0} indexer enabled|{0} indexers enabled", n))),
         Err(e) => TestResult::failed(told(&e)),
     })
 }

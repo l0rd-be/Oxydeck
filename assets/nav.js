@@ -16,6 +16,20 @@
   const save = (v) => { try { localStorage.setItem(KEY, v); } catch { /* without memory */ } };
   root.classList.toggle("nav-collapsed", load() === "collapsed");
 
+  // ---- Instances of the menu ----
+  // The class is on the page, not on the list: the refresh of the dashboard brings another list.
+  const FOLD = "oxydeck-instances", FOLDED = "instances-folded";
+  try { root.classList.toggle(FOLDED, localStorage.getItem(FOLD) === "folded"); } catch { /* without memory */ }
+  const told = () => document.getElementById("fold-instances")?.setAttribute("aria-expanded", String(!root.classList.contains(FOLDED)));
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.("#fold-instances")) return;
+    const folded = root.classList.toggle(FOLDED);
+    try { localStorage.setItem(FOLD, folded ? "folded" : "open"); } catch { /* without memory */ }
+    told();
+  });
+  document.addEventListener("DOMContentLoaded", told);
+  document.addEventListener("htmx:oobAfterSwap", told);
+
   // ---- Theme ----
   // The page comes with the theme of the account. One made before the last change (fetched ahead by the browser, or
   // found again with Back) has the old one: the last choice is kept here, with the time the server saved it.
@@ -246,7 +260,7 @@
 // the arrows move between items, Home and End go to the ends. Escape and the keys that open it are the browser's.
 (() => {
   "use strict";
-  const items = (menu) => [...menu.querySelectorAll(".account-item, .option")].filter((i) => !i.disabled && i.offsetParent);
+  const items = (menu) => [...menu.querySelectorAll(".account-item, .option, :is(#topics, #sources) input")].filter((i) => !i.disabled && i.offsetParent);
   document.addEventListener("toggle", (e) => {
     const menu = e.target;
     if (e.newState !== "open" || !menu.classList?.contains("rank-menu") || menu.contains(document.activeElement)) return;
@@ -262,4 +276,51 @@
     const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[e.key];
     list[(next + list.length) % list.length].focus();
   });
+})();
+
+// A button gives a little under the finger or the pointer. Not for those who prefer less motion, nor where it would cost
+// too much: a slow network, a small device, or one seen to miss its images. The class `calm` of the page says so.
+(() => {
+  "use strict";
+  const KEY = "oxydeck-calm", PRESS = 220, root = document.documentElement;
+  const calm = (why) => {
+    root.classList.add("calm");
+    try { if (why) sessionStorage.setItem(KEY, why); } catch { /* without memory */ }
+  };
+  const less = matchMedia("(prefers-reduced-motion: reduce)");
+  // What the browser tells: Safari keeps the network and the memory to itself.
+  const { connection: net, deviceMemory: memory = 8, hardwareConcurrency: cores = 8 } = navigator;
+  const slowNet = () => net?.saveData || /2g|3g/.test(net?.effectiveType ?? "");
+  let seen;
+  try { seen = sessionStorage.getItem(KEY); } catch { /* without memory */ }
+  if (seen || memory <= 2 || cores <= 2 || slowNet()) calm();
+  net?.addEventListener?.("change", () => { if (slowNet()) calm(); });
+  // The time the page itself took to answer, which every browser gives.
+  addEventListener("load", () => {
+    const page = performance.getEntriesByType("navigation")[0];
+    if (page && page.responseStart - page.requestStart > 1000) calm();
+  });
+
+  // Under 20 images a second, three times in a row: off until the tab is closed.
+  let poor = 0;
+  const watch = () => {
+    const end = performance.now() + PRESS;
+    let images = 0;
+    const count = (now) => {
+      images++;
+      if (now < end) return requestAnimationFrame(count);
+      poor = images < 5 ? poor + 1 : 0;
+      if (poor === 3) calm("images");
+    };
+    requestAnimationFrame(count);
+  };
+  const press = (e) => {
+    const button = e.target.closest?.(".btn, .icon-btn, .burger");
+    if (!button || button.matches(":disabled, [aria-busy=true] *") || less.matches || root.classList.contains("calm")) return;
+    button.animate({ scale: [1, 0.95, 1], offset: [0, 0.35, 1] }, { duration: PRESS, easing: "ease-out" });
+    watch();
+  };
+  document.addEventListener("pointerdown", (e) => { if (!e.button) press(e); });
+  // From the keyboard.
+  document.addEventListener("click", (e) => { if (e.isTrusted && !e.detail) press(e); }, true);
 })();

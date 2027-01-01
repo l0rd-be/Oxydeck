@@ -10,6 +10,7 @@ use crate::clients::files;
 use crate::clients::{HistoryItem, Level, Limit, Priority, QUEUE_MAX, QueueItem, Status};
 use crate::hub::Snapshot;
 use crate::i18n::{Lang, lang, t, tn, told};
+use crate::indexers::{App, Filter, Found, Order, Search, Source, Topic};
 use crate::options::{self, Thresholds};
 use crate::releases::{self, Release};
 use crate::store::{Instance, Kind};
@@ -113,6 +114,8 @@ pub struct Nav {
     /// Instance whose page is open, 0 otherwise.
     pub instance: i64,
     pub instances: Vec<NavInstance>,
+    /// Prowlarr or Jackett is set, and this account can add a download.
+    pub search: bool,
     pub me: Me,
     pub look: Look,
     pub repository: String,
@@ -182,6 +185,16 @@ pub struct CardView {
 }
 
 impl CardView {
+    /// The name of the table of its downloads: torrents have more columns.
+    pub fn columns(&self) -> &'static str {
+        if self.is_qbit { "torrents" } else { "queue" }
+    }
+
+    /// Of the title of the categories: a torrent has tags beside its own.
+    pub fn chips(&self) -> &'static str {
+        if self.is_qbit { "chips tagged" } else { "chips" }
+    }
+
     pub fn said_warnings(&self) -> String {
         tn!(self.warnings, "{0} warning|{0} warnings", self.warnings)
     }
@@ -450,6 +463,8 @@ impl QueueRow {
 /// Choice of the torrents to show.
 pub struct QueueFilter {
     pub show: &'static str,
+    /// In place of the label on a narrow page, where all of them fit on one line. Empty: the label stays.
+    pub icon: &'static str,
     pub label: String,
     pub count: usize,
 }
@@ -554,10 +569,10 @@ impl QueueList {
         if torrents && !(s.queue.is_empty() && s.complete.is_empty()) {
             let count = left.len() + seeding.len() + paused.len();
             filters = vec![
-                QueueFilter { show: "all", label: t!("[[torrents]] All"), count },
-                QueueFilter { show: "downloading", label: t!("Downloading"), count: left.len() },
-                QueueFilter { show: "seeding", label: t!("Seeding"), count: seeding.len() },
-                QueueFilter { show: "paused", label: t!("[[torrents]] Paused"), count: paused.len() },
+                QueueFilter { show: "all", icon: "", label: t!("[[torrents]] All"), count },
+                QueueFilter { show: "downloading", icon: "down", label: t!("Downloading"), count: left.len() },
+                QueueFilter { show: "seeding", icon: "up", label: t!("Seeding"), count: seeding.len() },
+                QueueFilter { show: "paused", icon: "pause", label: t!("[[torrents]] Paused"), count: paused.len() },
             ];
             let all = || s.queue.iter().chain(&s.complete);
             let status = |i: &QueueItem| state_label(&i.status);
@@ -1190,6 +1205,229 @@ pub struct CategoryDialog {
     pub list: Vec<String>,
 }
 
+#[derive(Template)]
+#[template(path = "search.html")]
+pub struct SearchPage {
+    pub nav: Nav,
+    /// Prowlarr or Jackett is set.
+    pub set: bool,
+    /// The one kind that the instances of the account take: there is then none to choose.
+    pub only: Option<Kind>,
+    /// The Prowlarr and Jackett to choose from, if there are several, with what they give.
+    pub sources: Vec<(Vec<Kind>, Source)>,
+}
+
+impl SearchPage {
+    /// The least seeds or peers that can be asked for. 0: any.
+    const LEAST: [u64; 6] = [0, 1, 5, 10, 50, 100];
+
+    fn orders(&self) -> Vec<(&'static str, String)> {
+        let mut orders = vec![
+            (Order::Seeds.code(), t!("Most seeds")),
+            (Order::Peers.code(), t!("Most peers")),
+            (Order::Size.code(), t!("Largest")),
+            (Order::Date.code(), t!("Most recent")),
+        ];
+        // An NZB has neither seeds nor peers.
+        if self.only == Some(Kind::Sabnzbd) {
+            orders.drain(..2);
+            orders.reverse();
+        }
+        orders
+    }
+
+    fn kinds(&self) -> [(&'static str, String); 3] {
+        [
+            ("", t!("[[kind]] All")),
+            (Kind::Qbittorrent.as_str(), "Torrent".into()),
+            (Kind::Sabnzbd.as_str(), "NZB".into()),
+        ]
+    }
+
+    /// Code, emoji and label.
+    fn topics(&self) -> impl Iterator<Item = (&'static str, &'static str, String)> {
+        Topic::ALL.into_iter().map(|t| (t.code(), topic_emoji(t), topic_label(t)))
+    }
+
+    /// Name, icon and label.
+    fn minimums(&self) -> [(&'static str, &'static str, String); 2] {
+        [("seeds", "seedling", t!("Seeds")), ("peers", "users", t!("Peers"))]
+    }
+}
+
+pub struct FoundRow {
+    /// Number of the search and of the result: all that the page knows of its link.
+    pub item: String,
+    pub title: String,
+    pub indexer: String,
+    /// The Prowlarr or Jackett that gave it, if there are several.
+    pub source: String,
+    pub kind: &'static str,
+    /// Of its first category.
+    pub emoji: &'static str,
+    pub topics: Vec<String>,
+    pub size: String,
+    pub published_ms: i64,
+    /// Empty if unknown.
+    pub seeds: String,
+    pub peers: String,
+}
+
+fn topic_label(topic: Topic) -> String {
+    match topic {
+        Topic::Movies => t!("Movies"),
+        Topic::Tv => t!("TV shows"),
+        Topic::Anime => t!("Anime"),
+        Topic::Music => t!("Music"),
+        Topic::Books => t!("Books"),
+        Topic::Games => t!("Games"),
+        Topic::Software => t!("Software"),
+        Topic::Adult => t!("Adult"),
+        Topic::Other => t!("[[topic]] Other"),
+    }
+}
+
+fn topic_emoji(topic: Topic) -> &'static str {
+    match topic {
+        Topic::Movies => "🎬",
+        Topic::Tv => "📺",
+        Topic::Anime => "🌸",
+        Topic::Music => "🎵",
+        Topic::Books => "📚",
+        Topic::Games => "🎮",
+        Topic::Software => "💾",
+        Topic::Adult => "🔞",
+        Topic::Other => "📦",
+    }
+}
+
+/// Results of a search, also served alone once filtered or in another order.
+#[derive(Default, Template)]
+#[template(path = "found.html")]
+pub struct FoundList {
+    pub search: u64,
+    pub query: String,
+    pub rows: Vec<FoundRow>,
+    /// The search found nothing, whatever the filters.
+    pub nothing: bool,
+    /// What went wrong beside the results.
+    pub notes: Vec<String>,
+    /// Something chosen since was not asked for.
+    pub partial: bool,
+    /// Those the filters keep, shown or not.
+    pub total: u64,
+    /// Results of each category and source, with the other filters as they are. Shown in the form, and empty without a
+    /// search.
+    pub counts: Vec<(String, String)>,
+    pub error: Option<String>,
+}
+
+impl FoundList {
+    /// Rows on the page: further down, a more precise search does better.
+    const SHOWN: usize = 200;
+
+    pub fn new(kept: &Search, filter: &Filter, sources: &[Source]) -> Self {
+        let Search { id: search, query, scope, notes, found, .. } = kept;
+        // Each keeps its number, whatever the order.
+        let fit: Vec<_> = found.iter().enumerate().filter(|(_, f)| filter.fits(f)).collect();
+        // None is not zero for what was not asked for.
+        let count_of = |asked: bool, fits: &dyn Fn(&Found) -> bool| match asked {
+            true => fit.iter().filter(|(_, f)| fits(f)).count().to_string(),
+            false => String::new(),
+        };
+        let of_topic = |t: Topic| {
+            let asked = scope.topics.is_empty() || scope.topics.contains(&t);
+            (t.code().to_string(), count_of(asked, &|f| filter.from(f) && f.topics.contains(&t)))
+        };
+        let of_source = |s: &Source| {
+            let asked = scope.sources.is_empty() || scope.sources.contains(&s.id);
+            (format!("s{}", s.id), count_of(asked, &|f| filter.about(f) && f.source.id == s.id))
+        };
+        let counts = Topic::ALL.into_iter().map(of_topic).chain(sources.iter().map(of_source)).collect();
+        let mut list: Vec<_> = fit.iter().filter(|(_, f)| filter.about(f) && filter.from(f)).collect();
+        list.sort_by_key(|(_, f)| filter.order.rank(f));
+        let count = |n: Option<u64>| n.map(|n| n.to_string()).unwrap_or_default();
+        let rows = list.iter().take(Self::SHOWN).map(|(n, f)| FoundRow {
+            item: format!("{search}-{n}"),
+            title: f.title.clone(),
+            indexer: f.indexer.clone(),
+            source: if sources.is_empty() { String::new() } else { f.source.name.clone() },
+            kind: if f.kind == Kind::Qbittorrent { "Torrent" } else { "NZB" },
+            emoji: topic_emoji(f.topics[0]),
+            topics: f.topics.iter().filter(|t| **t != Topic::Other).map(|t| topic_label(*t)).collect(),
+            size: if f.size == 0 { String::new() } else { fmt_bytes(f.size) },
+            published_ms: f.published_ms,
+            seeds: count(f.seeds),
+            peers: count(f.peers),
+        });
+        FoundList {
+            search: *search,
+            query: query.clone(),
+            rows: rows.collect(),
+            nothing: found.is_empty(),
+            notes: notes.clone(),
+            partial: !scope.covers(filter),
+            total: list.len() as u64,
+            counts,
+            error: None,
+        }
+    }
+
+    pub fn failed(why: String, sources: &[Source]) -> Self {
+        let codes = Topic::ALL.into_iter().map(|t| t.code().to_string());
+        let codes = codes.chain(sources.iter().map(|s| format!("s{}", s.id)));
+        let counts = codes.map(|code| (code, String::new())).collect();
+        FoundList { error: Some(why), counts, ..Self::default() }
+    }
+}
+
+/// Prowlarr or Jackett in its dialog, where the key never comes back. None: one to add.
+#[derive(Template)]
+#[template(path = "source_dialog.html")]
+pub struct SourceDialog {
+    pub source: Option<Source>,
+}
+
+impl SourceDialog {
+    fn app(&self) -> App {
+        self.source.as_ref().map(|s| s.app).unwrap_or_default()
+    }
+}
+
+/// The empty form of "Add an indexer".
+pub fn new_source_form() -> String {
+    SourceDialog { source: None }.render().unwrap_or_default()
+}
+
+/// Where to send a result of the search.
+#[derive(Template)]
+#[template(path = "send_dialog.html")]
+pub struct SendDialog {
+    pub item: String,
+    pub title: String,
+    /// In bytes, 0 if unknown.
+    pub size: u64,
+    /// Torrents only, if the indexer says so.
+    pub seeds: Option<u64>,
+    pub peers: Option<u64>,
+    /// The instances that can take it: ID and name.
+    pub instances: Vec<(i64, String)>,
+    pub chosen: i64,
+    pub categories: Vec<String>,
+    /// Why there are no categories, otherwise empty.
+    pub warning: String,
+}
+
+impl SendDialog {
+    /// What is known of it: icon, label and value.
+    fn facts(&self) -> Vec<(&'static str, String, String)> {
+        let size = (self.size > 0).then(|| ("disk", t!("Size"), fmt_bytes(self.size)));
+        let seeds = self.seeds.map(|n| ("seedling", t!("Seeds"), n.to_string()));
+        let peers = self.peers.map(|n| ("users", t!("Peers"), n.to_string()));
+        [size, seeds, peers].into_iter().flatten().collect()
+    }
+}
+
 /// The warnings of SABnzbd, for their dialog.
 #[derive(Template)]
 #[template(path = "warnings_dialog.html")]
@@ -1445,6 +1683,10 @@ pub struct SettingsPage {
     pub hook: Webhook,
     pub has_headers: bool,
     pub hook_error: Option<String>,
+    pub sources: Vec<Source>,
+    pub sources_error: Option<String>,
+    /// The list of the indexers was asked for, or has something to say.
+    pub open_sources: bool,
     pub form: OidcFields,
     /// Scope and claim fields, also served alone once the issuer has given its lists.
     pub lists: OidcLists,

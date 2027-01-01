@@ -1,0 +1,33 @@
+{% import "macros.html" as m %}
+{% for (code, n) in counts %}<span class="muted" id="found-{{ code }}" hx-swap-oob="true">{{ n }}</span>{% endfor %}
+<p class="visually-hidden" hx-swap-oob="innerHTML:#found-said">{% for note in notes %}{{ note }}. {% endfor %}{% if error.is_some() %}{% else if nothing %}{{ t!("Nothing matches “{0}”", self.query) }}{% else if rows.is_empty() %}{{ t!("No result fits these filters") }}{% else %}{{ tn!(self.total, "{0} result|{0} results", self.total) }}{% endif %}</p>
+{% if let Some(err) = error %}<p class="alert" role="alert">{{ err }}</p>
+{% else %}
+<input type="hidden" name="search" id="found-search" value="{{ search }}">
+{% for note in notes %}<p class="hint-line">{{ note }}</p>{% endfor %}
+{% if self.partial %}<p class="hint-line">{{ t!("This choice goes beyond what was searched for: search again to get everything") }}</p>{% endif %}
+{% if nothing %}<section class="empty"><p>{{ t!("Nothing matches “{0}”", self.query) }}</p></section>
+{% else %}
+<section class="panel found">
+  <p class="muted total">{{ tn!(self.total, "{0} result|{0} results", self.total) }}{% if self.total > self.rows.len() as u64 %}<span class="sub">{{ t!("The first {0} are shown", self.rows.len()) }}</span>{% endif %}</p>
+  {% if rows.is_empty() %}<p class="none">{{ t!("No result fits these filters") }}</p>{% else %}
+  <table class="table stack" data-columns="found">
+    <thead><tr><th>{{ t!("Name") }}</th>{% call m::column("found", "kind", "chips", t!("Type")) %}{% endcall %}{% call m::column("found", "indexer", "", t!("Indexer")) %}{% endcall %}{% call m::column("found", "size", "num", t!("Size")) %}{% endcall %}{% call m::column("found", "seeds", "num", t!("Seeds / peers")) %}{% endcall %}{% call m::column("found", "date", "", t!("Published")) %}{% endcall %}<th class="act"><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="name" title="{{ r.title }}"><span class="emoji" aria-hidden="true">{{ r.emoji }}</span>{{ r.title }}{% if !r.topics.is_empty() %}<span class="sub">{% for topic in r.topics %}<span class="tag">{{ topic }}</span> {% endfor %}</span>{% endif %}</td>
+        <td class="chips"><span class="badge {{ r.kind|lower }}">{{ r.kind }}</span></td>
+        <td class="indexer" title="{{ r.indexer }}">{{ r.indexer }}{% if !r.source.is_empty() %}<span class="sub">{{ r.source }}</span>{% endif %}</td>
+        <td class="num">{{ r.size }}</td>
+        <td class="num">{% if !r.seeds.is_empty() %}<span title="{{ t!("Seeds: {0}, peers: {1}", r.seeds, r.peers) }}"><span class="seeds">{{ r.seeds }}</span> <span class="muted">/ <span class="peers">{{ r.peers }}</span></span></span>{% endif %}</td>
+        <td><time data-ts="{{ r.published_ms }}"></time></td>
+        <td class="act"><button type="button" class="icon-btn" id="send-{{ r.item }}" data-dialog="send-dialog" data-src="/search/send?item={{ r.item }}" title="{{ t!("Send to an instance") }}" aria-label="{{ t!("Send {0} to an instance", r.title) }}">{{ crate::web::icon("plus") }}</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}

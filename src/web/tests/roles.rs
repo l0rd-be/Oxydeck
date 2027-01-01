@@ -20,6 +20,8 @@ enum Rule {
     Control,
     /// General admin, on the instance in the address.
     Manage,
+    /// Control at least one instance.
+    Search,
     /// General admin.
     Admin,
 }
@@ -50,6 +52,11 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/instances/{id}/limits/alternative/values", Control),
     ("post", "/instances/{id}/queue", Control),
     ("get", "/instances/{id}/history", View),
+    ("post", "/instances/{id}/send", Control),
+    ("get", "/search", Search),
+    ("post", "/search", Search),
+    ("get", "/search/results", Search),
+    ("get", "/search/send", Search),
     ("post", "/instances/{id}/history", View),
     ("post", "/instances/{id}/downloads/delete", Control),
     ("get", "/instances/{id}/queue/ids", Control),
@@ -84,6 +91,11 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/settings/reannounce", Admin),
     ("post", "/settings/disk", Admin),
     ("post", "/settings/webhook", Admin),
+    ("post", "/settings/indexers", Admin),
+    ("post", "/settings/indexers/test", Admin),
+    ("get", "/settings/indexers/{source}", Admin),
+    ("post", "/settings/indexers/{source}", Admin),
+    ("post", "/settings/indexers/{source}/delete", Admin),
     ("post", "/settings/webhook/test", Admin),
     ("post", "/settings/oidc", Admin),
     ("post", "/settings/oidc/test", Admin),
@@ -169,7 +181,7 @@ fn refusal(rule: Rule, role: Role, id: i64) -> Option<StatusCode> {
         Role::Admin => not_found.filter(|_| on_instance && id == MISSING),
         _ if on_instance && id != MINE => not_found,
         Role::InstanceAdmin => forbidden.filter(|_| matches!(rule, Manage | Admin)),
-        Role::Viewer => forbidden.filter(|_| matches!(rule, Control | Manage | Admin)),
+        Role::Viewer => forbidden.filter(|_| matches!(rule, Control | Manage | Search | Admin)),
     }
 }
 
@@ -597,6 +609,8 @@ async fn warnings_are_for_the_general_admin() {
         for uri in ["/", "/instances/1", "/fragments/stats/1"] {
             let page = body(send(&app, get_req(uri), &session(&st, role)).await).await;
             assert_eq!(page.contains("3 avertissements"), role == Role::Admin, "{role:?} {uri}");
+            // On the dashboard too, the bell opens the list.
+            assert_eq!(page.contains(r#"data-src="/instances/1/warnings""#), role == Role::Admin, "{role:?} {uri}");
         }
     }
 }

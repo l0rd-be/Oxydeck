@@ -26,17 +26,20 @@
 </p>
 
 Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and
-history. It can add, pause, limit, reorder, delete or retry downloads, with local accounts or OpenID Connect sign-in.
+history. It searches your indexers, and can add, pause, limit, reorder, delete or retry downloads, with local accounts or
+OpenID Connect sign-in.
 It is one Rust binary with its pages, styles and scripts built in, and a SQLite database next to it.
 
 ## Features
 
 - SABnzbd and qBittorrent 4 or 5, as many instances of each as needed
 - Live speeds, charts, queue, history and disk space
-- Every torrent of qBittorrent, seeding ones included, with its ratio
+- Search of all your indexers through Prowlarr and Jackett, with the results sent to the instance you choose
+- Every torrent of qBittorrent, with its ratio and its trackers; those that are stuck can be woken up automatically
 - Add by link or file, pause, limit, reorder, delete and retry
 - Local accounts and OpenID Connect sign-in, with three roles
-- Browser notifications, twelve languages, light and dark themes, phones included
+- Notifications by webhook (ntfy, Discord, Gotify, Home Assistant) or in the browser
+- Twelve languages, light and dark themes, and pages made for phones too
 
 ## Demo
 
@@ -71,7 +74,7 @@ Open `http://localhost:8080` and create the admin account.
 | [Deploying](docs/deployment.md) | container, build from source |
 | [Helm chart](charts/oxydeck/README.md) | Kubernetes |
 | [Configuration](docs/configuration.md) | environment variables, backup, health check |
-| [Using Oxydeck](docs/usage.md) | first run, limits, notifications, known limitations |
+| [Using Oxydeck](docs/usage.md) | first run, limits, search of the indexers, notifications, known limitations |
 | [Accounts and sign-in](docs/accounts.md) | roles, OpenID Connect |
 | [Security](docs/security.md) | what is protected, and what is left to you |
 | [Development](docs/development.md) | texts, image build, releases |

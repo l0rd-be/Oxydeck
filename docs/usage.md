@@ -42,15 +42,15 @@ not ban its address. It asks again once the instance is saved again, even unchan
   without putting it in force. The switch puts it in force, or goes back to the usual one. While it is on, the limits shown
   and set here are those of the second pair, and the usual ones are kept. At first, qBittorrent sets it to 10 KiB/s
 - **Warnings**: SABnzbd keeps a list of what goes wrong, such as a refused server or a full disk. Their number shows
-  here and as a bell on the dashboard, and opens the list, addresses cut down to their host. Clearing it empties the one of
+  here, and a bell on the dashboard: both open the list, addresses cut down to their host. Clearing it empties the one of
   SABnzbd too. Only a global admin sees them: they can name a folder or an address of the server
 - **Disk space**: SABnzbd gives the disk size; qBittorrent does not, so type it under "Edit", otherwise only the free
   space shows, without alerts
 - **After the queue**: how full the disk will be once the queue is received, and when, at the speed of the moment.
   The figure turns amber or red when what will be left crosses a disk threshold, or when the queue does not fit; its
   sign says why under the pointer
-- **Chart**: drag over it to zoom on a stretch of time. The chart stops refreshing while zoomed; double-click to come
-  back
+- **Chart**: drag over it, with the pointer or a finger, to zoom on a stretch of time. The chart stops refreshing while
+  zoomed; double-click to come back, or "Zoom out" on a phone
 - **Queue**, for SABnzbd: the first 50 downloads, and "Clear queue"
 - **History**, for SABnzbd: what has ended or failed. See [History](#history)
 - **Torrents**, for qBittorrent: every torrent it holds, complete or not. See [Torrents](#torrents)
@@ -115,6 +115,32 @@ SABnzbd resumes on its own a paused download whose priority changes.
 - A magnet pasted into "Add an NZB" switches the dialog to qBittorrent
 - "Link sent" means the software accepted the link, not that the download succeeded
 
+## Searching the indexers
+
+![The search page: filters above the search field, then the results with their type, indexer, size, seeds and peers](screenshots/search.png)
+
+Oxydeck searches through [Prowlarr](https://prowlarr.com) or [Jackett](https://github.com/Jackett/Jackett), which know
+the indexers and their accounts. Add one or several of each in Settings, with their address and API key: they are all
+searched together. Once there is one, "Search" appears in the menu of whoever can control an instance.
+
+- A search is sent when asked for, never while typing: each one counts for the limits of the indexers. Both wait
+  for the slowest of them, up to 50 seconds
+- Torrents go to qBittorrent, NZBs to SABnzbd. Only what one of your instances can take is listed
+- The type and the categories chosen before a search are asked of the indexers, which often give 100 results each: for a
+  common word, choosing them first finds more
+- After a search, the filters and the order apply at once to what was found, without asking the indexers again. The page
+  says so when a choice goes beyond what was searched for. The first 200 results are shown
+- The category is the one the indexer gives: some file everything under "Other"
+- A least number of seeds or peers leaves the NZBs out, as they have none
+- The results can be sent for 30 minutes, or until Oxydeck restarts. Until then, they come back with the search and its
+  filters when you return to the page, in the same tab. Signing out forgets them
+- With several Prowlarr or Jackett, "Indexer" chooses which ones are asked, and each result says which one gave it.
+  With a type chosen, only those that give it are listed
+- Jackett only finds torrents: NZBs need Prowlarr
+- When an indexer does not answer, the page names it with Jackett. Prowlarr leaves it out without saying so: its own page
+  tells which one fails
+- An indexer set in two of them is asked twice, and its results come twice
+
 ## Deleting a download
 
 Files stay on disk by default; "Delete the files already downloaded too" erases them for good, and is unticked each
@@ -138,6 +164,25 @@ On the page of a SABnzbd instance, under its queue. qBittorrent has none: its co
 - "Clear history" empties the one of SABnzbd too, whatever the search shows. The files stay on the disk, and so does what
   is still being checked or unpacked. From version 4.3, SABnzbd keeps the rows in its archive. Sonarr and Radarr no
   longer find there what they have not imported yet
+
+## Moving the columns
+
+In the tables of the dashboard, the downloads, the history, the search, the instances and the accounts, drag the title of
+a column to move it, or use the left and right arrow keys on it. The name stays first and the actions keep their place.
+The browser remembers the order of each table.
+
+## Folding the instances of the menu
+
+With more than three instances, the title "Instances" of the side menu folds their list. The one whose page is open
+stays. The browser remembers it.
+
+## On a phone
+
+- The dashboard says "Limits active" under the speed of an instance that has some: their values are on its page
+- Touch a bell or a disk sign to read what is wrong, without leaving the page. The badge of a newer version answers the
+  same way: a second touch opens GitHub
+- Slide a finger along a chart to zoom on a stretch of time, then "Zoom out" to come back
+- The choices of the torrents are icons, and all the actions of a row are in the menu of its three dots
 
 ## Language and units
 
@@ -211,6 +256,7 @@ For global admins, shared by every account.
 | Disk warning, amber | 1 to 99 % free | 15 % |
 | Disk critical, red | 1 to 99 %, below the warning | 5 % |
 | Notifications by webhook | see [By webhook](#by-webhook) | off |
+| Search of the indexers | see [Searching the indexers](#searching-the-indexers) | not set |
 | OpenID Connect sign-in | see [Accounts and sign-in](accounts.md#openid-connect-sign-in) | environment variables |
 
 The interval applies to readings, pages and charts without a restart.

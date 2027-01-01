@@ -10,6 +10,7 @@
   {% include "font.html" %}
   <link rel="stylesheet" href="/assets/app.css?v={{ crate::web::asset_v() }}">
   <script src="/assets/nav.js?v={{ crate::web::asset_v() }}"></script>
+  <script src="/assets/columns.js?v={{ crate::web::asset_v() }}"></script>
   <script src="/assets/vendor/htmx.min.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/vendor/uPlot.iife.min.js?v={{ crate::web::asset_v() }}" defer></script>
   <script src="/assets/format.js?v={{ crate::web::asset_v() }}" defer></script>
@@ -50,16 +51,21 @@
     <div class="side-scroll">
     <nav class="side-nav" aria-label="{{ t!("Main navigation") }}">
       <a href="/" {% if nav.active == "dashboard" %}aria-current="page"{% endif %}>{{ crate::web::icon("home") }}<span class="label">{{ t!("Dashboard") }}</span></a>
+      {% if nav.search %}<a href="/search" {% if nav.active == "search" %}aria-current="page"{% endif %}>{{ crate::web::icon("search") }}<span class="label">{{ t!("Search") }}</span></a>{% endif %}
       {% if nav.me.can(Action::ManageInstances) %}<a href="/instances" {% if nav.active == "instances" %}aria-current="page"{% endif %}>{{ crate::web::icon("server") }}<span class="label">{{ t!("Instances") }}</span></a>{% endif %}
       {% if nav.me.can(Action::ManageUsers) %}<a href="/users" {% if nav.active == "users" %}aria-current="page"{% endif %}>{{ crate::web::icon("users") }}<span class="label">{{ t!("Users") }}</span></a>{% endif %}
       {% if nav.me.can(Action::ManageSettings) %}<a href="/settings" {% if nav.active == "settings" %}aria-current="page"{% endif %}>{{ crate::web::icon("settings") }}<span class="label">{{ t!("Settings") }}</span></a>{% endif %}
     </nav>
     {% if !nav.instances.is_empty() %}
     <nav class="side-nav side-instances" id="side-instances" aria-labelledby="side-instances-title">
-      <h2 id="side-instances-title">{{ t!("Instances") }}</h2>
+      {# More than three can be folded, all but the one that is open: nav.js. #}
+      {% let folds = nav.instances.len() > 3 %}
+      <h2 id="side-instances-title">{% if folds %}<button type="button" id="fold-instances" aria-expanded="true" aria-controls="side-list">{{ t!("Instances") }}{{ crate::web::icon_as("chevron-down", "chev") }}</button>{% else %}{{ t!("Instances") }}{% endif %}</h2>
+      <div class="side-list{% if folds %} folds{% endif %}" id="side-list">
       {% for i in nav.instances %}
       <a href="/instances/{{ i.id }}" data-state="{{ i.state }}" title="{{ i.state_label }}" {% if i.id == nav.instance %}aria-current="page"{% endif %}>{{ crate::web::icon("server-2") }}<span class="label">{{ i.name }}<span class="visually-hidden"> ({{ i.state_label }})</span></span></a>
       {% endfor %}
+      </div>
     </nav>
     {% endif %}
     </div>

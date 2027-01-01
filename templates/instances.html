@@ -12,8 +12,8 @@
 {% include "no_instance.html" %}
 {% else %}
 <section class="panel flush">
-  <table class="table stack">
-    <thead><tr><th>{{ t!("Name") }}</th><th class="wide">{{ t!("Type") }}</th><th>{{ t!("Address") }}</th><th>{{ t!("[[instance]] Status") }}</th><th><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
+  <table class="table stack" data-columns="instances">
+    <thead><tr><th>{{ t!("Name") }}</th>{% call m::column("instances", "kind", "wide", t!("Type")) %}{% endcall %}{% call m::column("instances", "address", "", t!("Address")) %}{% endcall %}{% call m::column("instances", "status", "", t!("[[instance]] Status")) %}{% endcall %}<th><span class="visually-hidden">{{ t!("Actions") }}</span></th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>
