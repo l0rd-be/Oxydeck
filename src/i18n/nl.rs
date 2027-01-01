@@ -606,4 +606,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Name (optional)", "Naam (optioneel)"),
     ("Drag to move this column, or use the left and right arrow keys", "Sleep om deze kolom te verplaatsen, of gebruik de pijltoetsen links en rechts"),
     ("Clear search", "Zoekopdracht wissen"),
+    ("Tap again for GitHub", "Tik nogmaals voor GitHub"),
 ];

@@ -595,4 +595,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Name (optional)", "Name (optional)"),
     ("Drag to move this column, or use the left and right arrow keys", "Ziehen Sie, um diese Spalte zu verschieben, oder verwenden Sie die Pfeiltasten links und rechts"),
     ("Clear search", "Suche löschen"),
+    ("Tap again for GitHub", "Für GitHub erneut tippen"),
 ];

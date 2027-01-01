@@ -606,4 +606,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Name (optional)", "Navn (valgfritt)"),
     ("Drag to move this column, or use the left and right arrow keys", "Dra for å flytte kolonnen, eller bruk venstre og høyre piltast"),
     ("Clear search", "Tøm søket"),
+    ("Tap again for GitHub", "Trykk igjen for GitHub"),
 ];
