@@ -305,7 +305,8 @@ img.inv { filter: invert(1) hue-rotate(180deg); }
 .feat-grid h3 { margin-top: 1.25rem; font-size: 1.1875rem; }
 .feat-grid p { margin-top: 0.625rem; color: var(--muted); font-size: 0.9375rem; }
 .feat-grid b { color: var(--accent); font-weight: 600; }
-.feat-grid a { display: block; margin-top: 0.5rem; font-weight: 600; }
+.feats .more { margin-top: 3rem; text-align: center; color: var(--muted); }
+.feats .more a { font-weight: 600; }
 .ico { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--accent); background: var(--raised); border: 2px solid var(--border); border-radius: 0.625rem; transition: border-color .25s, box-shadow .25s, rotate .25s, scale .25s; }
 .ico svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .feat-grid article:hover .ico { border-color: var(--accent); box-shadow: 0 0 28px color-mix(in oklab, var(--accent) 45%, transparent); rotate: -6deg; scale: 1.08; }
@@ -463,3 +464,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
 .ghost-mark { position: absolute; left: -1rem; top: -0.1em; height: 7.3em; aspect-ratio: 1; font-size: clamp(2.5rem, 5.4vw, 4.25rem); color: var(--accent); opacity: 0.1; pointer-events: none; }
 /* One column: the mark goes to the right of the text, where there is room. */
 @media (max-width: 60rem) { .ghost-mark { left: auto; right: -1rem; top: -0.9em; height: 6.4em; } }
+
+/* The narrowest phones: the coffee is at the bottom of the page too. */
+@media (max-width: 24rem) { .top .wrap { gap: 1rem; } .top .sponsor { display: none; } }
