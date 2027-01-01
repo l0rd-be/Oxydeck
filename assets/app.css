@@ -1158,8 +1158,9 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 /* The history of SABnzbd, under its queue. */
 .ended { margin-top: var(--gap); }
 .ended .filters { flex: 1; align-items: center; justify-content: flex-end; margin: 0; }
+#clear-history { margin-left: 0.5rem; }
 .ended .per-page { display: flex; align-items: center; margin: 0; white-space: nowrap; }
-@container (max-width: 40rem) { .ended .filters { flex-basis: 100%; } .ended .search { order: 0; } .ended .filters .search { flex-basis: 0; } }
+@container (max-width: 40rem) { #clear-history { margin-left: 0; } .ended .filters { flex-basis: 100%; } .ended .search { order: 0; } .ended .filters .search { flex-basis: 0; } }
 /* Until SABnzbd has given it, a light passes over the place of its first rows. */
 #history.loading { position: relative; min-height: 10rem; }
 #history th.act { width: 6rem; }
