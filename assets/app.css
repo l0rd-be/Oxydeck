@@ -470,6 +470,7 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 /* Beside a filled button: with no fill of its own, it looks shorter. */
 .page-head .btn.ghost { background: var(--raised); border-color: var(--border-strong); }
 .page-head .btn.ghost:hover { background: color-mix(in oklab, var(--text) 6%, var(--raised)); }
+.page-head .btn.tall { min-height: 2.75rem; padding-inline: 1.125rem; }
 .btn.danger { background: transparent; border-color: color-mix(in oklab, var(--red) 40%, var(--border)); color: var(--red); }
 .btn.danger:hover { background: color-mix(in oklab, var(--red) 12%, transparent); }
 /* In a dialog, the last step before something is lost: the title warns, the button is full red. */

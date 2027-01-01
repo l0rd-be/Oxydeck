@@ -2,7 +2,7 @@
 {% block title %}{{ t!("Search") }}{% endblock %}
 {% block content %}
 <div class="page-head"><h1>{{ t!("Search") }}</h1>
-  {% if set && nav.me.can(Action::ManageSettings) %}<a class="btn ghost" href="/settings?open=indexers#indexers">{{ crate::web::icon("settings") }}{{ t!("Indexers") }}</a>{% endif %}
+  {% if set && nav.me.can(Action::ManageSettings) %}<a class="btn ghost tall" href="/settings?open=indexers#indexers">{{ crate::web::icon("settings") }}{{ t!("Indexers") }}</a>{% endif %}
 </div>
 {% if set %}
 {# Only when asked for, never while typing: each search asks every indexer. #}
