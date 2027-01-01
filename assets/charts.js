@@ -315,7 +315,12 @@
       live = { min: shaped.from, max: shaped.to };
       u.setScale("x", live);
     };
-    el.addEventListener("dblclick", () => { release(0); if (last) draw(last, true); });
+    const back = () => { release(0); if (last) draw(last, true); };
+    el.addEventListener("dblclick", back);
+    // Where there is no pointer to double-click with: shown once zoomed.
+    const out = Object.assign(document.createElement("button"), { type: "button", className: "btn small unzoom", textContent: el.dataset.back });
+    out.addEventListener("click", back);
+    el.append(out);
     return draw;
   }
 

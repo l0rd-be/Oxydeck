@@ -1495,7 +1495,10 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
   color: var(--muted); font-size: calc(0.6875 * var(--size)); opacity: 0.8;
 }
 .plot.held::after { content: attr(data-unzoom); color: var(--text); opacity: 1; }
-@media (hover: none) { .plot::after { content: none; } }
+/* Without a pointer to double-click with, a button in place of those words. */
+.unzoom { display: none; position: absolute; right: 0; bottom: 100%; height: 1.75rem; }
+.unzoom::before { content: ""; position: absolute; inset: -0.5rem; }
+@media (hover: none) { .plot::after, .plot.held::after { content: none; } .plot.held .unzoom { display: inline-flex; } }
 .u-over, .u-under { overflow: visible; }
 .uplot { font-family: inherit; }
 

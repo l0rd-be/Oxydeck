@@ -596,4 +596,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Drag to move this column, or use the left and right arrow keys", "Sloupec přesunete tažením nebo šipkami vlevo a vpravo"),
     ("Clear search", "Vymazat hledání"),
     ("Tap again for GitHub", "Dalším klepnutím otevřete GitHub"),
+    ("Zoom out", "Oddálit"),
 ];

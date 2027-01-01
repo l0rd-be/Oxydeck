@@ -607,4 +607,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Drag to move this column, or use the left and right arrow keys", "Siirrä saraketta vetämällä tai vasemmalla ja oikealla nuolinäppäimellä"),
     ("Clear search", "Tyhjennä haku"),
     ("Tap again for GitHub", "Avaa GitHub napauttamalla uudelleen"),
+    ("Zoom out", "Loitonna"),
 ];

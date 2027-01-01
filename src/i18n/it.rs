@@ -596,4 +596,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Drag to move this column, or use the left and right arrow keys", "Trascinare per spostare questa colonna, o usare le frecce sinistra e destra"),
     ("Clear search", "Cancella la ricerca"),
     ("Tap again for GitHub", "Tocca di nuovo per aprire GitHub"),
+    ("Zoom out", "Riduci zoom"),
 ];
