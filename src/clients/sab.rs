@@ -128,6 +128,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         limit,
         up_limit: None,
         alt_limits: None,
+        alt_pair: None,
         queue_count,
         left_bytes: num(&q["mbleft"]).map(|mb| (mb * MIB) as u64),
         failures: None,

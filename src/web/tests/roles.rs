@@ -46,6 +46,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/instances/{id}/resume", Control),
     ("post", "/instances/{id}/limit", Control),
     ("post", "/instances/{id}/limits/alternative", Control),
+    ("get", "/instances/{id}/limits/alternative/values", Control),
+    ("post", "/instances/{id}/limits/alternative/values", Control),
     ("post", "/instances/{id}/queue", Control),
     ("get", "/instances/{id}/history", View),
     ("post", "/instances/{id}/history", View),
