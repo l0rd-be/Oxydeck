@@ -407,7 +407,8 @@ h2 { font-size: calc(1.25 * var(--size)); line-height: 1.3; }
 }
 @media (prefers-reduced-motion: reduce) { .modal, .modal::backdrop { transition: none; } }
 .modal p { margin: 0; }
-.modal [hidden] { display: none; }
+/* Whatever the style of a field says: here the instance, when there is only one, and the password of an archive. */
+.modal [hidden] { display: none !important; }
 .modal .target { overflow-wrap: anywhere; }
 .modal .target > * { display: block; }
 .modal .form-actions { justify-content: flex-end; }
@@ -1054,8 +1055,8 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
 @container (max-width: 40rem) { .ended .filters { flex-basis: 100%; } .ended .search { order: 0; } .ended .filters .search { flex-basis: 0; } }
 /* Until SABnzbd has given it, a light passes over the place of its first rows. */
 #history.loading { position: relative; min-height: 10rem; }
-#history th.act { width: 3.25rem; }
-#history td.act { padding-block: 0; }
+#history th.act { width: 6rem; }
+#history td.act { padding-block: 0; white-space: nowrap; }
 /* The date fits on one line if room allows, otherwise the time drops below. */
 #history time { display: inline-block; min-width: 6.25rem; }
 @container (min-width: 60rem) { #history time { white-space: nowrap; } }
@@ -1073,6 +1074,7 @@ button.tag:hover { color: var(--text); border-color: var(--text); }
   .stack td.act { position: absolute; top: 0.25rem; right: 0.25rem; }
   .stack td.act .icon-btn { width: 2.75rem; height: 2.75rem; }
   .stack tr:has(td.act button) .name { padding-right: 2.25rem; }
+  #history tr:has(td.act button) .name { padding-right: 5rem; }
   .stack td.chips:not(.labels) { margin-left: auto; }
   .stack td.menu-cell { position: absolute; top: 0.5rem; right: 0.75rem; }
   .stack td.menu-cell > .btn { height: 2.75rem; }

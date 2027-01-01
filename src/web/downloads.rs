@@ -119,10 +119,24 @@ pub struct ItemForm {
     item: String,
 }
 
-pub async fn retry(State(st): State<AppState>, Controllable(inst): Controllable, Form(f): Form<ItemForm>) -> Response {
+/// The password of an archive, as typed. Empty: none.
+fn given(password: &str) -> Option<&str> {
+    Some(password).filter(|p| !p.is_empty())
+}
+
+/// No `Debug` here, for the password.
+#[derive(Deserialize)]
+pub struct RetryForm {
+    #[serde(default)]
+    item: String,
+    #[serde(default)]
+    password: String,
+}
+
+pub async fn retry(State(st): State<AppState>, Controllable(inst): Controllable, Form(f): Form<RetryForm>) -> Response {
     let run = async {
         let client = st.hub.client(&inst)?;
-        client.retry(&f.item).await?;
+        client.retry(&f.item, given(&f.password)).await?;
         settle(&st, &inst, &client, |_| true).await;
         Ok(t!("Download restarted"))
     };
@@ -171,6 +185,8 @@ pub struct AddForm {
     link: String,
     #[serde(default)]
     category: String,
+    #[serde(default)]
+    password: String,
 }
 
 fn shown_ids(status: &Status) -> Vec<String> {
@@ -191,6 +207,7 @@ async fn known_category<'a>(client: &Client, name: &'a str) -> anyhow::Result<Op
 #[derive(Default)]
 struct FileForm {
     category: String,
+    password: String,
     /// Files already accepted from the same selection.
     sent: u32,
     /// Others follow: the instance is read again only after the last one.
@@ -207,6 +224,7 @@ async fn read_file_form(inst: &Instance, mut form: Multipart) -> anyhow::Result<
     while let Some(field) = form.next_field().await.map_err(failed)? {
         match field.name().unwrap_or_default() {
             "category" => out.category = field.text().await.map_err(failed)?,
+            "password" => out.password = field.text().await.map_err(failed)?,
             "sent" => out.sent = field.text().await.map_err(failed)?.parse().unwrap_or(0),
             "more" => out.more = true,
             "file" if out.file.is_none() => {
@@ -253,7 +271,7 @@ pub async fn add_file(
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &form.category).await?;
         let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
-        client.add_file(&file, category).await?;
+        client.add_file(&file, category, given(&form.password)).await?;
         drop((file, taken));
         if !form.more {
             settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
@@ -270,7 +288,7 @@ pub async fn add(State(st): State<AppState>, Controllable(inst): Controllable, F
         let client = st.hub.client(&inst)?;
         let category = known_category(&client, &f.category).await?;
         let before = snapshot_status(&st, &inst).map(|s| shown_ids(&s));
-        client.add(link, category).await?;
+        client.add(link, category, given(&f.password)).await?;
         settle(&st, &inst, &client, |s| before.as_ref() != Some(&shown_ids(s))).await;
         Ok(t!("Link sent to {0}", inst.name))
     };
