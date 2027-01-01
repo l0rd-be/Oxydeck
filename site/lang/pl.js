@@ -52,7 +52,7 @@ window.T = {
  "Sponsor": "Wesprzyj",
  "Oxydeck on GitHub": "Oxydeck na GitHubie",
  "Language": "Język",
- "Oxydeck watches several SABnzbd and qBittorrent instances on one page: speed, free space, time left, queue and history. Open source, self-hosted, one Rust binary.": "Oxydeck obserwuje wiele instancji SABnzbd i qBittorrent na jednej stronie: prędkość, wolne miejsce, pozostały czas, kolejka i historia. Open source, na własnym serwerze, jeden plik binarny Rust.",
+ "Oxydeck watches several SABnzbd and qBittorrent instances on one page, and searches your indexers through Prowlarr and Jackett. Open source, self-hosted, one Rust binary.": "Oxydeck obserwuje wiele instancji SABnzbd i qBittorrent na jednej stronie i przeszukuje twoje indeksery przez Prowlarr i Jackett. Open source, na własnym serwerze, jeden plik binarny Rust.",
  "One dashboard for SABnzbd and qBittorrent, open source and self-hosted.": "Jeden pulpit dla SABnzbd i qBittorrent, open source i na własnym serwerze.",
  "Special thanks to": "Specjalne podziękowania dla",
  "Open source dashboard for your downloads": "Pulpit open source dla twoich pobrań",
