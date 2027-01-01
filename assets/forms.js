@@ -342,47 +342,41 @@
     if (menu.focus) document.getElementById(menu.focus)?.focus({ preventScroll: true });
   });
 
-  // The mark of the chosen list slides, as in the other pills. It leaves at the click, without waiting for the answer; the
-  // list it is in is then replaced, and the new one goes on from where the mark was.
-  let slid;
-  const marks = (pills = lists()) => {
+  // The mark of the chosen list slides, as in the other pills. It leaves at the click, without waiting for the answer. It
+  // is moved and stretched from where it was: the browser does that by itself, even while the page is busy.
+  const GLIDE = 220;
+  const marks = (pills) => {
     const mark = getComputedStyle(pills, "::before");
-    return { left: parseFloat(mark.left), width: parseFloat(mark.width), colors: [...pills.children].map((a) => getComputedStyle(a).color) };
+    return { left: parseFloat(mark.left), width: parseFloat(mark.width) };
   };
   const slide = (pills, from) => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const to = marks(pills), how = { duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" };
-    [...pills.children].forEach((a, i) => { if (from.colors[i] && from.colors[i] !== to.colors[i]) a.animate({ color: [from.colors[i], to.colors[i]] }, how); });
+    const to = marks(pills);
     // Not a number where the browser cannot anchor the mark: there, it only changes place.
-    if (Math.abs(from.left - to.left) + Math.abs(from.width - to.width) > 0.5)
-      pills.animate({ left: [`${from.left}px`, `${to.left}px`], width: [`${from.width}px`, `${to.width}px`] }, { ...how, pseudoElement: "::before" });
+    if (!(Math.abs(from.left - to.left) + Math.abs(from.width - to.width) > 0.5) || matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("calm")) return false;
+    const start = `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})`;
+    pills.animate({ transform: [start, "none"] }, { duration: GLIDE, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::before" });
+    return true;
   };
-  // Firefox moves an anchored mark at once, without its transition: where none has started, it is played here.
-  const start = (pills, from) => {
-    marks(pills);
-    if (!pills.getAnimations({ subtree: true }).some((a) => a.effect.pseudoElement === "::before")) slide(pills, from);
-  };
-  // The time range: its buttons answer between these two.
-  let ranged;
+  // The time range: its buttons answer before the next image.
   document.addEventListener("click", (e) => {
     const pills = e.target.closest?.(".pills button")?.parentElement;
-    ranged = pills && { pills, from: marks(pills) };
+    if (!pills) return;
+    const from = marks(pills);
+    requestAnimationFrame(() => slide(pills, from));
   }, true);
-  document.addEventListener("click", () => { if (ranged) start(ranged.pills, ranged.from); ranged = null; });
+  // Putting the new list in place stops everything for a moment, longer on a phone: that waits for the end of the slide.
+  let still = 0;
   document.addEventListener("htmx:beforeRequest", (e) => {
     const chosen = e.detail.elt.closest(".queue-filters a");
     if (!chosen) return;
-    const from = marks();
+    const from = marks(lists());
     // As the page is written: with a value.
     for (const a of lists().children) if (a === chosen) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-    start(lists(), from);
+    if (slide(lists(), from)) still = performance.now() + GLIDE;
   });
-  document.addEventListener("htmx:beforeSwap", (e) => { if (e.target.id === "queue") slid = lists() && marks(); });
-  document.addEventListener("htmx:afterSwap", (e) => {
-    if (!slid || e.target.id !== "queue") return;
-    const from = slid;
-    slid = null;
-    if (lists()) slide(lists(), from);
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const left = Math.ceil(still - performance.now());
+    if (e.target.id === "queue" && e.detail.shouldSwap && left > 0) e.detail.swapOverride = `innerHTML swap:${left}ms settle:0ms`;
   });
 
   // On a narrow page, the torrents unfold under their title. The block keeps its class when an update replaces its
