@@ -10,23 +10,23 @@
      for stays out of the address. #}
   <div class="narrow" hx-get="/search/results" hx-trigger="change" hx-include="closest form, #found-search" hx-params="not q" hx-sync="closest form:queue last">
     <div class="sets">
-      {% if only.is_none() %}<fieldset class="choices" data-slide><legend>{{ t!("Type") }}</legend>{% for (code, label) in self.kinds() %}<label class="choice"><input type="radio" name="kind" value="{{ code }}"{% if code.is_empty() %} checked{% endif %}>{{ label }}</label>{% endfor %}</fieldset>{% endif %}
+      {% if only.is_none() %}<fieldset class="choices" data-slide><legend class="titled">{{ crate::web::icon("stack") }}{{ t!("Type") }}</legend>{% for (code, label) in self.kinds() %}<label class="choice"><input type="radio" name="kind" value="{{ code }}"{% if code.is_empty() %} checked{% endif %}>{{ label }}</label>{% endfor %}</fieldset>{% endif %}
       <div class="many">
-        <span id="topics-label">{{ t!("Category") }}</span>
+        <span class="titled" id="topics-label">{{ crate::web::icon("category") }}{{ t!("Category") }}</span>
         {# Several can be ticked: forms.js writes them on the button. None is all of them. #}
-        <button type="button" popovertarget="topics" aria-labelledby="topics-label topics-chosen"><span id="topics-chosen">{{ t!("All") }}</span>{{ crate::web::icon("chevron-down") }}</button>
+        <button type="button" popovertarget="topics" aria-labelledby="topics-label topics-chosen"><span id="topics-chosen" data-none="{{ t!("All") }}">{{ t!("All") }}</span>{{ crate::web::icon("chevron-down") }}</button>
         <div class="rank-menu" id="topics" popover role="group" aria-labelledby="topics-label">
-          <label><input type="checkbox" data-all checked><span data-name>{{ t!("All") }}</span></label>
           {% for (code, emoji, label) in self.topics() %}<label><input type="checkbox" name="topic" value="{{ code }}"><span data-name>{{ label }}</span><span class="emoji" aria-hidden="true">{{ emoji }}</span><span class="muted" id="found-{{ code }}"></span></label>
           {% endfor %}
+          <button type="button" class="account-item" id="untick-topics" disabled>{{ crate::web::icon("x") }}{{ t!("Clear all") }}</button>
         </div>
       </div>
     </div>
     <div class="lists">
-      {% if self.only != Some(Kind::Sabnzbd) %}{% for (name, label) in self.minimums() %}<label class="least">{{ label }}
+      {% if self.only != Some(Kind::Sabnzbd) %}{% for (name, icon, label) in self.minimums() %}<label class="least"><span class="titled">{{ crate::web::icon(icon) }}{{ label }}</span>
         <select name="{{ name }}">{% for n in Self::LEAST %}<option value="{{ n }}">{% if n == 0 %}{{ t!("[[number]] Any") }}{% else %}≥ {{ n }}{% endif %}</option>{% endfor %}</select>
       </label>{% endfor %}{% endif %}
-      <label>{{ t!("Sort") }}
+      <label><span class="titled">{{ crate::web::icon("arrows-sort") }}{{ t!("Sort") }}</span>
         <select name="sort">{% for (code, label) in self.orders() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
       </label>
     </div>

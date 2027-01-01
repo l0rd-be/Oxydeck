@@ -579,4 +579,5 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("No result fits these filters", "Żaden wynik nie pasuje do tych filtrów"),
     ("This choice goes beyond what was searched for: search again to get everything", "Ten wybór wykracza poza to, czego szukano: należy wyszukać ponownie, aby uzyskać wszystko"),
     ("No indexer of Prowlarr can answer this search for now", "Żaden indekser Prowlarr nie może teraz odpowiedzieć na to wyszukiwanie"),
+    ("Clear all", "Odznacz wszystko"),
 ];

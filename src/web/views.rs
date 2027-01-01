@@ -1235,9 +1235,9 @@ impl SearchPage {
         Topic::ALL.into_iter().map(|t| (t.code(), topic_emoji(t), topic_label(t)))
     }
 
-    /// Name and label.
-    fn minimums(&self) -> [(&'static str, String); 2] {
-        [("seeds", t!("Seeds")), ("peers", t!("Peers"))]
+    /// Name, icon and label.
+    fn minimums(&self) -> [(&'static str, &'static str, String); 2] {
+        [("seeds", "plant-2", t!("Seeds")), ("peers", "users", t!("Peers"))]
     }
 }
 

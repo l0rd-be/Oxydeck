@@ -56,23 +56,24 @@
     e.target.parentElement.animate([start, {}], { pseudoElement: "::before", duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" });
   });
 
-  // Categories of a search: what is ticked is written on the button. "All" stands for none, and unticks the others. Seen on
-  // its way down, for the request that follows to leave with what is then ticked.
+  // Categories of a search: what is ticked is written on the button that opens them. None is all of them.
   const topics = document.getElementById("topics");
   if (topics) {
-    const all = topics.querySelector("[data-all]"), others = [...topics.querySelectorAll("[name=topic]")];
-    const name = (box) => box.parentElement.querySelector("[data-name]").textContent;
+    const boxes = [...topics.querySelectorAll("[name=topic]")], untick = document.getElementById("untick-topics");
+    const shown = document.getElementById("topics-chosen");
     const write = () => {
-      const chosen = others.filter((box) => box.checked);
-      all.checked = !chosen.length;
-      const shown = document.getElementById("topics-chosen");
-      shown.textContent = (chosen.length ? chosen : [all]).map(name).join(", ");
-      shown.parentElement.title = chosen.length > 1 ? shown.textContent : "";
+      const names = boxes.filter((box) => box.checked).map((box) => box.parentElement.querySelector("[data-name]").textContent);
+      shown.textContent = names.join(", ") || shown.dataset.none;
+      shown.parentElement.title = names.length > 1 ? shown.textContent : "";
+      untick.disabled = !names.length;
     };
-    topics.addEventListener("change", (e) => {
-      if (e.target === all) for (const box of others) box.checked = false;
-      write();
-    }, true);
+    topics.addEventListener("change", write);
+    untick.addEventListener("click", () => {
+      for (const box of boxes) box.checked = false;
+      // The button turns off: the focus stays in the menu.
+      boxes[0].focus();
+      topics.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     // The browser may put back what was ticked.
     addEventListener("pageshow", write);
   }
