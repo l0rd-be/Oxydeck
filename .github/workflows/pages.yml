@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       # The version the book was written with: a newer mdBook may change its theme files.
-      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: mdbook@0.5.4
       - name: Build the documentation book into site/docs
