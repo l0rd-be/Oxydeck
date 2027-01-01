@@ -4,8 +4,9 @@
 {% let s = stats %}
 {% let unit = crate::units::current().speed_unit() %}
 <div class="page-head">
-  {# The logo of the software, beside the name: it says which one at a glance. Its name is already in the block below. #}
-  <h1 class="with-logo">{{ s.card.name }}<img class="kind-logo" src="/assets/logos/{% if s.card.is_qbit %}qbittorrent{% else %}sabnzbd{% endif %}.svg?v={{ crate::web::asset_v() }}" alt="{{ s.card.kind }}" title="{{ s.card.kind }}" width="32" height="32"></h1>
+  {# The logo of the software, beside the name: it says which one at a glance. Its name is already in the block below.
+     It follows the last letter of a name on several lines, and goes under it only where the last word leaves no room. #}
+  <h1 class="with-logo">{{ s.card.name }}<span class="no-break">&#8288;<img class="kind-logo" src="/assets/logos/{% if s.card.is_qbit %}qbittorrent{% else %}sabnzbd{% endif %}.svg?v={{ crate::web::asset_v() }}" alt="{{ s.card.kind }}" title="{{ s.card.kind }}" width="32" height="32"></span></h1>
   <div class="head-actions">
   {% include "add_button.html" %}
   {% if nav.me.can(Action::ManageInstances) %}<a class="btn ghost add-btn" id="edit-instance" title="{{ t!("Edit") }}" href="/instances/{{ s.card.id }}/edit" data-dialog="instance-dialog" data-src="/instances/{{ s.card.id }}/edit">{{ crate::web::icon("pencil") }}<span>{{ t!("Edit") }}</span></a>{% endif %}
