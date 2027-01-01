@@ -195,12 +195,22 @@ For global admins, shared by every account.
 |---|---|---|
 | Refresh interval | 2, 5, 10 or 30 seconds, plus the value of `OXYDECK_POLL_SECS` if it differs | `OXYDECK_POLL_SECS`, 5 seconds |
 | Check GitHub for new versions | on or off | on |
+| Contact the trackers of stuck torrents | on or off, see [Stuck torrents](#stuck-torrents) | off |
 | Disk warning, amber | 1 to 99 % free | 15 % |
 | Disk critical, red | 1 to 99 %, below the warning | 5 % |
 | Notifications by webhook | see [By webhook](#by-webhook) | off |
 | OpenID Connect sign-in | see [Accounts and sign-in](accounts.md#openid-connect-sign-in) | environment variables |
 
 The interval applies to readings, pages and charts without a restart.
+
+### Stuck torrents
+
+qBittorrent may wait long before it contacts a tracker again. With this setting, Oxydeck asks it to for each torrent
+that is running and receives nothing: after 5 minutes, then 30 minutes later, then once an hour for as long as it lasts.
+
+- A torrent that is paused, queued, being checked, or complete is left alone
+- qBittorrent then ignores the interval the tracker asks for. Some private trackers limit that: check their rules
+- It applies to every qBittorrent instance. Restarting Oxydeck or editing an instance starts the wait afresh
 
 ## New versions
 

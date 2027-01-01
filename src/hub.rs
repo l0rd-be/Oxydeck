@@ -4,13 +4,13 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{
         Arc, Mutex, RwLock,
-        atomic::{AtomicI64, Ordering},
+        atomic::{AtomicBool, AtomicI64, Ordering},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::{sync::watch, task::JoinHandle};
 
-use crate::clients::{Client, HistoryItem, Status};
+use crate::clients::{Client, HistoryItem, QueueItem, Status};
 use crate::i18n::msg;
 use crate::store::{Instance, Store};
 
@@ -89,6 +89,46 @@ fn newly_ended(seen: &mut Option<Seen>, items: &[HistoryItem]) -> Vec<(String, b
     new
 }
 
+/// How long a torrent stays stuck before its trackers are contacted. qBittorrent then ignores the interval they ask
+/// for, and a tracker may ban whoever insists: the next contacts are far apart, whatever the torrent does meanwhile.
+const STUCK: Duration = Duration::from_secs(5 * 60);
+const SECOND_CONTACT: Duration = Duration::from_secs(30 * 60);
+const NEXT_CONTACTS: Duration = Duration::from_secs(60 * 60);
+/// At most this many at each reading: after an outage, hundreds of torrents may be stuck together.
+const CONTACTS_MAX: usize = 20;
+
+/// A torrent that is stuck, or was contacted not long ago.
+#[derive(Default)]
+struct Stuck {
+    since: Option<Instant>,
+    contacted: Option<Instant>,
+    times: u32,
+}
+
+/// The torrents whose trackers are to be contacted now. They count as contacted, even if it then fails.
+fn to_contact(known: &mut HashMap<String, Stuck>, queue: &[QueueItem], now: Instant) -> Vec<String> {
+    let stuck: HashSet<&str> = queue.iter().filter(|q| q.is_stuck()).map(|q| q.id.as_str()).collect();
+    known.retain(|id, k| {
+        if !stuck.contains(id.as_str()) {
+            k.since = None;
+        }
+        k.since.is_some() || k.contacted.is_some_and(|t| now.duration_since(t) < NEXT_CONTACTS)
+    });
+    let mut due = Vec::new();
+    for q in queue.iter().filter(|q| q.is_stuck()) {
+        let k = known.entry(q.id.clone()).or_default();
+        let since = *k.since.get_or_insert(now);
+        let wait = if k.times == 1 { SECOND_CONTACT } else { NEXT_CONTACTS };
+        let rested = k.contacted.is_none_or(|t| now.duration_since(t) >= wait);
+        if now.duration_since(since) >= STUCK && rested && due.len() < CONTACTS_MAX {
+            k.contacted = Some(now);
+            k.times += 1;
+            due.push(q.id.clone());
+        }
+    }
+    due
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub at: i64,
@@ -126,6 +166,8 @@ pub struct Hub {
     ends: Arc<Mutex<Ends>>,
     /// Last request for notifications, in ms.
     watched: Arc<AtomicI64>,
+    /// Contact the trackers of stuck torrents.
+    reannounce: Arc<AtomicBool>,
     http: reqwest::Client,
 }
 
@@ -163,6 +205,7 @@ impl Hub {
             epoch: now_ms(),
             ends: Default::default(),
             watched: Default::default(),
+            reannounce: Default::default(),
             http: crate::clients::http(),
         }
     }
@@ -175,6 +218,10 @@ impl Hub {
 
     pub fn set_poll(&self, poll: Duration) {
         self.poll.send_replace(poll);
+    }
+
+    pub fn set_reannounce(&self, on: bool) {
+        self.reannounce.store(on, Ordering::Relaxed);
     }
 
     pub fn poll(&self) -> Duration {
@@ -276,6 +323,7 @@ impl Hub {
             };
             let mut tick = every(*poll.borrow_and_update());
             let mut seen = None;
+            let mut stuck = HashMap::new();
             loop {
                 tokio::select! {
                     _ = tick.tick() => {}
@@ -287,6 +335,10 @@ impl Hub {
                 if !hub.record(id, client.status().await) {
                     break;
                 }
+                let snapshot = hub.snapshot(id).filter(|s| s.online).and_then(|s| s.status);
+                if let Some(status) = snapshot {
+                    hub.contact_stuck(id, &client, &mut stuck, &status.queue).await;
+                }
                 // Ends are read only while a page wants them; afterwards, a new starting point.
                 if !hub.watched() {
                     seen = None;
@@ -296,6 +348,22 @@ impl Hub {
                 }
             }
         })
+    }
+
+    async fn contact_stuck(&self, id: i64, client: &Client, known: &mut HashMap<String, Stuck>, queue: &[QueueItem]) {
+        if !self.reannounce.load(Ordering::Relaxed) {
+            // Turned on again, it waits afresh, and still knows the last contacts.
+            known.values_mut().for_each(|k| k.since = None);
+            return;
+        }
+        let due = to_contact(known, queue, Instant::now());
+        if due.is_empty() {
+            return;
+        }
+        match client.reannounce_stuck(&due).await {
+            Ok(()) => tracing::info!(instance = id, torrents = due.len(), "contacted the trackers of stuck torrents"),
+            Err(e) => tracing::warn!(instance = id, "the trackers of stuck torrents were not contacted: {e:#}"),
+        }
     }
 
     /// A page wants notifications: the ends are read for a while.
@@ -407,6 +475,56 @@ mod tests {
         let all = hub.samples_since(1, None).unwrap();
         assert_eq!(all.len(), CAPACITY);
         assert_eq!(all[0].speed_bps, 10);
+    }
+
+    #[test]
+    fn a_stuck_torrent_is_contacted_now_and_then() {
+        let torrent = |id: &str, status: &str| QueueItem { id: id.into(), status: status.into(), ..item() };
+        let start = Instant::now();
+        let at = |min: u64| start + Duration::from_secs(min * 60);
+        let mut known = HashMap::new();
+        let mut contacts = |state: &str, from: u64, to: u64| {
+            let queue = [torrent("a", state), torrent("b", "downloading"), torrent("", "stalledDL")];
+            (from..to).filter(|m| !to_contact(&mut known, &queue, at(*m)).is_empty()).collect::<Vec<_>>()
+        };
+        assert_eq!(contacts("stalledDL", 0, 200), [5, 35, 95, 155]);
+        // It moves for a minute, then is stuck again: no sooner for that.
+        assert_eq!(contacts("downloading", 200, 201), [0; 0]);
+        assert_eq!(contacts("stalledDL", 201, 220), [215]);
+        // An hour and more without trouble: it starts afresh.
+        assert_eq!(contacts("downloading", 220, 300), [0; 0]);
+        assert_eq!(contacts("metaDL", 300, 340), [305, 335]);
+        assert_eq!(contacts("stoppedDL", 340, 500), [0; 0]);
+
+        // Many at once: a few at each reading, each of them once.
+        let queue: Vec<_> = (0..50).map(|i| torrent(&format!("t{i}"), "stalledDL")).collect();
+        let mut known = HashMap::new();
+        assert!(to_contact(&mut known, &queue, at(0)).is_empty());
+        let sizes: Vec<_> = (0..4).map(|_| to_contact(&mut known, &queue, at(5)).len()).collect();
+        assert_eq!(sizes, [20, 20, 10, 0]);
+        // Deleted since: nothing of them stays.
+        to_contact(&mut known, &[], at(66));
+        assert!(known.is_empty());
+    }
+
+    fn item() -> QueueItem {
+        QueueItem {
+            id: String::new(),
+            paused: false,
+            priority: crate::clients::Priority::Off,
+            name: "t".into(),
+            category: None,
+            tags: Vec::new(),
+            percent: 0,
+            size_bytes: 0,
+            left_bytes: 0,
+            eta_secs: None,
+            status: String::new(),
+            source: None,
+            ratio: None,
+            sent_bytes: None,
+            up_bps: 0,
+        }
     }
 
     #[test]

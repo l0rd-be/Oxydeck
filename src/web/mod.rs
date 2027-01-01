@@ -204,6 +204,7 @@ pub fn router(st: AppState) -> Router {
         .route("/settings", get(settings::show))
         .route("/settings/refresh", post(settings::save_refresh))
         .route("/settings/updates", post(settings::save_updates))
+        .route("/settings/reannounce", post(settings::save_reannounce))
         .route("/settings/disk", post(settings::save_disk))
         .route("/settings/webhook", post(settings::save_webhook))
         .route("/settings/webhook/test", post(settings::test_webhook))

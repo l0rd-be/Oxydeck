@@ -9,6 +9,7 @@ use crate::{i18n::msg, store::Store};
 const REFRESH: &str = "refresh";
 const UPDATES: &str = "updates";
 const DISK: &str = "disk";
+const REANNOUNCE: &str = "reannounce";
 
 /// Offered rates, in seconds.
 pub const REFRESH_CHOICES: [u64; 4] = [2, 5, 10, 30];
@@ -46,11 +47,13 @@ pub struct Options {
     /// When off, no request goes to GitHub and no version is reported.
     pub updates: bool,
     pub disk: Thresholds,
+    /// Oxydeck contacts the trackers of stuck torrents by itself. Off unless asked for: trackers have rules on it.
+    pub reannounce: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { refresh: Duration::from_secs(5), updates: true, disk: Thresholds::default() }
+        Options { refresh: Duration::from_secs(5), updates: true, disk: Thresholds::default(), reannounce: false }
     }
 }
 
@@ -76,6 +79,7 @@ pub fn saved(store: &Store, poll: Duration) -> Options {
         refresh: refresh.map_or(poll, Duration::from_secs),
         updates: updates(store),
         disk: disk.unwrap_or_default(),
+        reannounce: setting(REANNOUNCE).as_deref() == Some("on"),
     }
 }
 
@@ -99,6 +103,10 @@ pub fn save_refresh(store: &Store, secs: u64) -> Result<()> {
 
 pub fn save_updates(store: &Store, on: bool) -> Result<()> {
     store.set_setting(UPDATES, if on { "on" } else { "off" })
+}
+
+pub fn save_reannounce(store: &Store, on: bool) -> Result<()> {
+    store.set_setting(REANNOUNCE, if on { "on" } else { "off" })
 }
 
 pub fn save_disk(store: &Store, t: Thresholds) -> Result<()> {
@@ -141,15 +149,17 @@ mod tests {
         save_refresh(&store, 30).unwrap();
         save_updates(&store, false).unwrap();
         save_disk(&store, Thresholds { warning: 20, critical: 10 }).unwrap();
+        save_reannounce(&store, true).unwrap();
         let want = Options {
             refresh: Duration::from_secs(30),
             updates: false,
             disk: Thresholds { warning: 20, critical: 10 },
+            reannounce: true,
         };
         assert_eq!(saved(&store, poll), want);
 
         // Unreadable values: back to the originals.
-        for (key, value) in [(REFRESH, "0"), (DISK, "5 15"), (UPDATES, "?")] {
+        for (key, value) in [(REFRESH, "0"), (DISK, "5 15"), (UPDATES, "?"), (REANNOUNCE, "?")] {
             store.set_setting(key, value).unwrap();
         }
         assert_eq!(saved(&store, poll), Options { refresh: poll, ..Options::default() });

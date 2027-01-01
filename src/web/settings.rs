@@ -264,6 +264,26 @@ pub async fn save_updates(_: ManagesSettings, State(st): State<AppState>, Form(f
 }
 
 #[derive(Deserialize)]
+pub struct ReannounceForm {
+    reannounce: Option<String>,
+}
+
+pub async fn save_reannounce(
+    _: ManagesSettings,
+    State(st): State<AppState>,
+    Form(f): Form<ReannounceForm>,
+) -> Response {
+    let on = f.reannounce.is_some();
+    match options::save_reannounce(&st.store, on) {
+        Ok(()) => {
+            st.hub.set_reannounce(on);
+            Redirect::to("/settings").into_response()
+        }
+        Err(e) => server_error(e),
+    }
+}
+
+#[derive(Deserialize)]
 pub struct DiskForm {
     warning: String,
     critical: String,

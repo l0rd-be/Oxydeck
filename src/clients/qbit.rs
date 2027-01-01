@@ -432,6 +432,15 @@ impl QbitClient {
         Ok(())
     }
 
+    pub async fn reannounce_stuck(&self, ids: &[String]) -> Result<()> {
+        // "all" would be every torrent.
+        if ids.is_empty() || !ids.iter().all(|id| is_hash(id)) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        self.request(true, "/api/v2/torrents/reannounce", &[("hashes", &ids.join("|"))]).await?;
+        Ok(())
+    }
+
     /// Current state of a torrent, which must be there: an action on an unknown one is a "success" to qBittorrent.
     async fn state(&self, id: &str) -> Result<String> {
         if !is_hash(id) {
@@ -884,6 +893,19 @@ mod tests {
             } else {
                 ResponseTemplate::new(200).set_body_string("")
             }
+        }
+    }
+
+    #[tokio::test]
+    async fn stuck_torrents_are_contacted_in_one_request_never_all() {
+        let srv = server("v5.0.4").await;
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        let asked = Mock::given(path("/api/v2/torrents/reannounce")).and(body_string_contains(format!("{a}%7C{b}")));
+        asked.respond_with(ResponseTemplate::new(200)).expect(1).mount(&srv).await;
+        let c = QbitClient::new(http(), &srv.uri(), "admin", "pw");
+        c.reannounce_stuck(&[a.clone(), b]).await.unwrap();
+        for ids in [vec![], vec!["all".to_string()], vec![a, "all".to_string()]] {
+            assert!(c.reannounce_stuck(&ids).await.is_err());
         }
     }
 

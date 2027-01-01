@@ -134,6 +134,13 @@ pub struct QueueItem {
     pub up_bps: u64,
 }
 
+impl QueueItem {
+    /// Running, but receives nothing: no seed answers, or not even the list of its files came (qBittorrent only).
+    pub fn is_stuck(&self) -> bool {
+        !self.id.is_empty() && ["stalledDL", "metaDL", "forcedMetaDL"].contains(&self.status.as_str())
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Status {
     pub speed_bps: u64,
@@ -361,6 +368,14 @@ impl Client {
     pub async fn reannounce(&self, id: &str) -> Result<()> {
         match self {
             Client::Qbit(c) => c.reannounce(id).await,
+            Client::Sab(_) => bail!(msg!("Unknown action")),
+        }
+    }
+
+    /// The same for several torrents that the last reading showed running.
+    pub async fn reannounce_stuck(&self, ids: &[String]) -> Result<()> {
+        match self {
+            Client::Qbit(c) => c.reannounce_stuck(ids).await,
             Client::Sab(_) => bail!(msg!("Unknown action")),
         }
     }
