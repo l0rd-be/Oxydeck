@@ -661,7 +661,10 @@ async fn files_are_sent_one_by_one_and_each_gets_its_answer() {
     );
     let (status, text) = send(1, &[("sent", "1"), ("more", "1")], "Demo.Page.nzb", b"<html>MYSECRET</html>").await;
     assert_eq!((status, text.as_str()), (StatusCode::UNPROCESSABLE_ENTITY, "Ce fichier n'est pas un NZB"));
-    assert_eq!(send(1, &[("sent", "1")], "Demo.Two.nzb", NZB.as_bytes()).await, ok("2 fichiers envoyés à sab"));
+    assert_eq!(
+        send(1, &[("password", "MYSECRET"), ("sent", "1")], "Demo.Two.nzb", NZB.as_bytes()).await,
+        ok("2 fichiers envoyés à sab")
+    );
     for (id, name, category) in [(2, "Demo.DragIn", "movies"), (1, "Demo.One", "tv"), (1, "Demo.Two", "")] {
         let queue = &st.hub.snapshot(id).unwrap().status.unwrap().queue;
         assert!(queue.iter().any(|q| q.name == name && q.category.as_deref().unwrap_or("") == category), "{name}");
@@ -679,6 +682,7 @@ async fn files_are_sent_one_by_one_and_each_gets_its_answer() {
         (2, &[], "b.torrent", torrent, "déjà présent"),
         (1, &[], "Demo.One.nzb", NZB.as_bytes(), "Duplicate NZB"),
         (1, &[("category", "made-up")], "c.nzb", NZB.as_bytes(), "Catégorie inconnue"),
+        (2, &[("password", "MYSECRET")], "c.torrent", torrent, "Action inconnue"),
     ] {
         let (status, text) = send(id, fields, name, data).await;
         assert!(

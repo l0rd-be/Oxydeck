@@ -409,11 +409,14 @@ impl SabClient {
         Ok((ids.len().min(removed.len()), missing.len()))
     }
 
-    pub async fn retry(&self, id: &str) -> Result<()> {
+    /// `password`: that of the archive, here and in both ways to add one. In the body, as the key: never in an address.
+    pub async fn retry(&self, id: &str, password: Option<&str>) -> Result<()> {
         if !is_nzo_id(id) {
             bail!(msg!("Invalid download identifier"));
         }
-        let body = self.answer(self.form(&[("mode", "retry"), ("value", id)])).await?;
+        let mut form = vec![("mode", "retry"), ("value", id)];
+        form.extend(password.map(|p| ("password", p)));
+        let body = self.answer(self.form(&form)).await?;
         match body["error"].as_str() {
             _ if body["status"] == true && body["nzo_id"].as_str().is_some_and(|n| !n.is_empty()) => Ok(()),
             // Row erased from the history, or incomplete files gone from the disk.
@@ -428,9 +431,10 @@ impl SabClient {
         Ok(body["categories"].as_array().map(|l| l.iter().filter_map(text).collect()).unwrap_or_default())
     }
 
-    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
+    pub async fn add(&self, link: &str, category: Option<&str>, password: Option<&str>) -> Result<()> {
         let mut form = vec![("mode", "addurl"), ("name", link)];
         form.extend(category.map(|c| ("cat", c)));
+        form.extend(password.map(|p| ("password", p)));
         let body = self.answer(self.form(&form)).await?;
         match body["error"].as_str() {
             _ if body["status"] == true => Ok(()),
@@ -439,9 +443,10 @@ impl SabClient {
         }
     }
 
-    pub async fn add_file(&self, file: &Upload, category: Option<&str>) -> Result<()> {
+    pub async fn add_file(&self, file: &Upload, category: Option<&str>, password: Option<&str>) -> Result<()> {
         let mut form = reqwest::multipart::Form::new().text("mode", "addfile").part("name", file.part());
-        for (name, value) in self.auth().into_iter().chain(category.map(|c| ("cat", c))) {
+        let given = [category.map(|c| ("cat", c)), password.map(|p| ("password", p))];
+        for (name, value) in self.auth().into_iter().chain(given.into_iter().flatten()) {
             form = form.text(name.to_string(), value.to_string());
         }
         let body =
@@ -569,6 +574,38 @@ mod tests {
             assert!(c.act_on(id, ItemAction::parse(action).unwrap()).await.is_err());
         }
         assert_eq!(srv.received_requests().await.unwrap().len(), 6);
+    }
+
+    #[tokio::test]
+    async fn the_password_of_an_archive_goes_in_the_body_alone() {
+        let id = "SABnzbd_nzo_abc";
+        let srv = MockServer::start().await;
+        let queue = serde_json::json!({"queue": {"slots": [{"nzo_id": id}]}});
+        let answers = [
+            ("addurl", serde_json::json!({"status": true, "nzo_ids": [id]})),
+            ("addfile", serde_json::json!({"status": true, "nzo_ids": [id]})),
+            ("retry", serde_json::json!({"status": true, "nzo_id": id})),
+            ("queue", queue),
+        ];
+        for (mode, answer) in answers {
+            let given = Mock::given(body_string_contains(mode));
+            given.respond_with(ResponseTemplate::new(200).set_body_json(answer)).mount(&srv).await;
+        }
+        let nzb = br#"<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"></nzb>"#;
+        let file =
+            crate::clients::files::check_file(crate::store::Kind::Sabnzbd, "a.nzb", nzb.to_vec().into()).unwrap();
+        let c = SabClient::new(http(), &srv.uri(), "k");
+        for password in [Some("s3cret & more"), None] {
+            c.add("https://i.example/a", None, password).await.unwrap();
+            c.add_file(&file, None, password).await.unwrap();
+            c.retry(id, password).await.unwrap();
+        }
+        let sent = srv.received_requests().await.unwrap();
+        let bodies: Vec<_> = sent.iter().map(|r| String::from_utf8_lossy(&r.body).into_owned()).collect();
+        let held = |b: &&String| b.contains("s3cret+%26+more") || b.contains("s3cret & more");
+        assert_eq!(bodies.iter().filter(held).count(), 3);
+        assert_eq!(bodies.iter().filter(|b| b.contains("password")).count(), 3, "none is not an empty one");
+        assert!(sent.iter().all(|r| r.url.query().is_none()));
     }
 
     #[test]

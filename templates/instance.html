@@ -274,5 +274,5 @@
 {% include "add_dialog.html" %}
 {# Filled in by dialogs.js when the instance is edited. #}
 {% if nav.me.can(Action::ManageInstances) %}{% include "instance_add.html" %}{% if !s.card.is_qbit %}<dialog class="modal" id="warnings-dialog" aria-labelledby="warnings-title"></dialog>{% endif %}{% endif %}
-{% if s.can_control %}<dialog class="modal" id="category-dialog" aria-labelledby="category-title"></dialog>{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if s.card.is_qbit %}{% include "recheck_dialog.html" %}<dialog class="modal" id="alt-limits-dialog" aria-labelledby="alt-limits-title"></dialog>{% else %}{% include "clear_dialog.html" %}{% if s.card.state != "off" %}{% include "clear_history_dialog.html" %}{% endif %}{% endif %}{% endif %}
+{% if s.can_control %}<dialog class="modal" id="category-dialog" aria-labelledby="category-title"></dialog>{% let torrent = s.card.is_qbit %}{% include "delete_dialog.html" %}{% include "picked_dialog.html" %}{% if s.card.is_qbit %}{% include "recheck_dialog.html" %}<dialog class="modal" id="alt-limits-dialog" aria-labelledby="alt-limits-title"></dialog>{% else %}{% include "clear_dialog.html" %}{% include "unlock_dialog.html" %}{% if s.card.state != "off" %}{% include "clear_history_dialog.html" %}{% endif %}{% endif %}{% endif %}
 {% endblock %}

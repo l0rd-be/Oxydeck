@@ -412,10 +412,10 @@ impl Client {
         }
     }
 
-    /// Retries a failed download from the history (SABnzbd only).
-    pub async fn retry(&self, id: &str) -> Result<()> {
+    /// Retries a failed download from the history, with the password of its archive if one is given (SABnzbd only).
+    pub async fn retry(&self, id: &str, password: Option<&str>) -> Result<()> {
         match self {
-            Client::Sab(c) => c.retry(id).await,
+            Client::Sab(c) => c.retry(id, password).await,
             Client::Qbit(_) => bail!(msg!("Unknown action")),
         }
     }
@@ -424,14 +424,23 @@ impl Client {
         each!(self, c => c.categories().await)
     }
 
-    /// Hands over a link already checked by `check_link`. Oxydeck never opens it.
-    pub async fn add(&self, link: &str, category: Option<&str>) -> Result<()> {
-        each!(self, c => c.add(link, category).await)
+    /// Hands over a link already checked by `check_link`. Oxydeck never opens it. Only SABnzbd unpacks, and takes the
+    /// password of an archive.
+    pub async fn add(&self, link: &str, category: Option<&str>, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.add(link, category, password).await,
+            Client::Qbit(_) if password.is_some() => bail!(msg!("Unknown action")),
+            Client::Qbit(c) => c.add(link, category).await,
+        }
     }
 
     /// Hands over a file already seen by `check_file`.
-    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>) -> Result<()> {
-        each!(self, c => c.add_file(file, category).await)
+    pub async fn add_file(&self, file: &files::Upload, category: Option<&str>, password: Option<&str>) -> Result<()> {
+        match self {
+            Client::Sab(c) => c.add_file(file, category, password).await,
+            Client::Qbit(_) if password.is_some() => bail!(msg!("Unknown action")),
+            Client::Qbit(c) => c.add_file(file, category).await,
+        }
     }
 
     /// Upload limit (qBittorrent only).
