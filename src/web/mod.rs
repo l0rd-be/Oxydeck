@@ -189,6 +189,7 @@ pub fn router(st: AppState) -> Router {
         .route("/instances/{id}/queue/ids", get(downloads::queue_ids))
         .route("/instances/{id}/queue/clear", post(downloads::clear_queue))
         .route("/instances/{id}/retry", post(downloads::retry))
+        .route("/instances/{id}/category", get(downloads::category_dialog).post(downloads::set_category))
         .route("/instances/{id}/categories", get(downloads::categories))
         .route("/instances/{id}/add", post(downloads::add))
         .route("/instances/{id}/add-file", post(downloads::add_file).layer(file_limit))

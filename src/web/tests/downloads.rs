@@ -341,6 +341,39 @@ async fn a_torrent_is_checked_again_and_its_trackers_contacted() {
 }
 
 #[tokio::test]
+async fn the_category_of_a_download_is_changed() {
+    let (app, st) = with_mocks(true).await;
+    let go = async |req: Request<Body>| {
+        let r = app.clone().oneshot(req).await.unwrap();
+        (r.status(), body(r).await)
+    };
+    let refused = |got: (StatusCode, String), text: &str| {
+        assert!(got.0 == StatusCode::UNPROCESSABLE_ENTITY && got.1.contains(text), "{got:?}")
+    };
+    for (inst, gone) in [(1, "n'est plus dans la file"), (2, "n'existe plus")] {
+        let url = format!("/instances/{inst}/category");
+        let read = || st.hub.snapshot(inst).unwrap().status.unwrap();
+        let first = read().queue.iter().find(|q| q.category.is_some()).unwrap().clone();
+        let (id, was) = (first.id.as_str(), first.category.as_deref().unwrap());
+        assert!(go(get_req(&format!("/instances/{inst}"))).await.1.contains(&format!("{url}?item={id}")));
+        let dialog = go(get_req(&format!("{url}?item={id}"))).await.1;
+        assert!(dialog.contains(&format!("<option selected>{was}</option>")), "{dialog}");
+
+        let other = if was == "music" { "tv" } else { "music" };
+        for (wanted, shown) in [(other, Some(other)), ("", None), ("", None), (was, Some(was))] {
+            let sent = go(form(&url, &format!("item={id}&category={wanted}"))).await;
+            assert_eq!(sent, (StatusCode::OK, "Catégorie modifiée".into()));
+            assert_eq!(read().item(id).unwrap().category.as_deref(), shown);
+        }
+        refused(go(form(&url, &format!("item={id}&category=nowhere"))).await, "Catégorie inconnue");
+        for bad in ["absent", "all", ""] {
+            refused(go(form(&url, &format!("item={bad}&category=tv"))).await, gone);
+            refused(go(get_req(&format!("{url}?item={bad}"))).await, gone);
+        }
+    }
+}
+
+#[tokio::test]
 async fn complete_torrents_are_listed_and_an_action_keeps_the_filter() {
     let (app, st) = with_mocks(true).await;
     let page = async |req: Request<Body>| body(app.clone().oneshot(req).await.unwrap()).await;

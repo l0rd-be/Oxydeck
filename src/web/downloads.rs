@@ -2,7 +2,7 @@
 //! Like the account routes, these answer with a plain message, which `dialogs.js` displays: 200 if done, 422 otherwise.
 use axum::{
     Form, Json,
-    extract::{Multipart, State},
+    extract::{Multipart, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -14,10 +14,12 @@ use super::{
     AppState,
     access::Controllable,
     pages::{settle, snapshot_status},
+    render,
+    views::CategoryDialog,
 };
 use crate::{
     clients::{
-        Client, Status, check_link,
+        Client, QueueItem, Status, check_link,
         files::{MAX_BYTES, check_file, too_big},
     },
     i18n::{msg, t, tn, told},
@@ -162,6 +164,72 @@ pub async fn categories(State(st): State<AppState>, Controllable(inst): Controll
         Ok(list) => Json(list).into_response(),
         Err(e) => answer(Err(e)),
     }
+}
+
+/// The download as last read, or that it is gone.
+fn listed(st: &AppState, inst: &Instance, id: &str) -> anyhow::Result<QueueItem> {
+    let read = st.hub.snapshot(inst.id).and_then(|s| s.status);
+    match (read.and_then(|s| s.item(id).cloned()), inst.kind) {
+        (Some(item), _) => Ok(item),
+        (None, Kind::Qbittorrent) => anyhow::bail!(msg!("This torrent no longer exists in qBittorrent")),
+        (None, Kind::Sabnzbd) => anyhow::bail!(msg!("This download is no longer in the queue")),
+    }
+}
+
+pub async fn category_dialog(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Query(f): Query<ItemForm>,
+) -> Response {
+    let run = async {
+        let item = listed(&st, &inst, &f.item)?;
+        let mut list = st.hub.client(&inst)?.categories().await?;
+        let current = item.category.unwrap_or_default();
+        // Removed from the software since: still the one it has.
+        if !current.is_empty() && !list.contains(&current) {
+            list.push(current.clone());
+        }
+        let is_qbit = inst.kind == Kind::Qbittorrent;
+        anyhow::Ok(CategoryDialog {
+            id: inst.id,
+            instance: inst.name.clone(),
+            is_qbit,
+            item: item.id,
+            name: item.name,
+            current,
+            list,
+        })
+    };
+    match run.await {
+        Ok(dialog) => render(dialog),
+        Err(e) => answer(Err(e)),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct CategoryForm {
+    #[serde(default)]
+    item: String,
+    /// Empty: none.
+    category: String,
+}
+
+pub async fn set_category(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<CategoryForm>,
+) -> Response {
+    let run = async {
+        let wanted = Some(f.category.clone()).filter(|c| !c.is_empty());
+        // Left as it was: SABnzbd would still put back the priority of the category.
+        if listed(&st, &inst, &f.item)?.category != wanted {
+            let client = st.hub.client(&inst)?;
+            client.set_category(&f.item, known_category(&client, &f.category).await?).await?;
+            settle(&st, &inst, &client, |s| s.item(&f.item).is_none_or(|q| q.category == wanted)).await;
+        }
+        Ok(t!("Category changed"))
+    };
+    answer(run.await)
 }
 
 /// No `Debug` here: the link often contains a personal key, it must end up in no log.

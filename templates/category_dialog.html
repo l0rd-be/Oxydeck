@@ -1,0 +1,15 @@
+{% import "macros.html" as m %}
+{# Content of #category-dialog, read from the software each time it opens. #}
+<form class="form" data-url="/instances/{{ id }}/category">
+  <h2 id="category-title">{{ t!("Change the category") }}</h2>
+  <p class="target"><b>{{ name }}</b><span class="sub">{{ instance }}</span></p>
+  <input type="hidden" name="item" value="{{ item }}">
+  <label>{{ t!("Category") }}
+    <select name="category">
+      <option value="">{{ t!("none") }}</option>
+      {% for c in list %}<option{% if c == &self.current %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <p class="muted">{% if is_qbit %}{{ t!("With automatic management, qBittorrent also moves the files to the folder of the category") }}{% else %}{{ t!("SABnzbd also applies the priority and the script of the category") }}{% endif %}</p>
+  {% call m::dialog_end(t!("Save"), false) %}{% endcall %}
+</form>

@@ -58,6 +58,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("post", "/instances/{id}/torrents/recheck", Control),
     ("post", "/instances/{id}/torrents/trackers", Control),
     ("get", "/instances/{id}/categories", Control),
+    ("get", "/instances/{id}/category", Control),
+    ("post", "/instances/{id}/category", Control),
     ("post", "/instances/{id}/add", Control),
     ("post", "/instances/{id}/add-file", Control),
     ("get", "/notifications", Account),

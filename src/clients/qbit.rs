@@ -422,6 +422,14 @@ impl QbitClient {
         Ok(())
     }
 
+    /// Files a torrent in this category, which has to exist, or in none.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        self.state(id).await?;
+        let wanted = [("hashes", id), ("category", category.unwrap_or_default())];
+        self.request(true, "/api/v2/torrents/setCategory", &wanted).await?;
+        Ok(())
+    }
+
     /// Contacts the trackers of a torrent without waiting for their next turn. Paused, qBittorrent would answer
     /// "success" and contact nobody.
     pub async fn reannounce(&self, id: &str) -> Result<()> {

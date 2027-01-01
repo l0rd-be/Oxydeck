@@ -338,6 +338,21 @@ impl SabClient {
         Ok(())
     }
 
+    /// Files a download of the queue in this category, or in the default one. SABnzbd gives it the priority, the script and
+    /// the processing of that category as well.
+    pub async fn set_category(&self, id: &str, category: Option<&str>) -> Result<()> {
+        if !is_nzo_id(id) {
+            bail!(msg!("Invalid download identifier"));
+        }
+        let wanted = [("mode", "change_cat"), ("value", id), ("value2", category.unwrap_or("*"))];
+        let body = self.answer(self.form(&wanted)).await?;
+        match body["error"].as_str() {
+            _ if body["status"] == true => Ok(()),
+            Some(e) => bail!(msg!("SABnzbd: {0}", e)),
+            None => bail!(msg!("This download is no longer in the queue")),
+        }
+    }
+
     /// Every download of the queue, including those beyond the ones shown.
     pub async fn queue_ids(&self) -> Result<Vec<String>> {
         let body = self.call(&[("mode", "queue"), ("limit", "0")]).await?;
