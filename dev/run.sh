@@ -77,11 +77,12 @@ case "${1:-demo}" in
       index 8091 "Prowlarr 2" prowlarr demo-prowlarr
       index 8092 "Jackett 2" jackett demo-jackett
     ) &
+    # A made-up update, to see its note too: OXYDECK_DEMO_RELEASE= goes without.
     OXYDECK_SECRET_KEY_FILE="$key" \
     OXYDECK_DATA_DIR="${OXYDECK_DATA_DIR:-./data/dev}" \
     OXYDECK_LISTEN="${OXYDECK_LISTEN:-127.0.0.1:8080}" \
     OXYDECK_PUBLIC_URL="$url" \
-    OXYDECK_DEMO_RELEASE="${OXYDECK_DEMO_RELEASE:-}" \
+    OXYDECK_DEMO_RELEASE="${OXYDECK_DEMO_RELEASE-9.9.9}" \
       cargo run
     ;;
   compose)
