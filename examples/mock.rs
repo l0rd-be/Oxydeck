@@ -667,6 +667,10 @@ impl Qbit {
         "Ok."
     }
 
+    fn alt_pair(&self) -> (f64, f64) {
+        if self.alt_limits { (self.down_limit, self.up_limit) } else { self.other_limits }
+    }
+
     fn switch_limits(&mut self) {
         self.alt_limits = !self.alt_limits;
         let usual = (self.down_limit, self.up_limit);
@@ -837,11 +841,20 @@ pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
             if queueing { StatusCode::OK } else { StatusCode::CONFLICT }
         })
     }
-    /// Like the real one, for a single setting: `json={"queueing_enabled":false}`.
+    /// Like the real one, for these settings only: `json={"queueing_enabled":false}`.
     fn preferences(qbit: &Mutex<Qbit>, f: &Fields) {
         let wanted: Value = f.get("json").and_then(|j| serde_json::from_str(j).ok()).unwrap_or_default();
         let mut qbit = qbit.lock().unwrap();
         qbit.queueing = wanted["queueing_enabled"].as_bool().unwrap_or(qbit.queueing);
+        // Whole KiB/s, as the real one keeps them.
+        let kept = |name: &str, now: f64| wanted[name].as_u64().map_or(now, |v| (v / 1024 * 1024) as f64);
+        let (down, up) = qbit.alt_pair();
+        let pair = (kept("alt_dl_limit", down), kept("alt_up_limit", up));
+        if qbit.alt_limits {
+            (qbit.down_limit, qbit.up_limit) = pair
+        } else {
+            qbit.other_limits = pair
+        }
         qbit.schedule();
     }
     Router::new()
@@ -890,6 +903,13 @@ pub fn qbit_app(qbit: Arc<Mutex<Qbit>>) -> Router {
         .route("/api/v2/torrents/increasePrio", to(|from, _| from.saturating_sub(1)))
         .route("/api/v2/torrents/decreasePrio", to(|from, last| (from + 1).min(last)))
         .route("/api/v2/torrents/bottomPrio", to(|_, last| last))
+        .route(
+            "/api/v2/app/preferences",
+            get(async |State(q): Qb| {
+                let (down, up) = q.lock().unwrap().alt_pair();
+                Json(json!({"alt_dl_limit": down as u64, "alt_up_limit": up as u64}))
+            }),
+        )
         .route("/api/v2/app/setPreferences", post(async |State(q): Qb, Form(f): Form<Fields>| preferences(&q, &f)))
         .route(
             "/api/v2/transfer/speedLimitsMode",
