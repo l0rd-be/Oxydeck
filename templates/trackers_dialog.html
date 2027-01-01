@@ -3,7 +3,7 @@
   <div class="title-row">
     <h2 id="trackers-title">{{ t!("Trackers and peers") }}</h2>
     {# Paused, a torrent contacts no tracker. #}
-    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn ghost small" title="{{ t!("Contact the trackers again") }}">{{ crate::web::icon("refresh") }}<span>{{ t!("Contact again") }}</span></button>{% endif %}
+    {% if !contacts.paused && !contacts.trackers.is_empty() %}<button class="btn primary" title="{{ t!("Contact the trackers again") }}">{{ crate::web::icon("refresh") }}<span>{{ t!("Contact again") }}</span></button>{% endif %}
   </div>
   <p class="target"><b>{{ contacts.name }}</b><span class="sub">{{ instance }}</span></p>
   <input type="hidden" name="item" value="{{ item }}">
