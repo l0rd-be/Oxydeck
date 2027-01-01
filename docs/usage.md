@@ -38,9 +38,9 @@ not ban its address. It asks again once the instance is saved again, even unchan
 
 - **Speed limits**: download, and upload for qBittorrent, from presets or typed in; Enter in the field applies the
   typed value. A limit in force shows as a badge, whose cross removes it at once, without confirmation
-- **Alternative limits**: qBittorrent holds a second pair of speed limits, set in its own options; the switch puts it in
-  force, or goes back to the usual one. While it is on, the limits shown and set here are those of the second pair, and
-  the usual ones are kept. At first, qBittorrent sets it to 10 KiB/s
+- **Alternative limits**: qBittorrent holds a second pair of speed limits, written under the switch; "Edit" sets it
+  without putting it in force. The switch puts it in force, or goes back to the usual one. While it is on, the limits shown
+  and set here are those of the second pair, and the usual ones are kept. At first, qBittorrent sets it to 10 KiB/s
 - **Warnings**: SABnzbd keeps a list of what goes wrong, such as a refused server or a full disk. Their number shows
   here and as a bell on the dashboard, and opens the list, addresses cut down to their host. Clearing it empties the one of
   SABnzbd too. Only a global admin sees them: they can name a folder or an address of the server
@@ -129,6 +129,9 @@ On the page of a SABnzbd instance, under its queue. qBittorrent has none: its co
   origin for a queued download, nor for an NZB sent as a file, as Sonarr and Radarr often do
 - A SABnzbd failure keeps its reason and a "Retry" button. On success the download goes back to the queue and leaves
   the history; SABnzbd refuses if it has nothing left to resume from, and the row then stays
+- "Clear history" empties the one of SABnzbd too, whatever the search shows. The files stay on the disk, and so does what
+  is still being checked or unpacked. From version 4.3, SABnzbd keeps the rows in its archive. Sonarr and Radarr no
+  longer find there what they have not imported yet
 
 ## Language and units
 

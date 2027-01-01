@@ -221,6 +221,23 @@ async fn the_alternative_limits_are_switched_and_the_usual_ones_kept() {
         assert!(!switch(2, "").await.contains("alt-limits-on"));
         assert_eq!(limits(), usual, "the usual limit is as it was");
     }
+    // Their values are set without putting them in force, and shown under the switch.
+    let values = "/instances/2/limits/alternative/values";
+    let dialog = go(get_req(values)).await.1;
+    assert!(dialog.contains(r#"value="1,907""#) || dialog.contains(r#"value="1,9073""#), "{dialog}");
+    assert_eq!(go(form(values, "down=3&up=")).await, (StatusCode::OK, "Limites alternatives enregistrées".into()));
+    assert_eq!(limits(), usual, "the usual limits stay in force");
+    let pair = || st.hub.snapshot(2).unwrap().status.unwrap().alt_pair.clone();
+    assert_eq!(pair(), Some((Limit::Bps(3 * 1024 * 1024), Limit::None)));
+    assert!(go(get_req("/instances/2")).await.1.contains("3,00 Mo/s"));
+    // Saved as it was shown, a limit does not drift.
+    for _ in 0..3 {
+        go(form(values, "down=0,0098&up=1,2343")).await;
+        assert_eq!(pair(), Some((Limit::Bps(10 * 1024), Limit::Bps(1264 * 1024))));
+    }
+    let wrong = go(form(values, "down=fast&up=1")).await;
+    assert!(wrong.0 == StatusCode::UNPROCESSABLE_ENTITY && wrong.1.contains("fast"), "{wrong:?}");
+    assert_eq!(go(get_req("/instances/1/limits/alternative/values")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     // SABnzbd has a single limit.
     assert!(!go(get_req("/instances/1")).await.1.contains("alt-limits"));
     assert!(switch(1, "on=1").await.contains("Action inconnue"));
@@ -520,6 +537,12 @@ async fn the_sabnzbd_queue_is_deleted_one_by_one_or_whole() {
     assert_eq!(delete(format!("item={}", queue().await[0])).await.0, ok);
     let page = go(get_req("/instances/1")).await.1;
     assert!(page.contains("Rien en file") && !page.contains("data-clear="));
+
+    // The history, and only that of SABnzbd.
+    let history = async || go(get_req("/instances/1/history")).await.1;
+    assert!(history().await.contains("<tbody>"));
+    assert_eq!(go(form("/instances/1/history/clear", "")).await, (ok, "Historique vidé".into()));
+    assert!(history().await.contains("Aucun téléchargement terminé"), "{}", history().await);
 
     add("Demo.Sonarr").await;
     add("Demo.stuck").await;

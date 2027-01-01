@@ -128,6 +128,7 @@ pub fn parse_queue(body: &Value) -> Result<Status> {
         limit,
         up_limit: None,
         alt_limits: None,
+        alt_pair: None,
         queue_count,
         left_bytes: num(&q["mbleft"]).map(|mb| (mb * MIB) as u64),
         failures: None,
@@ -289,6 +290,15 @@ impl SabClient {
             p.push(("search", s));
         }
         parse_history(self.call(&p).await?)
+    }
+
+    /// What has ended or failed, not what is still being checked or unpacked. The files stay. Since 4.3, SABnzbd moves these
+    /// rows to its archive, which `history` does not read.
+    pub async fn clear_history(&self) -> Result<()> {
+        self.call(&[("mode", "history"), ("name", "delete"), ("value", "all"), ("del_files", "0")]).await?;
+        // The failures counted were in it.
+        *self.failures.lock().unwrap() = None;
+        Ok(())
     }
 
     pub async fn set_limit(&self, bps: Option<u64>) -> Result<()> {

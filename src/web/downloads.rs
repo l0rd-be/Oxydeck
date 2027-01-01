@@ -115,6 +115,16 @@ pub async fn clear_queue(
     answer(run.await)
 }
 
+pub async fn clear_history(State(st): State<AppState>, Controllable(inst): Controllable) -> Response {
+    let run = async {
+        let client = st.hub.client(&inst)?;
+        client.clear_history().await?;
+        settle(&st, &inst, &client, |_| true).await;
+        Ok(t!("History cleared"))
+    };
+    answer(run.await)
+}
+
 #[derive(Deserialize)]
 pub struct ItemForm {
     #[serde(default)]

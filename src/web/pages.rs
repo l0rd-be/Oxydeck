@@ -282,6 +282,18 @@ pub async fn settle(st: &AppState, inst: &Instance, client: &Client, done: impl 
     st.hub.record(inst.id, status);
 }
 
+/// A limit typed in the displayed unit, in bytes per second; empty or 0: none. Otherwise, what is wrong with it.
+fn typed_speed(raw: &str) -> Result<Option<u64>, String> {
+    let (raw, units) = (raw.trim().replace(',', "."), units::current());
+    if raw.is_empty() || raw == "0" {
+        return Ok(None);
+    }
+    match raw.parse::<f64>() {
+        Ok(v) if v > 0.0 && v.is_finite() => Ok(Some(units.bps_from_mega(v))),
+        _ => Err(t!("“{0}” isn't a speed in {1}", raw, units.speed_unit())),
+    }
+}
+
 pub async fn limit(
     State(st): State<AppState>,
     Controllable(inst): Controllable,
@@ -290,18 +302,9 @@ pub async fn limit(
     if f.remove.is_some() {
         return remove_limit(&st, &inst, f.dir.as_deref() == Some("up")).await;
     }
-    let raw = f.speed.clone().or(f.custom.clone()).unwrap_or_default().trim().replace(',', ".");
-    let units = units::current();
-    let bps = if raw.is_empty() || raw == "0" {
-        None
-    } else {
-        match raw.parse::<f64>() {
-            Ok(v) if v > 0.0 && v.is_finite() => Some(units.bps_from_mega(v)),
-            _ => {
-                let flash = t!("“{0}” isn't a speed in {1}", raw, units.speed_unit());
-                return render(StatsFragment { s: stats(&st, &inst, Some(flash)) });
-            }
-        }
+    let bps = match typed_speed(&f.speed.clone().or(f.custom.clone()).unwrap_or_default()) {
+        Ok(bps) => bps,
+        Err(flash) => return render(StatsFragment { s: stats(&st, &inst, Some(flash)) }),
     };
     let upload = f.dir.as_deref() == Some("up");
     act(st, inst, async move |c| if upload { c.set_upload_limit(bps).await } else { c.set_limit(bps).await }).await
@@ -330,6 +333,39 @@ pub async fn alt_limits(
     }
     .await;
     render(StatsFragment { s: stats(&st, &inst, result.err().map(|e| told(&e))) })
+}
+
+/// The values of the alternative limits, read when they are asked for.
+pub async fn alt_values(State(st): State<AppState>, Controllable(inst): Controllable) -> Response {
+    let typed = |l: Limit| if let Limit::Bps(bps) = l { units::current().speed_input(bps) } else { String::new() };
+    match async { st.hub.client(&inst)?.alt_pair().await }.await {
+        Ok((down, up)) => render(AltLimitsDialog { id: inst.id, name: inst.name, down: typed(down), up: typed(up) }),
+        Err(e) => answer(Err(e)),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct AltValuesForm {
+    down: String,
+    up: String,
+}
+
+pub async fn set_alt_values(
+    State(st): State<AppState>,
+    Controllable(inst): Controllable,
+    Form(f): Form<AltValuesForm>,
+) -> Response {
+    let (down, up) = match (typed_speed(&f.down), typed_speed(&f.up)) {
+        (Ok(down), Ok(up)) => (down, up),
+        (Err(wrong), _) | (_, Err(wrong)) => return (StatusCode::UNPROCESSABLE_ENTITY, wrong).into_response(),
+    };
+    let run = async {
+        let client = st.hub.client(&inst)?;
+        client.set_alt_pair(down, up).await?;
+        settle(&st, &inst, &client, |_| true).await;
+        Ok(t!("Alternative limits saved"))
+    };
+    answer(run.await)
 }
 
 /// The limit is read again afterwards: "removed" only if the instance says so.
