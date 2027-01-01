@@ -76,6 +76,29 @@ case "${1:-demo}" in
       index 8094 Jackett jackett demo-jackett
       index 8091 "Prowlarr 2" prowlarr demo-prowlarr
       index 8092 "Jackett 2" jackett demo-jackett
+      # Accounts with various rights. Each password is random, and kept with the database, to sign in as them.
+      there=$(curl -fsS -b "$jar" "$url/users" 2>/dev/null) || exit 0
+      passwords="${OXYDECK_DATA_DIR:-./data/dev}/demo-users"
+      ids=$(curl -fsS -b "$jar" "$url/instances" | sed -n 's|.*class="name" href="/instances/\([0-9]*\)">\([^<]*\)<.*|\1 \2|p')
+      account() {
+        local name=$1 role=$2 password rights=() id
+        shift 2
+        grep -q "data-name=\"$name\"" <<<"$there" && return
+        for instance in "$@"; do
+          id=$(awk -v name="$instance" '{ n = $0; sub(/^[0-9]+ /, "", n); if (n == name) { print $1; exit } }' <<<"$ids")
+          [ -z "$id" ] || rights+=(-d "instances=$id")
+        done
+        password=$(head -c 12 /dev/urandom | base64 | tr '+/' '-_')
+        post "$url/users" --data-urlencode "username=$name" --data-urlencode "password=$password" -d "role=$role" "${rights[@]}"
+        (umask 077; sed -i "/^$name /d" "$passwords" 2>/dev/null || true; echo "$name $password" >> "$passwords")
+      }
+      account alice admin
+      account bruno instance_admin SABnzbd qBittorrent
+      account chloe instance_admin "qBittorrent 2"
+      account david viewer SABnzbd "SABnzbd 2"
+      account emma viewer qBittorrent
+      account felix viewer
+      echo "Other accounts, with their random passwords: $passwords"
     ) &
     # A made-up update, to see its note too: OXYDECK_DEMO_RELEASE= goes without.
     OXYDECK_SECRET_KEY_FILE="$key" \

@@ -37,6 +37,9 @@ A restart keeps you signed in. To add one by hand:
 | Prowlarr, in Settings | `http://127.0.0.1:8089` or `http://127.0.0.1:8091` | | `demo-prowlarr` |
 | Jackett, in Settings | `http://127.0.0.1:8094` or `http://127.0.0.1:8092` | | `demo-jackett` |
 
+Six other accounts show the roles and the instances of each: `alice`, `bruno`, `chloe`, `david`, `emma` and `felix`. Their
+passwords are random: `data/dev/demo-users` holds them.
+
 `OXYDECK_AUTH=none dev/run.sh demo` skips signing in.
 With `OXYDECK_ADMIN_USER` set, the script keeps your admin and adds no instance.
 Any other `OXYDECK_…` variable passes through as well.
