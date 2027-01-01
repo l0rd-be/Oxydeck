@@ -461,6 +461,14 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 40; background: v
   .branch .pulse { display: none; }
 }
 
+/* "The slash" (site.js), as in the app: the new theme is uncovered from the corner of the button, along a straight cut. */
+@property --p1 { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+::view-transition { pointer-events: none; }
+/* The colours change at once under the cut: the fade of a button would show in the new theme. */
+.vt-slash *, .vt-slash *::before, .vt-slash *::after { transition: none !important; }
+.vt-slash::view-transition-old(root), .vt-slash::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.vt-slash::view-transition-new(root) { mask-image: linear-gradient(225deg, #000 var(--p1), transparent calc(var(--p1) + 0.3%)); }
+
 /* ---- Light ----
    The same page on a light ground, with the colours of the app's light mode. The blocks of code keep their dark
    look: inside them the dark values are set again. The screenshots are swapped by site.js. */
