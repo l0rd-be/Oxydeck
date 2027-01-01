@@ -116,6 +116,42 @@ jobs:
       - run: cargo check --locked --all-targets --target "$ARM" --target "$INTEL"
         if: env.CODE == 'true'
 
+  browser:
+    name: browser tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust of the Dockerfile
+        run: |
+          rust=$(sed -n 's/^FROM .*rust:\([0-9.]*\)-.*/\1/p' Dockerfile)
+          rustup toolchain install "${rust:?not found in the Dockerfile}" --profile minimal
+          rustup default "$rust"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Apart, for the tests not to wait for them.
+      - run: cargo build --locked && cargo build --locked --example mock
+      - name: Install Playwright, and its Chromium and WebKit
+        working-directory: tests/browser
+        run: npm ci && npx playwright install --with-deps chromium webkit
+      - name: Use the demo on a computer and on a phone
+        working-directory: tests/browser
+        run: npx playwright test
+      # Screenshots and traces of the made-up demo: nothing private in them.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-tests
+          path: |
+            tests/browser/playwright-report
+            tests/browser/test-results
+          retention-days: 7
+
   deny:
     name: cargo deny
     runs-on: ubuntu-24.04

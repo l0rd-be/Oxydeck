@@ -43,6 +43,7 @@ passwords are random: `data/dev/demo-users` holds them.
 `OXYDECK_AUTH=none dev/run.sh demo` skips signing in.
 With `OXYDECK_ADMIN_USER` set, the script keeps your admin and adds no instance.
 Any other `OXYDECK_…` variable passes through as well.
+`OXYDECK_MOCK_PORT` moves the fake servers, for a second demo beside the first.
 Ctrl-C stops both. A debug build reads `assets/` again at each request: a reload is enough after a CSS or script change.
 
 The fake servers are `examples/mock.rs`, whose top comment says what they do. To try the error paths:

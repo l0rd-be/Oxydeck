@@ -34,10 +34,12 @@ compose() {
 case "${1:-demo}" in
   demo)
     cargo build --example mock
-    target/debug/examples/mock &
+    # The first port of the fake servers, for a second demo beside this one: the others follow it.
+    m="${OXYDECK_MOCK_PORT:-8085}"
+    target/debug/examples/mock "$m" &
     mock=$!
     trap 'kill "$mock" 2>/dev/null || true' EXIT
-    echo "Fake servers: SABnzbd on http://127.0.0.1:8085 and 8087 (API key demo-sab), qBittorrent on http://127.0.0.1:8086 and 8088 (demo / demo-qbit), Prowlarr on http://127.0.0.1:8089 and 8091 (API key demo-prowlarr), Jackett on http://127.0.0.1:8094 and 8092 (API key demo-jackett)"
+    echo "Fake servers: SABnzbd on http://127.0.0.1:$m and $((m + 2)) (API key demo-sab), qBittorrent on http://127.0.0.1:$((m + 1)) and $((m + 3)) (demo / demo-qbit), Prowlarr on http://127.0.0.1:$((m + 4)) and $((m + 6)) (API key demo-prowlarr), Jackett on http://127.0.0.1:$((m + 9)) and $((m + 7)) (API key demo-jackett)"
     url="${OXYDECK_PUBLIC_URL:-http://127.0.0.1:8080}"
     # An admin fixed by the environment, demo / demo, unless the caller chose its own or no sign-in at all.
     if [ -z "${OXYDECK_AUTH:-}${OXYDECK_ADMIN_USER:-}" ]; then
@@ -63,19 +65,19 @@ case "${1:-demo}" in
         grep -q "127.0.0.1:$1" <<<"$there" || post "$url/instances" -d "base_url=http://127.0.0.1:$1" \
           -d "name=$2" -d "kind=$3" -d "secret=$4" -d username=demo -d enabled=on
       }
-      add 8085 SABnzbd sabnzbd demo-sab
-      add 8086 qBittorrent qbittorrent demo-qbit
-      add 8087 "SABnzbd 2" sabnzbd demo-sab
-      add 8088 "qBittorrent 2" qbittorrent demo-qbit
+      add "$m" SABnzbd sabnzbd demo-sab
+      add $((m + 1)) qBittorrent qbittorrent demo-qbit
+      add $((m + 2)) "SABnzbd 2" sabnzbd demo-sab
+      add $((m + 3)) "qBittorrent 2" qbittorrent demo-qbit
       there=$(curl -fsS -b "$jar" "$url/settings")
       index() {
         grep -q "127.0.0.1:$1" <<<"$there" || post "$url/settings/indexers" -d "url=http://127.0.0.1:$1" \
           -d "name=$2" -d "kind=$3" -d "key=$4"
       }
-      index 8089 Prowlarr prowlarr demo-prowlarr
-      index 8094 Jackett jackett demo-jackett
-      index 8091 "Prowlarr 2" prowlarr demo-prowlarr
-      index 8092 "Jackett 2" jackett demo-jackett
+      index $((m + 4)) Prowlarr prowlarr demo-prowlarr
+      index $((m + 9)) Jackett jackett demo-jackett
+      index $((m + 6)) "Prowlarr 2" prowlarr demo-prowlarr
+      index $((m + 7)) "Jackett 2" jackett demo-jackett
       # Accounts with various rights. Each password is random, and kept with the database, to sign in as them.
       there=$(curl -fsS -b "$jar" "$url/users" 2>/dev/null) || exit 0
       passwords="${OXYDECK_DATA_DIR:-./data/dev}/demo-users"
