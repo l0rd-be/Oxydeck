@@ -994,6 +994,12 @@ async fn qbit_login(Form(f): Form<Fields>) -> Response {
 
 // ---- Start-up ----
 
+/// The time that the indexers take: long for a search with "slow" in it, to see what the page shows meanwhile.
+async fn think(q: &[(String, String)], ms: u64) {
+    let slow = q.iter().any(|(_, v)| v.to_lowercase().contains("slow"));
+    tokio::time::sleep(Duration::from_millis(if slow { 8000 } else { ms })).await;
+}
+
 /// Like the real one: every link leads back to it, with its key. A search finds made-up names that begin with what was
 /// typed, and nothing for "nothing".
 /// `end`: added to the names of its indexers and results, to tell several apart.
@@ -1008,7 +1014,7 @@ pub fn prowlarr_app(end: &'static str, torrents: bool) -> Router {
         .route(
             "/api/v1/search",
             get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
-                tokio::time::sleep(Duration::from_millis(700)).await;
+                think(&q, 700).await;
                 // No indexer of this type.
                 if !torrents && q.iter().any(|(k, v)| k == "indexerIds" && v == "-2") {
                     return StatusCode::BAD_REQUEST.into_response();
@@ -1117,7 +1123,7 @@ pub fn jackett_app(end: &'static str) -> Router {
         .route(
             "/api/v2.0/indexers/all/results",
             get(move |h: HeaderMap, Query(q): Query<Vec<(String, String)>>| async move {
-                tokio::time::sleep(Duration::from_millis(400)).await;
+                think(&q, 400).await;
                 let host = h.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
                 Json(jackett_results(host, &q, end))
             }),

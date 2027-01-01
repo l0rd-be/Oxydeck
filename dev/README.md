@@ -24,6 +24,7 @@ dev/run.sh demo
 It starts the fake servers, then Oxydeck from source with its database in `data/dev`.
 Open http://127.0.0.1:8080 and sign in with `demo` / `demo`: two fake SABnzbd, two fake qBittorrent,
 two fake Prowlarr and two fake Jackett are already there. The last four find something for any search, except "nothing".
+A search with "slow" in it takes 8 seconds.
 The second Prowlarr only has NZBs.
 
 The script sets that admin through the environment and adds the instances on the first run.
