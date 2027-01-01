@@ -46,6 +46,7 @@
     <div class="query"><input name="q" type="search" maxlength="{{ crate::indexers::QUERY_MAX }}" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="{{ t!("What to search for") }}" placeholder="{{ t!("What to search for") }}">
       <button type="button" class="icon-btn" id="clear-search" aria-label="{{ t!("Clear search") }}" title="{{ t!("Clear search") }}">{{ crate::web::icon("x") }}</button></div>
     <button class="btn primary">{% include "loupe.html" %}{{ t!("Search") }}</button>
+    <button type="button" class="btn ghost" id="reset-filters" disabled>{{ crate::web::icon("x") }}{{ t!("Clear filters") }}</button>
   </div>
   <p class="muted waiting" role="status">{{ t!("The indexers are answering, this can take up to a minute…") }}</p>
 </form>

@@ -94,6 +94,19 @@
       setTimeout(() => htmx.trigger(bar.querySelector(".narrow"), "change"));
     });
     for (const type of ["input", "change"]) bar.addEventListener(type, keep);
+    // All but the order, which leaves nothing out.
+    const reset = document.getElementById("reset-filters"), filters = fields.filter((f) => !["q", "sort"].includes(f.name));
+    const ready = () => { reset.disabled = !filters.some((f) => (ticks(f) ? f.checked && f.value : f.value !== "0")); };
+    bar.addEventListener("change", ready);
+    addEventListener("pageshow", ready);
+    reset.addEventListener("click", () => {
+      for (const f of filters) if (ticks(f)) f.checked = !f.value; else f.value = "0";
+      // The button turns off: the focus goes to the field, except where that opens a keyboard over the results.
+      if (!matchMedia("(pointer: coarse)").matches) bar.elements.q.focus();
+      // One is enough with the type, which has the lists written again.
+      const all = filters.find((f) => f.type === "radio");
+      for (const from of all ? [all] : bar.querySelectorAll(".rank-menu")) from.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     found.addEventListener("htmx:afterSwap", keep);
     // The text and its results, even those still awaited. The filters stay for the next search.
     document.getElementById("clear-search").addEventListener("click", () => {
